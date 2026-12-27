@@ -180,7 +180,7 @@ void plat_quit(void)
 	gfx_gpu_exit();
 	fprintf(stderr, "closing: screens\n");
 	gfxExit();
-	romfsExit();
+	/* No romfsExit: the song is still open, and exit() would crash closing it */
 	fprintf(stderr, "closing: the game\n");
 }
 

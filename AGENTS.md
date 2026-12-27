@@ -404,3 +404,5 @@ the map/minimap and the options; the game code below is yours.
   program with 96 MB and 268 MHz rights and a title id of its own, so a New 3DS can play it as an old one would.
   plat_old_3ds() is decided by the memory given: textures in 16 bits (gfx_3ds.cpp Shrink), 56 MB of linear heap.
 - Every end of a run must write "closed" in log.txt: nothing may wait for the GPU after gfx_gpu_exit().
+  Files are still open then (the song), so no romfsExit() either. Test the closing with RL_FAKE_AUDIO=1 and
+  look for "unmapped Read" in the emulator's log: "closed" comes before the last crash possible.
