@@ -3,17 +3,17 @@
 
 Everything is made here from boxes and numbers: nothing comes from the game.
 The results are committed in meta/, so building the .cia does not need this
-script. meta/banner-logo.bnr is the banner of the converter's .cia: it has two
-empty pictures, and web/banner.js draws the logo of the player's own copy of the
-game into them. To change these files (pip install numpy pillow gltflib):
+script. meta/banner-logo.bnr is the banner of the converter's .cia: its picture
+is empty, and web/banner.js draws the logo of the player's own copy of the game
+into it. The banners are flat pictures in bannertool's usual model: one made of
+several layers showed double when the HOME menu turned it, and the menu crashed.
+To change these files (pip install numpy pillow):
 
-    git clone https://github.com/skyfloogle/pycgfx
-    python3 tools/make_banner_3ds.py <pycgfx> <bannertool> [preview folder]
+    python3 tools/make_banner_3ds.py <bannertool> [preview folder]
 
 bannertool: https://github.com/carstene1ns/3ds-bannertool
 """
 import json, math, os, struct, subprocess, sys, tempfile, wave
-from io import BytesIO
 import numpy as np
 from PIL import Image
 
@@ -169,135 +169,46 @@ def pose(node, t):
     return a, (p[0], p[1] + bob * math.sin(4 * math.pi * t / SECONDS), p[2]), s
 
 
-def texture():
-    im = Image.new("RGB", (64, 64))
-    for i, c in enumerate(PALETTE):
-        im.paste(tuple(bytes.fromhex(c)), (i % 8 * 8, i // 8 * 8, i % 8 * 8 + 8, i // 8 * 8 + 8))
-    return im
+PICTURE_AT, WIDTH, HEIGHT = 0x1580, 256, 128   # in the model of bannertool, RGBA4 in the console's order
+MARK = (0x11, 0x22, 0x33, 0x44)   # what the empty picture holds until it is found
 
 
-def gltf(path):
-    blob, views, accs = bytearray(), [], []
-
-    def add(data, ctype, kind, count, **more):
-        while len(blob) % 4: blob.append(0)
-        views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data)})
-        blob.extend(data)
-        accs.append({"bufferView": len(views) - 1, "componentType": ctype, "count": count, "type": kind, **more})
-        return len(accs) - 1
-
-    def floats(rows, kind, **more):
-        a = np.array(rows, "<f4")
-        return add(a.tobytes(), 5126, kind, len(a), **more)
-
-    meshes, nodes, channels, samplers = [], [], [], []
-    times = [SECONDS * i / KEYS for i in range(KEYS + 1)]
-    ta = floats(times, "SCALAR", min=[0], max=[SECONDS])
-    for i, node in enumerate(SCENE):
-        name, m = node[0], node[1]
-        uv = [((c % 8 + 0.5) / 8, (c // 8 + 0.5) / 8) for c in m.col]
-        pos = np.array(m.pos)
-        att = {"POSITION": floats(pos, "VEC3", min=pos.min(0).tolist(), max=pos.max(0).tolist()),
-               "NORMAL": floats(m.nor, "VEC3"), "TEXCOORD_0": floats(uv, "VEC2")}
-        ind = add(np.array(m.idx, "<u2").tobytes(), 5123, "SCALAR", len(m.idx))
-        meshes.append({"name": name, "primitives": [{"attributes": att, "indices": ind, "material": 0}]})
-        a, p, s = pose(node, 0)
-        nodes.append({"name": name, "mesh": i, "translation": p, "rotation": [0, 0, 0, 1], "scale": [s] * 3})
-        if node[4] or node[5]:
-            poses = [pose(node, t) for t in times]
-            if node[4]: samplers.append({"input": ta, "output": floats([(0, math.sin(q[0] / 2), 0, math.cos(q[0] / 2)) for q in poses], "VEC4"), "interpolation": "LINEAR"})
-            if node[4]: channels.append({"sampler": len(samplers) - 1, "target": {"node": i, "path": "rotation"}})
-            samplers.append({"input": ta, "output": floats([q[1] for q in poses], "VEC3"), "interpolation": "LINEAR"})
-            channels.append({"sampler": len(samplers) - 1, "target": {"node": i, "path": "translation"}})
-    png = BytesIO()
-    texture().save(png, "PNG")
-    while len(blob) % 4: blob.append(0)
-    views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(png.getvalue())})
-    blob += png.getvalue()
-    while len(blob) % 4: blob.append(0)
-    doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes,
-           "materials": [{"name": "palette", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "roughnessFactor": 1.0}}],
-           "textures": [{"source": 0, "sampler": 0}], "samplers": [{"magFilter": 9728, "minFilter": 9728, "wrapS": 33071, "wrapT": 33071}],
-           "images": [{"name": "palette", "bufferView": len(views) - 1, "mimeType": "image/png"}],
-           "animations": [{"samplers": samplers, "channels": channels}], "buffers": [{"byteLength": len(blob)}], "bufferViews": views, "accessors": accs}
-    write_glb(path, doc, blob)
+def unpacked(d):
+    """LZ11"""
+    size, out, p = int.from_bytes(d[1:4], "little"), bytearray(), 4
+    while len(out) < size:
+        flags = d[p]
+        p += 1
+        for bit in range(7, -1, -1):
+            if len(out) >= size: break
+            if not flags >> bit & 1:
+                out.append(d[p]); p += 1
+                continue
+            kind = d[p] >> 4
+            if kind == 0: n, p = ((d[p] & 15) << 4 | d[p + 1] >> 4) + 0x11, p + 1
+            elif kind == 1: n, p = ((d[p] & 15) << 12 | d[p + 1] << 4 | d[p + 2] >> 4) + 0x111, p + 2
+            else: n = kind + 1
+            back = ((d[p] & 15) << 8 | d[p + 1]) + 1
+            p += 2
+            for _ in range(n): out.append(out[-back])
+    return out
 
 
-def write_glb(path, doc, blob):
-    js = json.dumps(doc).encode()
-    js += b" " * (-len(js) % 4)
-    with open(path, "wb") as f:
-        f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(blob)) + struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(blob), 0x004E4942) + blob)
-
-
-MARKS = [(0x11, 0x22, 0x33, 0x44), (0x55, 0x66, 0x77, 0x88)]   # what the empty pictures hold until they are found
-
-
-def logo_gltf(path):
-    """The game's logo in relief: the whole picture, then its letters in front, each over a dark side."""
-    w = 29.0
-    h = w * 321 / 508
-    layers = [(0, 1, (-1.2, -1.0, -.8, -.6, -.4, -.2)), (0, 0, (0,)), (1, 1, (.6, .8, 1.0, 1.2, 1.4, 1.6, 1.8)), (1, 0, (2.0,))]
-    blob, views, accs = bytearray(), [], []
-
-    def view(data):
-        while len(blob) % 4: blob.append(0)
-        views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data)})
-        blob.extend(data)
-        return len(views) - 1
-
-    def acc(x, t, kind, **more):
-        x = np.array(x, t)
-        accs.append({"bufferView": view(x.tobytes()), "componentType": 5123 if t == "<u2" else 5126, "count": len(x), "type": kind, **more})
-        return len(accs) - 1
-
-    prims = []
-    for i, (_, _, zs) in enumerate(layers):
-        pos, uv, idx = [], [], []
-        for z in zs:
-            n = len(pos)
-            pos += [(-w / 2, -h / 2, z), (w / 2, -h / 2, z), (w / 2, h / 2, z), (-w / 2, h / 2, z)]
-            uv += [(0, 1), (1, 1), (1, 0), (0, 0)]
-            idx += [n, n + 1, n + 2, n, n + 2, n + 3]
-        p = np.array(pos)
-        prims.append({"attributes": {"POSITION": acc(pos, "<f4", "VEC3", min=p.min(0).tolist(), max=p.max(0).tolist()),
-            "NORMAL": acc([(0, 0, 1)] * len(pos), "<f4", "VEC3"), "TEXCOORD_0": acc(uv, "<f4", "VEC2")}, "indices": acc(idx, "<u2", "SCALAR"), "material": i})
-    times = [SECONDS * i / KEYS for i in range(KEYS + 1)]
-    ta = acc(times, "<f4", "SCALAR", min=[0], max=[SECONDS])
-    tr = acc([(0, 1 + .35 * math.sin(4 * math.pi * t / SECONDS), 0) for t in times], "<f4", "VEC3")
-    images = []
-    for i, c in enumerate(MARKS):
-        f = BytesIO()
-        Image.new("RGBA", (256, 256), c).save(f, "PNG")
-        images.append({"name": f"logo{i}", "bufferView": view(f.getvalue()), "mimeType": "image/png"})
-    while len(blob) % 4: blob.append(0)
-    write_glb(path, {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "logo", "mesh": 0, "translation": [0, 1, 0]}],
-        "meshes": [{"name": "logo", "primitives": prims}],
-        "materials": [{"name": f"m{i}", "alphaMode": "BLEND", "pbrMetallicRoughness": {"baseColorFactor": [.28, .2, .16, 1] if dark else [1, 1, 1, 1],
-            "baseColorTexture": {"index": t}, "roughnessFactor": 1.0}} for i, (t, dark, _) in enumerate(layers)],
-        "textures": [{"source": i, "sampler": 0} for i in range(2)], "samplers": [{"magFilter": 9729, "minFilter": 9729, "wrapS": 33071, "wrapT": 33071}],
-        "images": images, "animations": [{"samplers": [{"input": ta, "output": tr, "interpolation": "LINEAR"}],
-            "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"}}]}],
-        "buffers": [{"byteLength": len(blob)}], "bufferViews": views, "accessors": accs}, blob)
-
-
-def open_banner(cgfx, packed):
+def open_banner(packed):
     """The banner with its model stored rather than squeezed (LZ11 with literals
-    only), so that the pictures can be written in place; and where they are."""
-    data, places = bytearray(cgfx), []
-    for r_, g, b, a in MARKS:   # RGBA4, as pycgfx writes it
-        mark = bytes([a >> 4 | b & 0xF0, g >> 4 | r_ & 0xF0]) * (256 * 256)
-        at = data.find(mark)
-        assert at > 0 and data.count(mark) == 1
-        places.append(at)
-        data[at:at + len(mark)] = bytes(len(mark))
+    only), so that the picture can be written in place; and where it is."""
+    start, sound = struct.unpack("<I", packed[8:12])[0], struct.unpack("<I", packed[0x84:0x88])[0]
+    data = unpacked(packed[start:sound])
+    r, g, b, a = MARK
+    mark = bytes([a >> 4 | b & 0xF0, g >> 4 | r & 0xF0]) * (WIDTH * HEIGHT)
+    assert data.find(mark) == PICTURE_AT
+    data[PICTURE_AT:PICTURE_AT + len(mark)] = bytes(len(mark))
     lz = bytearray(b"\x11" + len(data).to_bytes(3, "little"))
     for i in range(0, len(data), 8): lz += b"\0" + data[i:i + 8]
-    start, sound = struct.unpack("<I", packed[8:12])[0], struct.unpack("<I", packed[0x84:0x88])[0]
     while (start + len(lz)) % 16: lz.append(0)
     out = bytearray(packed[:start]) + lz + packed[sound:]
     out[0x84:0x88] = struct.pack("<I", start + len(lz))
-    return bytes(out), {"model": start + 4, "pictures": places}
+    return bytes(out), {"model": start + 4, "picture": PICTURE_AT, "width": WIDTH, "height": HEIGHT}
 
 
 def render(t, w, h, nodes=SCENE, eye=(0, 1, 44.786), fov=30, back=None, ss=3):
@@ -358,29 +269,39 @@ def jingle(path):
         w.writeframes((out / np.abs(out).max() * 0.6 * 32767).astype("<i2").tobytes())
 
 
+def banner():
+    """The castle and the letters, cut out: from the same view on black and on white."""
+    black, white = (np.asarray(render(0, 1600, 960, back=(c, c, c), ss=1), float) for c in (0, 1))
+    alpha = 255 - (white - black).mean(2)
+    colour = black * 255 / np.maximum(alpha, 1)[..., None]
+    im = Image.fromarray(np.dstack([colour, alpha]).clip(0, 255).astype(np.uint8), "RGBA")
+    im = im.crop(im.getchannel("A").getbbox())
+    im.thumbnail((WIDTH - 4, HEIGHT - 4), Image.LANCZOS)
+    out = Image.new("RGBA", (WIDTH, HEIGHT))
+    out.alpha_composite(im, ((WIDTH - im.width) // 2, (HEIGHT - im.height) // 2))
+    return out
+
+
 def main():
-    pycgfx, bannertool = sys.argv[1:3]
+    bannertool = sys.argv[1]
     meta = os.path.join(HERE, "meta")
     os.makedirs(meta, exist_ok=True)
     icon().save(os.path.join(meta, "icon.png"))
-    if len(sys.argv) > 3:
-        for i, t in enumerate((0, SECONDS / 4, SECONDS * 3 / 4)):
-            render(t, 400, 240).save(os.path.join(sys.argv[3], f"banner{i}.png"))
     with tempfile.TemporaryDirectory() as tmp:
-        glb, cgfx, wav = (os.path.join(tmp, n) for n in ("b.glb", "b.cgfx", "b.wav"))
-        gltf(glb)
+        png, wav, bnr = (os.path.join(tmp, n) for n in ("b.png", "b.wav", "b.bnr"))
         jingle(wav)
-        subprocess.run([sys.executable, os.path.join(pycgfx, "main.py"), glb, cgfx], check=True)
-        subprocess.run([bannertool, "makebanner", "-ci", cgfx, "-a", wav, "-o", os.path.join(meta, "banner.bnr")], check=True)
-        logo_gltf(glb)
-        subprocess.run([sys.executable, os.path.join(pycgfx, "main.py"), glb, cgfx], check=True)
-        subprocess.run([bannertool, "makebanner", "-ci", cgfx, "-a", wav, "-o", os.path.join(tmp, "l.bnr")], check=True)
-        banner, places = open_banner(open(cgfx, "rb").read(), open(os.path.join(tmp, "l.bnr"), "rb").read())
-        open(os.path.join(meta, "banner-logo.bnr"), "wb").write(banner)
-        json.dump(places, open(os.path.join(meta, "banner-logo.json"), "w"))
-        gltf(glb)
-        subprocess.run([sys.executable, os.path.join(pycgfx, "main.py"), glb, cgfx], check=True)
-        print("model:", os.path.getsize(cgfx), "bytes of 524288 at most")
+        im = banner()
+        if len(sys.argv) > 2:
+            view = Image.new("RGBA", (400, 240), (219, 219, 224, 255))
+            view.alpha_composite(im, (72, 56))
+            view.convert("RGB").save(os.path.join(sys.argv[2], "banner.png"))
+        im.save(png)
+        subprocess.run([bannertool, "makebanner", "-i", png, "-a", wav, "-o", os.path.join(meta, "banner.bnr")], check=True)
+        Image.new("RGBA", (WIDTH, HEIGHT), MARK).save(png)
+        subprocess.run([bannertool, "makebanner", "-i", png, "-a", wav, "-o", bnr], check=True)
+        empty, place = open_banner(open(bnr, "rb").read())
+        open(os.path.join(meta, "banner-logo.bnr"), "wb").write(empty)
+        json.dump(place, open(os.path.join(meta, "banner-logo.json"), "w"))
 
 
 if __name__ == "__main__":

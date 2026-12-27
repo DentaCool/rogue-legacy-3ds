@@ -391,7 +391,7 @@ the map/minimap and the options; the game code below is yours.
   picture). Raise RL_VERSION in CMakeLists.txt with each release tag. web/qr.png
   points at game/rogue-legacy.cia on the site.
 - Two .cia files: rogue-legacy.cia (own logo, public: QR code and releases) and
-  for-converter.cia (empty pictures), which web/banner.js fills with the logo of the
+  for-converter.cia (an empty picture), which web/banner.js fills with the logo of the
   player's own copy, for the converter's zip. Never publish one with the game's logo.
 - Ukrainian is the port's own language: `port/assets` (committed, copied over the
   converted files by copy_assets.sh and build_site.sh). lang/uk.txt is edited by hand;

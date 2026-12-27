@@ -17,3 +17,4 @@ hudtest
 save.txt*
 roomrendertest
 config.txt
+__pycache__/

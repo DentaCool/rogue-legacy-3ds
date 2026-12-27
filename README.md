@@ -126,9 +126,8 @@ The code also builds for the Miyoo Mini Plus and for computers with SDL2: see
 - **[misotrap](https://github.com/misotrap/rogue-legacy-c)**: Rogue Legacy C, the C++
   port for the Miyoo Mini Plus that this one is built on.
 - **[devkitPro](https://devkitpro.org/)**: devkitARM, libctru and citro3d.
-- **[Project_CTR](https://github.com/3DSGuy/Project_CTR)**,
-  **[bannertool](https://github.com/carstene1ns/3ds-bannertool)** and
-  **[pycgfx](https://github.com/skyfloogle/pycgfx)**: the tools behind the `.cia` and its 3D banner.
+- **[Project_CTR](https://github.com/3DSGuy/Project_CTR)** and
+  **[bannertool](https://github.com/carstene1ns/3ds-bannertool)**: the tools behind the `.cia` and its banner.
 - **Junicode** (Peter S. Baker), **EB Garamond** (Georg Duffner, Octavio Pardo) and
   **Yeseva One** (Jovanny Lemonad): the Ukrainian letters and titles, under the
   [SIL Open Font License](port/assets/fonts/OFL.txt).
