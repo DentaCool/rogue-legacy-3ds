@@ -100,6 +100,15 @@ namespace RogueCastle
 		gfx_3d_mode(m_stereo);
 	}
 
+	void OptionsScreen::ApplyLanguage()
+	{
+		m_languageWait = 0;
+		if (strcmp(Text::Loc::Language(), Text::Loc::LANGUAGES[m_language]) == 0) return;
+		Text::Loc::Load(m_assetsDir.c_str(), Text::Loc::LANGUAGES[m_language]);
+		Text::Font::LanguageChanged();
+		SaveConfig();
+	}
+
 	std::string OptionsScreen::ConfigLanguage(const char *configPath)
 	{
 		std::string language = "en";   // the default: English
@@ -131,8 +140,11 @@ namespace RogueCastle
 		Audio::PlaySound("Option_Menu_Select");
 	}
 
-	OptionsScreen::Result OptionsScreen::Update(uint32_t pressed, double)
+	OptionsScreen::Result OptionsScreen::Update(uint32_t pressed, double dt)
 	{
+		// The language comes once the choice stands still, or on the way out:
+		// going past the Chinese does not load its large font
+		if (m_languageWait > 0 && ((m_languageWait -= dt) <= 0 || (pressed & (BTN_A | BTN_B | BTN_START)))) ApplyLanguage();
 		if (pressed & (BTN_UP | BTN_DOWN))
 		{
 			int step = (pressed & BTN_UP) ? COUNT - 1 : 1;
@@ -153,9 +165,7 @@ namespace RogueCastle
 			// the screen closes (GameFlow: their sheets are large)
 			int n = Text::Loc::LANGUAGE_COUNT;
 			m_language = (m_language + ((pressed & BTN_RIGHT) ? 1 : n - 1)) % n;
-			Text::Loc::Load(m_assetsDir.c_str(), Text::Loc::LANGUAGES[m_language]);
-			Text::Font::LanguageChanged();
-			SaveConfig();
+			m_languageWait = 0.6;
 			Audio::PlaySound("frame_swap");
 		}
 		if ((pressed & (BTN_LEFT | BTN_RIGHT | BTN_A)) && m_selected == STEREO)

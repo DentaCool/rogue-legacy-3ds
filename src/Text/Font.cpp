@@ -15,11 +15,15 @@ namespace Text
 	namespace
 	{
 		// Every screen loads its own Font objects, but there are only a few
-		// sheets: the pixels are read once and shared
+		// sheets: the pixels and the glyphs are read once and shared
 		struct SharedSheet
 		{
 			Texture tex = {};
 			int users = 0;
+			std::vector<Glyph> glyphs;
+			int lineSpacing = 0;
+			float spacing = 0;
+			uint32_t defaultChar = 0;
 		};
 		std::map<std::string, SharedSheet> g_sheets;
 		std::vector<Font *> g_fonts;
@@ -33,6 +37,40 @@ namespace Text
 			if (name != "Junicode" && name != "JunicodeLarge") return name;
 			return language == "zh" ? "NotoSansSC" : language == "uk" ? name + "Uk" : name;
 		}
+
+		bool ReadGlyphs(const char *path, SharedSheet &into)
+		{
+			FILE *f = fopen(path, "r");
+			if (f == nullptr)
+				return false;
+			char line[256];
+			plat_file_text(f);
+			while (fgets(line, sizeof(line), f))
+			{
+				if (line[0] == 'F')
+				{
+					unsigned d = 0;
+					sscanf(line, "F %d %f %u", &into.lineSpacing, &into.spacing, &d);
+					into.defaultChar = d;
+				}
+				else if (line[0] == 'G')
+				{
+					Glyph g;
+					int v[9];
+					if (sscanf(line, "G %d %d %d %d %d %d %d %d %d %f %f %f", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8],
+						&g.kernA, &g.kernB, &g.kernC) == 12)
+					{
+						g.code = (uint32_t) v[0];
+						g.gx = (short) v[1]; g.gy = (short) v[2]; g.gw = (short) v[3]; g.gh = (short) v[4];
+						g.cx = (short) v[5]; g.cy = (short) v[6]; g.cw = (short) v[7]; g.ch = (short) v[8];
+						into.glyphs.push_back(g);
+					}
+				}
+			}
+			fclose(f);
+			std::sort(into.glyphs.begin(), into.glyphs.end(), [](const Glyph &a, const Glyph &b) { return a.code < b.code; });
+			return !into.glyphs.empty();
+		}
 	}
 
 	Font::Font() { g_fonts.push_back(this); }
@@ -45,9 +83,13 @@ namespace Text
 
 	void Font::LanguageChanged()
 	{
+		// All the old ones go first: the 3DS has no room for both
+		std::vector<Font *> changed;
 		for (Font *f : g_fonts)
+			if (!f->dir.empty() && f->sheetPath != f->dir + "/fonts/" + FileFor(f->asked) + ".tex") changed.push_back(f);
+		for (Font *f : changed) f->Free();
+		for (Font *f : changed)
 		{
-			if (f->dir.empty() || f->sheetPath == f->dir + "/fonts/" + FileFor(f->asked) + ".tex") continue;
 			const std::string d = f->dir, n = f->asked;
 			f->Load(d.c_str(), n.c_str());
 		}
@@ -97,40 +139,20 @@ namespace Text
 		if (shared.users++ == 0) gfx_upload_texture(&shared.tex);
 		sheet = &shared.tex;
 		sheetPath = path;
-		snprintf(path, sizeof(path), "%s/fonts/%s.fnt", assetsDir, name);
-		FILE *f = fopen(path, "r");
-		if (f == nullptr)
+		if (shared.glyphs.empty())
 		{
-			Free();
-			return false;
-		}
-		char line[256];
-		plat_file_text(f);
-		while (fgets(line, sizeof(line), f))
-		{
-			if (line[0] == 'F')
+			snprintf(path, sizeof(path), "%s/fonts/%s.fnt", assetsDir, name);
+			if (!ReadGlyphs(path, shared))
 			{
-				unsigned d = 0;
-				sscanf(line, "F %d %f %u", &lineSpacing, &spacing, &d);
-				defaultChar = d;
-			}
-			else if (line[0] == 'G')
-			{
-				Glyph g;
-				int v[9];
-				if (sscanf(line, "G %d %d %d %d %d %d %d %d %d %f %f %f", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8],
-					&g.kernA, &g.kernB, &g.kernC) == 12)
-				{
-					g.code = (uint32_t) v[0];
-					g.gx = (short) v[1]; g.gy = (short) v[2]; g.gw = (short) v[3]; g.gh = (short) v[4];
-					g.cx = (short) v[5]; g.cy = (short) v[6]; g.cw = (short) v[7]; g.ch = (short) v[8];
-					glyphs.push_back(g);
-				}
+				Free();
+				return false;
 			}
 		}
-		fclose(f);
-		std::sort(glyphs.begin(), glyphs.end(), [](const Glyph &a, const Glyph &b) { return a.code < b.code; });
-		return !glyphs.empty();
+		glyphs = &shared.glyphs;
+		lineSpacing = shared.lineSpacing;
+		spacing = shared.spacing;
+		defaultChar = shared.defaultChar;
+		return true;
 	}
 
 	void Font::Free()
@@ -143,13 +165,14 @@ namespace Text
 		}
 		sheetPath.clear();
 		sheet = nullptr;
-		glyphs.clear();
+		glyphs = nullptr;
 	}
 
 	const Glyph *Font::Find(uint32_t code) const
 	{
-		auto it = std::lower_bound(glyphs.begin(), glyphs.end(), code, [](const Glyph &g, uint32_t c) { return g.code < c; });
-		if (it != glyphs.end() && it->code == code) return &*it;
+		if (glyphs == nullptr) return nullptr;
+		auto it = std::lower_bound(glyphs->begin(), glyphs->end(), code, [](const Glyph &g, uint32_t c) { return g.code < c; });
+		if (it != glyphs->end() && it->code == code) return &*it;
 		if (code != defaultChar && defaultChar != 0) return Find(defaultChar);
 		if (code != '?') return Find('?');
 		return nullptr;

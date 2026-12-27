@@ -474,21 +474,35 @@ void gfx_upload_texture(Texture *t)
 	if (t->px == NULL || t->gpu != NULL) return;
 	int w = t->stride, h = (t->h + t->shift) >> t->shift;
 	int tw = PowerOfTwo(w), th = PowerOfTwo(h);
+	/* No room: asked again at every draw, so only try (and say so) now and then */
+	static const uint32_t *failed;
+	static double failedAt;
+	if (t->px == failed && plat_time() - failedAt < 2) return;
+	int rows = t->h >> t->shift;
+	/* The fonts are white: two bytes a texel are enough */
+	bool white = true;
+	for (size_t i = 0; white && i < (size_t) rows * w; i++) white = t->px[i] == (t->px[i] >> 24) * 0x01010101u;
 	C3D_Tex *tex = (C3D_Tex *) malloc(sizeof(C3D_Tex));
-	if (tex == NULL || tw > 1024 || th > 1024 || !C3D_TexInit(tex, tw, th, GPU_RGBA8))
+#if RL_DEV_SCRIPT
+	if (white && getenv("RL_NO_FONT_ROOM") != NULL) tw = 4096;   /* a test: as if the memory was full */
+#endif
+	if (tex == NULL || tw > 1024 || th > 1024 || !C3D_TexInit(tex, tw, th, white ? GPU_LA8 : GPU_RGBA8))
 	{
-		fprintf(stderr, "gfx: no GPU texture for %dx%d (linear memory free: %lu KB)\n", w, h, (unsigned long) (linearSpaceFree() / 1024));
+		const bool known = t->px == failed;
+		failed = t->px;
+		failedAt = plat_time();
+		if (!known) fprintf(stderr, "gfx: no GPU texture for %dx%d (linear memory free: %lu KB)\n", w, h, (unsigned long) (linearSpaceFree() / 1024));
 		free(tex);
 		return;
 	}
 	uint32_t *out = (uint32_t *) tex->data;
-	memset(out, 0, (size_t) tw * th * 4);
-	int rows = t->h >> t->shift;
+	memset(out, 0, tex->size);
 	for (int y = 0; y < rows; y++)
 		for (int x = 0; x < w; x++)
 		{
 			uint32_t p = t->px[(size_t) y * w + x];
-			out[TiledIndex(x, y, tw)] = p << 8 | p >> 24;
+			if (white) ((uint16_t *) out)[TiledIndex(x, y, tw)] = (uint16_t) p;
+			else out[TiledIndex(x, y, tw)] = p << 8 | p >> 24;
 		}
 	C3D_TexFlush(tex);
 	C3D_TexSetFilter(tex, GPU_LINEAR, GPU_LINEAR);
@@ -559,7 +573,9 @@ uint32_t gfx_texel(const Texture *t, int x, int y)
 	if (t->gpu == NULL) return t->px[(size_t) y * t->stride + x];
 	const C3D_Tex *tex = (const C3D_Tex *) t->gpu;
 	if (!t->shift) tex += y / GFX_PAGE * PageCount(t->w) + x / GFX_PAGE;
-	uint32_t p = ((const uint32_t *) tex->data)[TiledIndex(x % GFX_PAGE, y % GFX_PAGE, tex->width)];
+	const uint32_t at = TiledIndex(x % GFX_PAGE, y % GFX_PAGE, tex->width);
+	if (tex->fmt == GPU_LA8) return (((const uint16_t *) tex->data)[at] & 255) * 0x01010101u;
+	uint32_t p = ((const uint32_t *) tex->data)[at];
 	return p >> 8 | p << 24;
 }
 
@@ -581,7 +597,11 @@ void gfx_free_texture(Texture *t)
 		free(t->gpu);
 		ResetGlyphs();   /* another font may get the same address */
 	}
-	else free(t->px);
+	else
+	{
+		free(t->px);
+		glyphsFull = true;   /* its letters may be there (GlyphKey): emptied before the next frame */
+	}
 	t->gpu = NULL;
 	t->px = NULL;
 }
@@ -762,10 +782,17 @@ static void FlushGlyphs(void)
 	glyphsDirty = false;
 }
 
+/* A font without room in the GPU's memory is read from t->px */
+static uint64_t GlyphKey(const Texture *t, int sx, int sy, int scale1024, int phase)
+{
+	const uintptr_t font = t->gpu != NULL ? (uintptr_t) t->gpu : (uintptr_t) t->px;
+	return (uint64_t) (font >> 2) << 36 ^ (uint64_t) sx << 25 ^ (uint64_t) sy << 14 ^ scale1024 << 2 ^ phase;
+}
+
 /* phase: how far below the pixel's top edge the glyph starts, in quarters */
 static const CachedGlyph *FindGlyph(const Texture *t, int sx, int sy, int sw, int sh, int scale1024, int phase)
 {
-	const uint64_t key = (uint64_t) ((uintptr_t) t->gpu >> 2) << 36 ^ (uint64_t) sx << 25 ^ (uint64_t) sy << 14 ^ scale1024 << 2 ^ phase;
+	const uint64_t key = GlyphKey(t, sx, sy, scale1024, phase);
 	auto it = glyphMap.find(key);
 	if (it != glyphMap.end()) return &it->second;
 	if (glyphsFull) return NULL;
@@ -807,7 +834,7 @@ static const CachedGlyph *FindGlyph(const Texture *t, int sx, int sy, int sw, in
 /* The union of the glyph's 8 neighbouring positions, as one picture */
 static const CachedGlyph *FindOutline(const Texture *t, int sx, int sy, int sw, int sh, int scale1024, int phase)
 {
-	const uint64_t key = ((uint64_t) ((uintptr_t) t->gpu >> 2) << 36 ^ (uint64_t) sx << 25 ^ (uint64_t) sy << 14 ^ scale1024 << 2 ^ phase) ^ 1 << 13;
+	const uint64_t key = GlyphKey(t, sx, sy, scale1024, phase) ^ 1 << 13;
 	auto it = glyphMap.find(key);
 	if (it != glyphMap.end()) return &it->second;
 	const CachedGlyph *found = FindGlyph(t, sx, sy, sw, sh, scale1024, phase);
@@ -842,7 +869,7 @@ static bool DrawCached(const Texture *t, int sx, int sy, int sw, int sh, float d
 {
 	if (t->gpu == NULL) gfx_upload_texture(const_cast<Texture *>(t));
 	const int scale1024 = (int) (scale * viewScale * 1024 + 0.5f);
-	if (t->gpu == NULL || scale1024 <= 32 || scale1024 >= 1024) return false;
+	if (t->px == NULL || scale1024 <= 32 || scale1024 >= 1024) return false;
 	float left = floorf(VX(dx) + 0.5f), top = floorf(VY(dy) * 4 + 0.5f) / 4;
 	const int phase = (int) ((top - floorf(top)) * 4);
 	top = floorf(top);

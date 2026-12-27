@@ -59,7 +59,7 @@ namespace Text
 		int lineSpacing = 0;
 		float spacing = 0;
 		uint32_t defaultChar = 0;
-		std::vector<Glyph> glyphs;         // sorted by code
+		const std::vector<Glyph> *glyphs = nullptr;   // sorted by code, shared by the fonts of the same sheet
 		const Glyph *Find(uint32_t code) const;
 		void DrawLine(uint32_t *frame, const char *s, const char *end, float x, float y, float scale, uint32_t colour, bool outline) const;
 		float LineWidth(const char *s, const char *end) const;

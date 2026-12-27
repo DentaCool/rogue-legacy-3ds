@@ -39,6 +39,7 @@ namespace RogueCastle
 		enum Entry { MUSIC, SFX, LANGUAGE, STEREO, BACK_TO_TITLE, QUIT, COUNT };
 		std::string m_assetsDir;
 		int m_language = 0;   // in Text::Loc::LANGUAGES
+		double m_languageWait = 0;   // seconds until the chosen language comes
 		std::string m_configPath;
 		Text::Font m_font;
 		DS2DEngine::Camera2D m_camera;   // the 1320x720 screen at zoom 0.5
@@ -52,6 +53,7 @@ namespace RogueCastle
 
 		bool Shown(int entry) const { return entry == STEREO ? GFX_DUAL_SCREEN : entry != BACK_TO_TITLE || m_inCastle; }
 		void Apply();
+		void ApplyLanguage();
 		void SaveConfig() const;
 	};
 }

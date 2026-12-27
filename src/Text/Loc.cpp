@@ -65,8 +65,8 @@ namespace Text
 			snprintf(path, sizeof(path), "%s/lang/%s.txt", assetsDir, language);
 			const bool loaded = LoadFile(path, texts);
 			// The original has no name for it in its languages: its own
-			// (NotoSansSC has no such letters)
-			fallback["LOC_ID_OPTIONS_LANGUAGE_UKRAINIAN"] = current == "zh" ? "乌克兰语" : "Українська";
+			// (only the Ukrainian fonts have all its letters)
+			fallback["LOC_ID_OPTIONS_LANGUAGE_UKRAINIAN"] = current == "zh" ? "乌克兰语" : current == "ru" ? "Украинский" : current == "uk" ? "Українська" : "Ukrainian";
 			return loaded;
 		}
 
