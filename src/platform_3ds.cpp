@@ -103,7 +103,11 @@ int plat_init(void)
 	mkdir("sdmc:/3ds", 0777);
 	mkdir(APP_DIR, 0777);
 	if (chdir(APP_DIR) != 0) return 0;
-	freopen("log.txt", "w", stderr);
+	/* The log of the run before stays too: it is the one that tells about a crash */
+	const std::string log = isOld ? "log-old3ds" : "log";
+	remove((log + "-before.txt").c_str());
+	rename((log + ".txt").c_str(), (log + "-before.txt").c_str());
+	freopen((log + ".txt").c_str(), "w", stderr);
 	setvbuf(stderr, NULL, _IOLBF, 512);
 	LoadEnv();
 	atexit([] { fprintf(stderr, "closed\n"); });   /* the last line of a run that ended well */
@@ -171,9 +175,13 @@ void plat_quit(void)
 		(unsigned long) (envGetHeapSize() / 1024), (unsigned long) (linearSpaceFree() / 1024));
 	if (gpuFrames > 0)
 		fprintf(stderr, "gpu: drawing %.1f ms on average, %.1f ms at most, cpu side %.1f ms\n", gpuTotal / gpuFrames, gpuMax, cpuTotal / gpuFrames);
+	/* Which step the closing reached, should it hang */
+	fprintf(stderr, "closing: gpu\n");
 	gfx_gpu_exit();
+	fprintf(stderr, "closing: screens\n");
 	gfxExit();
 	romfsExit();
+	fprintf(stderr, "closing: the game\n");
 }
 
 uint32_t *plat_frame(void)
