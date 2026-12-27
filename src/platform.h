@@ -43,6 +43,7 @@ int plat_tapped(void);
 int plat_touch(int *x, int *y);
 #endif
 int plat_poll(uint32_t *buttons);
+const char *plat_assets(void);   /* the folder of the game files */
 /* Call right after fopen: big reads go straight to the destination, line by
  * line reads get a large buffer. newlib (3DS) otherwise asks the SD card for
  * about 1 KB at a time. */

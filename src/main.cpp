@@ -32,6 +32,9 @@ int main(int argc, char **argv)
 		fprintf(stderr, "platform init failed\n");
 		return 1;
 	}
+#ifdef __3DS__
+	assets = plat_assets();
+#endif
 
 	/* C#'s Random starts from the clock; the scripted tests stay repeatable */
 	if (getenv("RL_SCRIPT") == nullptr) srand((unsigned) time(nullptr));

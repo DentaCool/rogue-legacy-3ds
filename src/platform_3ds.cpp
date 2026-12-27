@@ -9,6 +9,7 @@
 #include "gfx.h"
 #include "gfx_3ds.h"
 #include "perf.h"
+#include <string>
 #include <3ds.h>
 #include <malloc.h>
 #include <citro3d.h>
@@ -69,6 +70,11 @@ static void OnAbort(void)
 	abort();
 }
 
+/* The game files: on the SD card, or inside a .cia made for oneself
+ * (tools/build_full_cia.sh) */
+static const char *assetsDir = "assets";
+const char *plat_assets(void) { return assetsDir; }
+
 int plat_init(void)
 {
 	std::set_terminate(OnAbort);
@@ -88,9 +94,12 @@ int plat_init(void)
 		(unsigned long) (osGetMemRegionSize(MEMREGION_APPLICATION) / 1024),
 		(unsigned long) (envGetHeapSize() / 1024), (unsigned long) (linearSpaceFree() / 1024));
 
+	if (R_SUCCEEDED(romfsInit()) && access("romfs:/assets/rooms.txt", R_OK) == 0) assetsDir = "romfs:/assets";
+	fprintf(stderr, "game files: %s\n", assetsDir);
+
 	gfxInitDefault();
 	/* Without the game files the game would crash later on: say so instead */
-	if (access("assets/rooms.txt", R_OK) != 0 || access("assets/playerSpritesheetBig.tex", R_OK) != 0)
+	if (access((std::string(assetsDir) + "/rooms.txt").c_str(), R_OK) != 0 || access((std::string(assetsDir) + "/playerSpritesheetBig.tex").c_str(), R_OK) != 0)
 	{
 		fprintf(stderr, "no game files in " APP_DIR "/assets\n");
 		consoleInit(GFX_TOP, NULL);

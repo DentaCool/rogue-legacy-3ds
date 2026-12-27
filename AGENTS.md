@@ -398,3 +398,5 @@ the map/minimap and the options; the game code below is yours.
   after its keys come the port's own English texts (`Text::Loc::Own("Cheats")`) and the
   heroes' names. Fonts and title pictures: tools/make_ukrainian.py <fonts folder>.
   Every new title picture needs a `_UK` one there; a new letter, a line in its charset.
+- tools/build_full_cia.sh: a .cia with the game files inside (romfs, plat_assets()), for
+  one's own console. It goes to build/personal/ (git-ignored): never publish or share it.
