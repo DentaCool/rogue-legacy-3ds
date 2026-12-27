@@ -27,24 +27,37 @@ C++ from the official [Rogue Legacy 1 source code](https://github.com/flibitijib
 You need a **New** 3DS or **New** 2DS that runs homebrew (Luma3DS and the
 Homebrew Launcher). The older 3DS and 2DS models are not supported.
 
+### 1. The game files (always needed)
+
 1. On a computer, open the **[converter](https://dentacool.github.io/rogue-legacy-3ds/)** and choose the folder where
    Rogue Legacy is installed. It takes a few seconds and happens inside your
    browser: your game files are not uploaded anywhere.
-2. Save the zip and unpack it onto the root of the SD card. The port is in it.
-   You should get `3ds/rogue-legacy/rogue-legacy.3dsx` and an `assets` folder beside it.
-3. Put the game in the HOME menu: open **FBI**, choose *Remote Install → Scan QR
-   Code* and scan the code below. Or install `3ds/rogue-legacy/rogue-legacy.cia`
-   from the SD card with FBI. (Without it, **Rogue Legacy 3DS** also starts from the
-   Homebrew Launcher.)
+2. Save the zip and unpack it onto the root of the SD card. You should get the
+   folder `3ds/rogue-legacy` with `assets`, `rogue-legacy.cia` and `rogue-legacy.3dsx` in it.
+
+### 2. The icon in the HOME menu: choose one
+
+| | **A. With the game's own logo** | **B. By QR code** |
+|---|---|---|
+| Banner | the original logo, taken from your copy | a logo drawn for this port |
+| How | in **FBI**: *SD → 3ds → rogue-legacy → rogue-legacy.cia → Install CIA* | in **FBI**: *Remote Install → Scan QR Code*, and scan the code below |
+| Internet on the console | not needed | needed |
+
+It is the same game either way, with the same save. Installing one replaces the
+other. The file from the zip holds a picture of the game, so please do not share it.
 
 <p align="center">
   <img src="web/qr.png" width="180" alt="QR code of rogue-legacy.cia for FBI">
   &nbsp;&nbsp;
-  <img src="docs/images/banner.png" width="300" alt="The banner in the HOME menu">
+  <img src="docs/images/banner.png" width="300" alt="The banner of the QR version in the HOME menu">
 </p>
 
-**To update**, copy the new `3ds` folder from [Releases](../../releases) over the
-old one, and install the new `.cia` the same way as the first time. Your progress is in `3ds/rogue-legacy/save.txt`: keep it.
+You can also skip this step and start **Rogue Legacy 3DS** from the Homebrew Launcher.
+
+**To update**, install the new version the way you chose: by the QR code, or with a
+new zip from the converter. For the Homebrew Launcher, copy the `3ds` folder of the
+[release](../../releases) over the old one. Your progress is in
+`3ds/rogue-legacy/save.txt`: keep it.
 
 <p align="center"><img src="docs/images/converter.png" width="70%" alt="The converter page"></p>
 

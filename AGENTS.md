@@ -390,3 +390,6 @@ the map/minimap and the options; the game code below is yours.
   and meta/icon.png, both drawn by tools/make_banner_3ds.py (own art, no game
   picture). Raise RL_VERSION in CMakeLists.txt with each release tag. web/qr.png
   points at game/rogue-legacy.cia on the site.
+- Two .cia files: rogue-legacy.cia (own logo, public: QR code and releases) and
+  for-converter.cia (empty pictures), which web/banner.js fills with the logo of the
+  player's own copy, for the converter's zip. Never publish one with the game's logo.

@@ -26,6 +26,11 @@ IFS=. read -r MAJOR MINOR MICRO <<E
 $VERSION
 E
 # makerom 0.19 loses the middle number of a version: 0.9.1 is written as 9.0.1
-$TOOLS/makerom -f cia -o "$DIR/rogue-legacy.cia" -elf "$DIR/rogue-legacy.elf" -rsf meta/app.rsf \
-	-icon "$DIR/rogue-legacy.icn" -banner meta/banner.bnr -target t -exefslogo -ver $(((MAJOR * 10 + MINOR) * 1024 + MICRO))
+cia() {
+	$TOOLS/makerom -f cia -o "$DIR/$1" -elf "$DIR/rogue-legacy.elf" -rsf meta/app.rsf -icon "$DIR/rogue-legacy.icn" \
+		-banner "meta/$2" -target t -exefslogo -ver $(((MAJOR * 10 + MINOR) * 1024 + MICRO))
+}
+cia rogue-legacy.cia banner.bnr
+# For the converter only: web/banner.js draws the logo of the player's own game in it
+cia for-converter.cia banner-logo.bnr
 echo "$DIR/rogue-legacy.cia, version $VERSION"

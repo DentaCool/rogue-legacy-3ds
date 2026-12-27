@@ -431,7 +431,7 @@ async function convertBank(read, bank, folder, write, progress) {
 
 // files: Map of paths inside Content/ ("Fonts/Junicode.xnb") to a function
 // giving a promise of its bytes. write(path inside assets/, bytes).
-// progress(0 to 1, what is being made).
+// progress(0 to 1, what is being made). Gives { logo: the title's picture }.
 export async function convert(files, write, progress = () => {}) {
 	const read = async path => { const f = files.get(path); if (!f) throw new ConvertError('missing', path); return f(); };
 	const need = ['HeroNames.txt', 'HeroineNames.txt', ...SHEETS.flatMap(s => [`GameSpritesheets/${s}.xnb`, `GameSpritesheets/${s}.xml`]),
@@ -459,6 +459,12 @@ export async function convert(files, write, progress = () => {}) {
 		}
 		return hit.tex;
 	};
+
+	// The logo of the title screen, for the .cia (banner.js)
+	const LOGO = 'TitleLogo_Sprite', logoSheet = await texture(sheetWith(LOGO));
+	const [lx, ly, lw, lh] = records.get(sheetWith(LOGO)).find(r => r[0] === 'I' && r[1] === LOGO).slice(3, 7).map(Number);
+	const logo = { w: lw, h: lh, px: new Uint32Array(lw * lh) };
+	for (let y = 0; y < lh; y++) logo.px.set(logoSheet.px.subarray((ly + y) * logoSheet.w + lx, (ly + y) * logoSheet.w + lx + lw), y * lw);
 
 	const steps = SHEETS.length + SUBSHEETS.length + 1 + FONTS.length;
 	let done = 0;
@@ -489,4 +495,5 @@ export async function convert(files, write, progress = () => {}) {
 	await convertBank(read, 'SFX', 'sfx', write, sound);
 	await convertBank(read, 'Music', 'music', write, sound);
 	progress(1, '');
+	return { logo };
 }

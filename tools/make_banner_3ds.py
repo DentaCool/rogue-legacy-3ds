@@ -3,7 +3,9 @@
 
 Everything is made here from boxes and numbers: nothing comes from the game.
 The results are committed in meta/, so building the .cia does not need this
-script. To change them (pip install numpy pillow gltflib):
+script. meta/banner-logo.bnr is the banner of the converter's .cia: it has two
+empty pictures, and web/banner.js draws the logo of the player's own copy of the
+game into them. To change these files (pip install numpy pillow gltflib):
 
     git clone https://github.com/skyfloogle/pycgfx
     python3 tools/make_banner_3ds.py <pycgfx> <bannertool> [preview folder]
@@ -218,10 +220,84 @@ def gltf(path):
            "textures": [{"source": 0, "sampler": 0}], "samplers": [{"magFilter": 9728, "minFilter": 9728, "wrapS": 33071, "wrapT": 33071}],
            "images": [{"name": "palette", "bufferView": len(views) - 1, "mimeType": "image/png"}],
            "animations": [{"samplers": samplers, "channels": channels}], "buffers": [{"byteLength": len(blob)}], "bufferViews": views, "accessors": accs}
+    write_glb(path, doc, blob)
+
+
+def write_glb(path, doc, blob):
     js = json.dumps(doc).encode()
     js += b" " * (-len(js) % 4)
     with open(path, "wb") as f:
         f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(blob)) + struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(blob), 0x004E4942) + blob)
+
+
+MARKS = [(0x11, 0x22, 0x33, 0x44), (0x55, 0x66, 0x77, 0x88)]   # what the empty pictures hold until they are found
+
+
+def logo_gltf(path):
+    """The game's logo in relief: the whole picture, then its letters in front, each over a dark side."""
+    w = 29.0
+    h = w * 321 / 508
+    layers = [(0, 1, (-1.2, -1.0, -.8, -.6, -.4, -.2)), (0, 0, (0,)), (1, 1, (.6, .8, 1.0, 1.2, 1.4, 1.6, 1.8)), (1, 0, (2.0,))]
+    blob, views, accs = bytearray(), [], []
+
+    def view(data):
+        while len(blob) % 4: blob.append(0)
+        views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data)})
+        blob.extend(data)
+        return len(views) - 1
+
+    def acc(x, t, kind, **more):
+        x = np.array(x, t)
+        accs.append({"bufferView": view(x.tobytes()), "componentType": 5123 if t == "<u2" else 5126, "count": len(x), "type": kind, **more})
+        return len(accs) - 1
+
+    prims = []
+    for i, (_, _, zs) in enumerate(layers):
+        pos, uv, idx = [], [], []
+        for z in zs:
+            n = len(pos)
+            pos += [(-w / 2, -h / 2, z), (w / 2, -h / 2, z), (w / 2, h / 2, z), (-w / 2, h / 2, z)]
+            uv += [(0, 1), (1, 1), (1, 0), (0, 0)]
+            idx += [n, n + 1, n + 2, n, n + 2, n + 3]
+        p = np.array(pos)
+        prims.append({"attributes": {"POSITION": acc(pos, "<f4", "VEC3", min=p.min(0).tolist(), max=p.max(0).tolist()),
+            "NORMAL": acc([(0, 0, 1)] * len(pos), "<f4", "VEC3"), "TEXCOORD_0": acc(uv, "<f4", "VEC2")}, "indices": acc(idx, "<u2", "SCALAR"), "material": i})
+    times = [SECONDS * i / KEYS for i in range(KEYS + 1)]
+    ta = acc(times, "<f4", "SCALAR", min=[0], max=[SECONDS])
+    tr = acc([(0, 1 + .35 * math.sin(4 * math.pi * t / SECONDS), 0) for t in times], "<f4", "VEC3")
+    images = []
+    for i, c in enumerate(MARKS):
+        f = BytesIO()
+        Image.new("RGBA", (256, 256), c).save(f, "PNG")
+        images.append({"name": f"logo{i}", "bufferView": view(f.getvalue()), "mimeType": "image/png"})
+    while len(blob) % 4: blob.append(0)
+    write_glb(path, {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "logo", "mesh": 0, "translation": [0, 1, 0]}],
+        "meshes": [{"name": "logo", "primitives": prims}],
+        "materials": [{"name": f"m{i}", "alphaMode": "BLEND", "pbrMetallicRoughness": {"baseColorFactor": [.28, .2, .16, 1] if dark else [1, 1, 1, 1],
+            "baseColorTexture": {"index": t}, "roughnessFactor": 1.0}} for i, (t, dark, _) in enumerate(layers)],
+        "textures": [{"source": i, "sampler": 0} for i in range(2)], "samplers": [{"magFilter": 9729, "minFilter": 9729, "wrapS": 33071, "wrapT": 33071}],
+        "images": images, "animations": [{"samplers": [{"input": ta, "output": tr, "interpolation": "LINEAR"}],
+            "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"}}]}],
+        "buffers": [{"byteLength": len(blob)}], "bufferViews": views, "accessors": accs}, blob)
+
+
+def open_banner(cgfx, packed):
+    """The banner with its model stored rather than squeezed (LZ11 with literals
+    only), so that the pictures can be written in place; and where they are."""
+    data, places = bytearray(cgfx), []
+    for r_, g, b, a in MARKS:   # RGBA4, as pycgfx writes it
+        mark = bytes([a >> 4 | b & 0xF0, g >> 4 | r_ & 0xF0]) * (256 * 256)
+        at = data.find(mark)
+        assert at > 0 and data.count(mark) == 1
+        places.append(at)
+        data[at:at + len(mark)] = bytes(len(mark))
+    lz = bytearray(b"\x11" + len(data).to_bytes(3, "little"))
+    for i in range(0, len(data), 8): lz += b"\0" + data[i:i + 8]
+    start, sound = struct.unpack("<I", packed[8:12])[0], struct.unpack("<I", packed[0x84:0x88])[0]
+    while (start + len(lz)) % 16: lz.append(0)
+    out = bytearray(packed[:start]) + lz + packed[sound:]
+    out[0x84:0x88] = struct.pack("<I", start + len(lz))
+    return bytes(out), {"model": start + 4, "pictures": places}
 
 
 def render(t, w, h, nodes=SCENE, eye=(0, 1, 44.786), fov=30, back=None, ss=3):
@@ -296,6 +372,14 @@ def main():
         jingle(wav)
         subprocess.run([sys.executable, os.path.join(pycgfx, "main.py"), glb, cgfx], check=True)
         subprocess.run([bannertool, "makebanner", "-ci", cgfx, "-a", wav, "-o", os.path.join(meta, "banner.bnr")], check=True)
+        logo_gltf(glb)
+        subprocess.run([sys.executable, os.path.join(pycgfx, "main.py"), glb, cgfx], check=True)
+        subprocess.run([bannertool, "makebanner", "-ci", cgfx, "-a", wav, "-o", os.path.join(tmp, "l.bnr")], check=True)
+        banner, places = open_banner(open(cgfx, "rb").read(), open(os.path.join(tmp, "l.bnr"), "rb").read())
+        open(os.path.join(meta, "banner-logo.bnr"), "wb").write(banner)
+        json.dump(places, open(os.path.join(meta, "banner-logo.json"), "w"))
+        gltf(glb)
+        subprocess.run([sys.executable, os.path.join(pycgfx, "main.py"), glb, cgfx], check=True)
         print("model:", os.path.getsize(cgfx), "bytes of 524288 at most")
 
 

@@ -15,5 +15,7 @@ cp LICENSE.md build/site/game/
 python3 tools/convert_loc.py ref/RogueLegacy1 build/site/game/assets build/site > /dev/null 2>&1 || true
 rm -rf build/site/Text
 [ -f build/site/game/assets/lang/en.txt ] || { echo "no texts: clone the official source into ref/RogueLegacy1"; exit 1; }
+mkdir build/site/icon   # not in the zip as such: see web/banner.js
+cp "$(dirname "$GAME")/for-converter.cia" meta/banner-logo.json build/site/icon/
 (cd build/site/game && find . -type f ! -name 'files.json*' | sed 's|^\./||' | sort | awk 'BEGIN { printf "[" } { printf "%s\"%s\"", (NR > 1 ? "," : ""), $0 } END { print "]" }' > files.json.new && mv files.json.new files.json)
 echo "build/site is ready"
