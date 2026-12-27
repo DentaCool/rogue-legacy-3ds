@@ -11,6 +11,7 @@ rm -rf build/assets-3ds
 sh tools/copy_assets.sh "$DEST"
 # The halved sheets replace the full size ones just copied
 for tex in "$DEST"/assets/*.tex "$DEST"/assets/fonts/*.tex; do
-	cp "build/assets-3ds/${tex#"$DEST"/assets/}" "$tex"
+	# (the port's own are halved already)
+	[ -f "port/assets/${tex#"$DEST"/assets/}" ] || cp "build/assets-3ds/${tex#"$DEST"/assets/}" "$tex"
 done
 if [ -f build/3ds/rogue-legacy.3dsx ]; then cp build/3ds/rogue-legacy.3dsx "$DEST/"; fi

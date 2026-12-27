@@ -1,0 +1,1560 @@
+LOC_ID_BACK_TO_MENU_OPTIONS_1	Вийти в головне меню
+LOC_ID_BACK_TO_MENU_OPTIONS_2	Вийти в меню (без навчання)
+LOC_ID_BLACKSMITH_SCREEN_1	Здоров'я
+LOC_ID_BLACKSMITH_SCREEN_10	Стрілки – навігація
+LOC_ID_BLACKSMITH_SCREEN_11_NEW	[Button:LeftStick] – навігація
+LOC_ID_BLACKSMITH_SCREEN_12	Виберіть категорію
+LOC_ID_BLACKSMITH_SCREEN_13	Треба креслення
+LOC_ID_BLACKSMITH_SCREEN_14	Тут дані про покупку
+LOC_ID_BLACKSMITH_SCREEN_15	Немає
+LOC_ID_BLACKSMITH_SCREEN_2	Мана
+LOC_ID_BLACKSMITH_SCREEN_3	Шкода
+LOC_ID_BLACKSMITH_SCREEN_4	Магія
+LOC_ID_BLACKSMITH_SCREEN_5	Броня
+LOC_ID_BLACKSMITH_SCREEN_6	Вага
+LOC_ID_BLACKSMITH_SCREEN_7	Додаткові властивості:
+LOC_ID_BLACKSMITH_SCREEN_8_NEW	[Input:0] вибрати/вдягти
+LOC_ID_BLACKSMITH_SCREEN_9_NEW	[Input:2] скасувати/закрити
+LOC_ID_CARNIVAL_BONUS_ROOM_1	Мішеней збито
+LOC_ID_CARNIVAL_BONUS_ROOM_2	Мішеней лишилось
+LOC_ID_CARNIVAL_BONUS_ROOM_3	Нагорода
+LOC_ID_CARNIVAL_BONUS_ROOM_4	золота
+LOC_ID_CASTLE_ENTRANCE_ROOM_OBJ_1	мапа будь-коли
+LOC_ID_CHANGE_CONTROLS_OPTIONS_1	Керування
+LOC_ID_CHANGE_CONTROLS_OPTIONS_10	Ривок вправо
+LOC_ID_CHANGE_CONTROLS_OPTIONS_11	Закляття
+LOC_ID_CHANGE_CONTROLS_OPTIONS_12	Скинути клавіші
+LOC_ID_CHANGE_CONTROLS_OPTIONS_14	Будь-яка клавіша
+LOC_ID_CHANGE_CONTROLS_OPTIONS_2	Вгору
+LOC_ID_CHANGE_CONTROLS_OPTIONS_3	Вниз
+LOC_ID_CHANGE_CONTROLS_OPTIONS_4	Вліво
+LOC_ID_CHANGE_CONTROLS_OPTIONS_5	Вправо
+LOC_ID_CHANGE_CONTROLS_OPTIONS_6	Атака
+LOC_ID_CHANGE_CONTROLS_OPTIONS_7	Стрибок
+LOC_ID_CHANGE_CONTROLS_OPTIONS_8	Вміння
+LOC_ID_CHANGE_CONTROLS_OPTIONS_9	Ривок вліво
+LOC_ID_CLASS_DESC_1	Звичайний герой. Усе вміє непогано.
+LOC_ID_CLASS_DESC_10	Ходячий танк. Витримає добрячу прочуханку.\\nВМІННЯ: Клич варвара.
+LOC_ID_CLASS_DESC_11	Прудкий герой. Величезна шкода, але без критів.
+LOC_ID_CLASS_DESC_12	Прудкий герой. Величезна шкода, але без критів.\\nВМІННЯ: Техніка підміни.
+LOC_ID_CLASS_DESC_13	Герой для знавців. Б'йте ворогів, щоб повернути ману.
+LOC_ID_CLASS_DESC_14	Герой для знавців. Б'йте ворогів, щоб повернути ману.\\nВМІННЯ: Посилене закляття.
+LOC_ID_CLASS_DESC_15	Харчується мертвими: вбивства назавжди додають ОЗ, до межі. Дуже розумний.
+LOC_ID_CLASS_DESC_16	Харчується мертвими: вбивства назавжди додають ОЗ, до межі. Дуже розумний.\\nВМІННЯ: ОЗ у ману.
+LOC_ID_CLASS_DESC_17	Ви – людина-дракон
+LOC_ID_CLASS_DESC_18	?????
+LOC_ID_CLASS_DESC_2	Звичайний герой. Усе вміє непогано.\\nВМІННЯ: Щит стража.
+LOC_ID_CLASS_DESC_3	Ризикований герой. Слабкий, зате крит нищівний.
+LOC_ID_CLASS_DESC_4	Ризикований герой. Слабкий, зате крит нищівний.\\nВМІННЯ: Туманна подоба.
+LOC_ID_CLASS_DESC_5	Герой для скнар. Дуже кволий, зате золота – гори.
+LOC_ID_CLASS_DESC_6	Герой для скнар. Дуже кволий, зате золота – гори.\\nВМІННЯ: Звичайний ліхтарик.
+LOC_ID_CLASS_DESC_7	Могутній чаротворець. Кожне вбивство дає ману.
+LOC_ID_CLASS_DESC_8	Могутній чаротворець. Кожне вбивство дає ману.\\nВМІННЯ: Зміна заклять.
+LOC_ID_CLASS_DESC_9	Ходячий танк. Витримає добрячу прочуханку.
+LOC_ID_CLASS_NAME_10_FEMALE	Королева варварів
+LOC_ID_CLASS_NAME_10_MALE	Король варварів
+LOC_ID_CLASS_NAME_11	Шинобі
+LOC_ID_CLASS_NAME_12	Хокаге
+LOC_ID_CLASS_NAME_13_FEMALE	Злодійка чар
+LOC_ID_CLASS_NAME_13_MALE	Злодій чар
+LOC_ID_CLASS_NAME_14_FEMALE	Чаромечниця
+LOC_ID_CLASS_NAME_14_MALE	Чаромеч
+LOC_ID_CLASS_NAME_15	Ліч
+LOC_ID_CLASS_NAME_16_FEMALE	Королева-ліч
+LOC_ID_CLASS_NAME_16_MALE	Король-ліч
+LOC_ID_CLASS_NAME_17_FEMALE	Дракониця
+LOC_ID_CLASS_NAME_17_MALE	Дракон
+LOC_ID_CLASS_NAME_18_FEMALE	Зрадниця
+LOC_ID_CLASS_NAME_18_MALE	Зрадник
+LOC_ID_CLASS_NAME_1_FEMALE	Лицарка
+LOC_ID_CLASS_NAME_1_MALE	Лицар
+LOC_ID_CLASS_NAME_2_FEMALE	Паладинка
+LOC_ID_CLASS_NAME_2_MALE	Паладин
+LOC_ID_CLASS_NAME_3_FEMALE	Пройдисвітка
+LOC_ID_CLASS_NAME_3_MALE	Пройдисвіт
+LOC_ID_CLASS_NAME_4_FEMALE	Асасинка
+LOC_ID_CLASS_NAME_4_MALE	Асасин
+LOC_ID_CLASS_NAME_5_FEMALE	Шахтарка
+LOC_ID_CLASS_NAME_5_MALE	Шахтар
+LOC_ID_CLASS_NAME_6_FEMALE	Печерниця
+LOC_ID_CLASS_NAME_6_MALE	Печерник
+LOC_ID_CLASS_NAME_7_FEMALE	Магиня
+LOC_ID_CLASS_NAME_7_MALE	Маг
+LOC_ID_CLASS_NAME_8_FEMALE	Архімагиня
+LOC_ID_CLASS_NAME_8_MALE	Архімаг
+LOC_ID_CLASS_NAME_9_FEMALE	Варварка
+LOC_ID_CLASS_NAME_9_MALE	Варвар
+LOC_ID_CREDITS_SCREEN_1	Дякуємо за гру!
+LOC_ID_CREDITS_SCREEN_10	Графіка
+LOC_ID_CREDITS_SCREEN_11	Музика й звуковий дизайн
+LOC_ID_CREDITS_SCREEN_12	Музика
+LOC_ID_CREDITS_SCREEN_13	Маркетинг і сюжет
+LOC_ID_CREDITS_SCREEN_14	Додатковий звуковий дизайн
+LOC_ID_CREDITS_SCREEN_15	Додаткова графіка фонів
+LOC_ID_CREDITS_SCREEN_16	Бізнес-підтримка
+LOC_ID_CREDITS_SCREEN_17	Суперособлива подяка: Турбовидання
+LOC_ID_CREDITS_SCREEN_18	Особлива подяка
+LOC_ID_CREDITS_SCREEN_19	Також дякуємо
+LOC_ID_CREDITS_SCREEN_2	Усього дітей
+LOC_ID_CREDITS_SCREEN_20	Адаптація для Mac/Linux
+LOC_ID_CREDITS_SCREEN_21	Тестувальники Mac/Linux
+LOC_ID_CREDITS_SCREEN_22	Дякуємо всім фанатам за підтримку!
+LOC_ID_CREDITS_SCREEN_3	Час у грі
+LOC_ID_CREDITS_SCREEN_4_NEW	Натисніть [Input:0], щоб вийти
+LOC_ID_CREDITS_SCREEN_6	Розробник
+LOC_ID_CREDITS_SCREEN_7	Дизайн і сюжет
+LOC_ID_CREDITS_SCREEN_8	Програмування
+LOC_ID_CREDITS_SCREEN_9	Продюсування
+LOC_ID_DEAD_ZONE_OPTIONS_1	Мертва зона стіка
+LOC_ID_DELETE_SAVE_OPTIONS_1	Видалити дані
+LOC_ID_DIARY_1	Щоденник принца
+LOC_ID_DIARY_10	Хоч я й первісток, та не батьків улюбленець. Я завжди знав, що він збирається залишити мене ні з чим.
+LOC_ID_DIARY_100	...І що, як я сплутав його з чудовиськом?
+LOC_ID_DIARY_101	Щоденник принца
+LOC_ID_DIARY_102	Запис #17
+LOC_ID_DIARY_103	Мабуть, я божеволію. У цьому замку я натрапив на ярмарок з атракціонами. З сумним клоуном і всім, як годиться.
+LOC_ID_DIARY_104	Він той ще козел. Але в такому місці друзями не перебирають.
+LOC_ID_DIARY_105	Знову хочеться їсти. Добре, що я поповнив запас курячих ніжок. Знайшов їх у люстрі.
+LOC_ID_DIARY_106	Цей замок... Часом мені здається, що все це – один великий жарт.
+LOC_ID_DIARY_107	Щоденник принца
+LOC_ID_DIARY_108	Запис #18
+LOC_ID_DIARY_109	Я здолав чудовисько вежі і знову відчув, як тронна зала втратила частку своєї сили.
+LOC_ID_DIARY_11	Але якщо я знайду ліки, все зміниться.
+LOC_ID_DIARY_110	Ця перемога п'янить! Ще ніколи я не почувався так упевнено, так могутньо, так... як удома. Ще трохи – і я здобуду свою нагороду!
+LOC_ID_DIARY_111	Я так близько! Батько мною пишатиметься!
+LOC_ID_DIARY_112	Щоденник принца
+LOC_ID_DIARY_113	Запис #19
+LOC_ID_DIARY_114	Соромно зізнатися, як довго я вже стою перед брамою підземелля.
+LOC_ID_DIARY_115	Моя відвага нарешті вичерпалася, бо я побачив тамтешніх чудовиськ. Поруч із ними всі попередні труднощі – просто сміх.
+LOC_ID_DIARY_116	Треба зібратися з духом. Зосередитися. Там, унизу, так мало світла, що я боюся загубити самого себе.
+LOC_ID_DIARY_117	Щоденник принца
+LOC_ID_DIARY_118	Запис #20
+LOC_ID_DIARY_119	Я гадав, що знаю, що таке темрява, але тут, у підземеллі, темрява має голос.
+LOC_ID_DIARY_12	Переможець дістане не менш як трон, коли король спочине!
+LOC_ID_DIARY_120	Вона кличе мене крізь ґрати і з-за рогів. Вона глузує з мене.
+LOC_ID_DIARY_121	Темрява така густа, що її майже можна помацати, і тутешні тварюки зробили її своїм домом. Вони швидко снують коридорами і страшніші за все, з чим я досі бився.
+LOC_ID_DIARY_122	Треба бути обачним і ретельно обирати, з ким битися. Зараз задиракуватість може коштувати мені життя.
+LOC_ID_DIARY_123	Щоденник принца
+LOC_ID_DIARY_124	Запис #21
+LOC_ID_DIARY_125	Мені це вдалося! Я переміг володаря підземелля! Лишилося тільки ввійти до тронної зали.
+LOC_ID_DIARY_126	Після цього король вшанує мене за доблесть і визнає законним спадкоємцем престолу!
+LOC_ID_DIARY_127	Не безликих братів і сестер!
+LOC_ID_DIARY_128	Щоденник принца
+LOC_ID_DIARY_129	Запис #22
+LOC_ID_DIARY_13	Коли я зійду на престол, моя дружина й діти повернуться в королівські покої. Назад у стольне місто, де нас знову шануватимуть, як ми того гідні!
+LOC_ID_DIARY_130	Я сиджу тут і завершую останні приготування. Від володаря цього замку мене відділяють тільки золоті двері.
+LOC_ID_DIARY_131	Усе тіло проймає тремтіння, яке я не можу вгамувати. Це страх чи страхоплення? Знаю тільки, що моя подорож нарешті добігає кінця.
+LOC_ID_DIARY_132	Я майже забув, навіщо взагалі прийшов до цього замку, але тепер пригадав.
+LOC_ID_DIARY_133	Я випередив братів і сестер, я врятую короля і покину цей замок більшою людиною, ніж увійшов. Моя родина здобуде шану, на яку цілком заслуговує.
+LOC_ID_DIARY_134	А зараз я входжу до тронної зали.
+LOC_ID_DIARY_135	Щоденник принца
+LOC_ID_DIARY_136	Запис #23
+LOC_ID_DIARY_137	Я не знав, який скарб захований у цьому замку. Знав лише, що він зцілить короля.
+LOC_ID_DIARY_138	Хто міг подумати, що це Фонтан юності?
+LOC_ID_DIARY_139	Я чекав, що на помості мене зустріне чудовисько, ворог неймовірної сили. Уявляв, що знадобиться вся моя міць, щоб його здолати.
+LOC_ID_DIARY_14	Більше ми не терпітимемо пліток і дрібних наклепів моїх кузенів. Інші герцоги вклонятимуться, коли ми проходитимемо повз! Та я забігаю наперед.
+LOC_ID_DIARY_140	Та коли я ввійшов до замку й побачив, що на помості з келихом у руці сидить мій батько – король, – я зрозумів: усе пропало.
+LOC_ID_DIARY_141	Він ніколи не помре...
+LOC_ID_DIARY_142	...а я ніколи не стану спадкоємцем.
+LOC_ID_DIARY_143	Немає слів, щоб висловити те, що я відчуваю.
+LOC_ID_DIARY_144	Щоденник принца
+LOC_ID_DIARY_145	Запис #24
+LOC_ID_DIARY_146	..............................
+LOC_ID_DIARY_147	....
+LOC_ID_DIARY_148	Щоденник принца
+LOC_ID_DIARY_149	Запис #25
+LOC_ID_DIARY_15	Треба пам'ятати, що головне: Підкорити замок. Знайти ліки. Отримати нагороду.
+LOC_ID_DIARY_150	Сьогодні починається решта вічності.
+LOC_ID_DIARY_151	Я не знав, який скарб захований у цьому замку. Тільки те, що він зцілить короля від недуги.
+LOC_ID_DIARY_152	... Хто б міг знати, що це виявиться Фонтан юності? Міф, що дарує вічне життя.
+LOC_ID_DIARY_153	Дивлячись на тіло короля, я розумію, що це неминуче: діти завжди відповідатимуть за гріхи батьків.
+LOC_ID_DIARY_154	Я ввійшов до цього замку мечником, рятівником...
+LOC_ID_DIARY_155	Та все, що мені лишилося, – це спадок пройдисвіта.
+LOC_ID_DIARY_156	Я відчуваю твій гнів, але знай: не я прирік твою родину на загибель.
+LOC_ID_DIARY_157	Щойно король ступив у цей замок, Харон спорожнив королівську скарбницю. Моя родина – усі родини – втратили всяку надію на краще життя.
+LOC_ID_DIARY_158	І подумки я бачив тільки відчай та злидні, що спустошують країну. Мені не було до чого повертатися.
+LOC_ID_DIARY_159	Дітям моїм і дітям дітей моїх: я сиджу тут, незворушний, безсмертний, і чекаю на вас.
+LOC_ID_DIARY_16	Щоденник принца
+LOC_ID_DIARY_160	Йоганнес
+LOC_ID_DIARY_161	Що це таке? Ти... глузуєш із мене?!
+LOC_ID_DIARY_162	Незліченні покоління твоїх предків віддали життя, щоб опинитися там, де ти зараз, за крок від своєї примарної справедливості. А ти приходиш і знущаєшся з мене?
+LOC_ID_DIARY_163	Що ж, я пробачу тобі невігластво. Почнімо!
+LOC_ID_DIARY_164	Йоганнес
+LOC_ID_DIARY_165	Навіщо тобі битися зі мною? Скільки синів і дочок загинуло у ваших жалюгідних спробах помститися?
+LOC_ID_DIARY_166	Це король занапастив твою країну, а не я!
+LOC_ID_DIARY_167	Він нам збрехав. Казав, що його поранено, а насправді йому загрожував тільки час!
+LOC_ID_DIARY_168	Він нацькував своїх дітей одне на одного, пожертвував усім заради власних себелюбних бажань і зрештою покинув нас самих, без гроша за душею.
+LOC_ID_DIARY_169	Тож я зробив єдине, що мені лишалося. Я зрікся короля й вітчизни...
+LOC_ID_DIARY_17	Запис #3
+LOC_ID_DIARY_170	І натомість обрав нову родину!
+LOC_ID_DIARY_171	Йоганнес
+LOC_ID_DIARY_172	Гадаєш, мене вбито?
+LOC_ID_DIARY_173	Я прожив понад тисячу років і проживу ще десять тисяч!
+LOC_ID_DIARY_174	Александр... Хідр... Понсе де Леон...
+LOC_ID_DIARY_175	Я був не першим героєм, що дістався Фонтана...
+LOC_ID_DIARY_176	Але буду останнім!
+LOC_ID_DIARY_177	Фонтан юності
+LOC_ID_DIARY_178	...
+LOC_ID_DIARY_179	Мене переможено... Але якою ціною?
+LOC_ID_DIARY_18	Я заплатив належне і ступив у сам замок. Той диявол Харон забрав як плату все, що я мав.
+LOC_ID_DIARY_180	Може, я й убив короля, але тільки після того, як він зрадив свій народ.
+LOC_ID_DIARY_181	Запитай себе, яка справедливість тут здійснилася?
+LOC_ID_DIARY_182	Зрештою, всі ми винні в одному гріху. Поглянь на своїх пращурів – ось ціна сліпої відданості.
+LOC_ID_DIARY_183	...
+LOC_ID_DIARY_184	...
+LOC_ID_DIARY_185	Сонце...
+LOC_ID_DIARY_186	Я вже й забув це відчуття...
+LOC_ID_DIARY_19	Він обчистив навіть мою особисту скарбницю! Я залишив дружину й дітей без нічого.
+LOC_ID_DIARY_2	Запис #1
+LOC_ID_DIARY_20	Він каже, що таку ціну платить кожен, хто наважиться зійти в глибини замку. Каже, що це чесно.
+LOC_ID_DIARY_21	Чесно, бо з усіх, хто сюди ввійшов, не повернувся ніхто. Але я це зміню.
+LOC_ID_DIARY_22	Я переможу! Немає мечника, вправнішого за мене, навіть серед моїх братів і сестер.
+LOC_ID_DIARY_23	Щоденник принца
+LOC_ID_DIARY_24	Запис #4
+LOC_ID_DIARY_25	Із цим замком усе не так. Я ніяк не можу втямити, куди йду, а ні сонця, ні зірок, щоб вказали шлях, тут немає.
+LOC_ID_DIARY_26	Я раз у раз повертаюся назад і мушу старанно креслити мапу свого поступу, щоб не блукати колами. 
+LOC_ID_DIARY_27	Мапи, які я позабирав у трупів інших шукачів пригод, разюче неточні. Наче на них зображено зовсім інший замок!
+LOC_ID_DIARY_28	Можливо, це місце щось робить із розумом...
+LOC_ID_DIARY_29	Чи каміння й справді рухається в мене під ногами?
+LOC_ID_DIARY_3	Зрада! Убивця поранив мого батька, короля!
+LOC_ID_DIARY_30	Щоденник принца
+LOC_ID_DIARY_31	Запис #5
+LOC_ID_DIARY_32	Через головну браму вийти не можна, та це мене мало турбує. Я відданий своїй справі й не відступлю!
+LOC_ID_DIARY_33	Поки що жодна зі знайдених мап не збігається з моєю.
+LOC_ID_DIARY_34	Проте, зіставивши їх усі разом, я, здається, намацав ледь помітну закономірність. Ліс, схоже, завжди праворуч; вежа – вгорі...
+LOC_ID_DIARY_35	А внизу? Що ж, сподіваюся, мені не доведеться це з'ясовувати.
+LOC_ID_DIARY_36	Щоденник принца
+LOC_ID_DIARY_37	Запис #6
+LOC_ID_DIARY_38	Я ніколи не любив темряви. Волію зустрічати ворогів у чистому полі, віч-на-віч.
+LOC_ID_DIARY_39	Та ось я пробираюся цими темними катівнями, одну рукавицю виставивши вперед, а другу тримаючи на руків'ї. Ніколи не знаєш, яке жахіття чигає за рогом.
+LOC_ID_DIARY_4	Щоб повернути лад у королівстві, він відрядив мене з братами й сестрами його рятувати. Разом ми рушимо в проклятий ліс і увійдемо в замок Гемсон.
+LOC_ID_DIARY_40	Я найвправніший мечник у всіх землях, та навіть мені нелегко стримувати цих демонів.
+LOC_ID_DIARY_41	Брати й сестри мають дякувати, що я їх випередив. Для них це обернулося благом. Їм забракло б духу, щоб вижити в цих залах.
+LOC_ID_DIARY_42	Щоденник принца
+LOC_ID_DIARY_43	Запис #7
+LOC_ID_DIARY_44	Досі ніч. З кожного вікна на мене дивиться той самий тужливий місяць, та присягаюся: я тут уже щонайменше цілий день без сну.
+LOC_ID_DIARY_45	Мабуть, це запал битви. Ще ніколи я не почувався таким могутнім і водночас випробуваним. Яке ж це п'янке відчуття – мчати залами, рубаючи ворога за ворогом.
+LOC_ID_DIARY_46	Часом здається, що тутешніх супротивників створено саме для мене. Вони мене гартують, ведуть, стежать за мною.
+LOC_ID_DIARY_47	Це може здатися маячнею, та якщо замок якось відчуває тих, хто всередині, то, боюся, він може мати й лихі наміри.  Якщо я правий, уся будова цих залів може бути хитрощами, що заманюють мене все глибше в пастку.
+LOC_ID_DIARY_48	Треба пильнувати.
+LOC_ID_DIARY_49	Щоденник принца
+LOC_ID_DIARY_5	Цей проклятий замок стоїть на узліссі з незапам'ятних часів, та ходять чутки, що в ньому зберігається річ, здатна зцілити будь-яку недугу.
+LOC_ID_DIARY_50	Запис #8
+LOC_ID_DIARY_51	З огляду на кількість мертвих шукачів пригод, яких я минув у цих залах, я дійшов таких висновків:
+LOC_ID_DIARY_52	1: Чимало з них узяли замало харчів. Гадаю, багато хто помер з голоду. У мене самого припаси закінчуються, треба поповнити.
+LOC_ID_DIARY_53	2: Багато з них без одягу, що пояснює, чому зомбі ходять у штанях.
+LOC_ID_DIARY_54	3: Ніхто не заходив так далеко, як я, бо вже понад годину мені не трапилося жодного трупа.
+LOC_ID_DIARY_55	Щоденник принца
+LOC_ID_DIARY_56	Запис #9
+LOC_ID_DIARY_57	Двері тронної зали зводять мене з розуму! За ними – порятунок короля і моя нагорода, та вони мовчки стоять посеред передпокою замку й глузують із мене.
+LOC_ID_DIARY_58	Я штовхав їх, гатив ногами, гукав «Сезаме, відчинися», та все марно.
+LOC_ID_DIARY_59	На дверях викарбувано знаки, і один з них схожий на звіра, якого я оминув у глибині замку. Може, тут є якийсь зв'язок?
+LOC_ID_DIARY_6	Сьогодні вночі я випереджу братів і сестер і вирушу в похід, доки вони сплять.
+LOC_ID_DIARY_60	Щоденник принца
+LOC_ID_DIARY_61	Запис #10
+LOC_ID_DIARY_62	Емблеми на дверях замку – це підказка! Я вбив велетенського звіра, зображеного на одному зі знаків, і відчув, як щось зрушилося за дверима тронної зали.
+LOC_ID_DIARY_63	Наче уві сні, перед моїм внутрішнім зором засяяла одна з емблем на дверях.
+LOC_ID_DIARY_64	Я немовби справді вийшов із власного тіла.
+LOC_ID_DIARY_65	Принаймні я знаю, що на правильному шляху. Та мушу поспішати, бо король будь-якої миті може померти від ран...
+LOC_ID_DIARY_66	Але спершу треба відпочити. Завтра я увійду в ліс.
+LOC_ID_DIARY_67	Щоденник принца
+LOC_ID_DIARY_68	Запис #11
+LOC_ID_DIARY_69	Такого лісу я ще ніколи не бачив. Він і безтурботний, і моторошний. Я стою на соковитій траві, а поруч роззявилося провалля, таке широке й глибоке, що ось-ось поглине мене цілком.
+LOC_ID_DIARY_7	Зазнати невдачі означало б зганьбити своє ім'я.
+LOC_ID_DIARY_70	Камінь, який я туди кинув, досі не озвався. Один хибний крок – і я падатиму вічно. Від самої думки кров холоне.
+LOC_ID_DIARY_71	Вічність у темряві страшніша за будь-якого звіра, з яким я досі бився. Якби я впав, що вбило б мене раніше? Голод чи я сам?
+LOC_ID_DIARY_72	До речі, тепер ця лісова розколина править мені за особистий нужник. Цікаво, чи не гиджу я в інший вимір...
+LOC_ID_DIARY_73	Щоденник принца
+LOC_ID_DIARY_74	Запис #12
+LOC_ID_DIARY_75	Я знайшов, як зарадити голоду. У лісі безмір смачних грибів.
+LOC_ID_DIARY_76	А в тих грибах – курячі ніжки! А ще золоті монети й пляшечки з іскристою водою... Нещодавно я розламав стовбур, а звідти випав мішок грошей.
+LOC_ID_DIARY_77	Часом мені здається, що я збожеволів.
+LOC_ID_DIARY_78	... І що це з місяцем? Він же ВЕЛИЧЕЗНИЙ!
+LOC_ID_DIARY_79	Щоденник принца
+LOC_ID_DIARY_8	Щоденник принца
+LOC_ID_DIARY_80	Запис #13
+LOC_ID_DIARY_81	Я вбив лісового звіра й відчув, як тронна зала знову піддалася.
+LOC_ID_DIARY_82	Поки що мої здогади справджуються. Кожне крило замку має свого звіра-охоронця. Це задумано як випробування волі? Тоді я не можу схибити, бо що далі заходжу, то відважнішим стаю!
+LOC_ID_DIARY_83	Завтра прочешу вежу. Мені щастить.
+LOC_ID_DIARY_84	Щоденник принца
+LOC_ID_DIARY_85	Запис #14
+LOC_ID_DIARY_86	Я методично винищую демонів у цих кімнатах, щоб дістатися наступного охоронця й убити його, та втрачаю відчуття часу... та й не тільки його...
+LOC_ID_DIARY_87	Увійшовши до вежі, я відчув, що час завмер. Чи це в мені говорить вертиго? Я ніколи не любив висоти... чи любив?
+LOC_ID_DIARY_88	Мені дедалі важче пригадувати своє минуле...
+LOC_ID_DIARY_89	Щоденник принца
+LOC_ID_DIARY_9	Запис #2
+LOC_ID_DIARY_90	Запис #15
+LOC_ID_DIARY_91	Пам'ятаю, що я був славетним шукачем пригод. У бойовому мистецтві я перевершував усіх братів. У цьому я певен. Поки вони днями корпіли над книжками, я бив розбійників і чудовиськ.
+LOC_ID_DIARY_92	Мене завжди дивувало, чому батько цінував їх більше за мене. Хіба в казках не завжди навпаки?
+LOC_ID_DIARY_93	Фортуна любить сміливих. А не прісних розумників... Чи якось так.
+LOC_ID_DIARY_94	Ех, подивився б я, як мої брати силою думки відбивають мій меч, що летить їм в обличчя!
+LOC_ID_DIARY_95	Щоденник принца
+LOC_ID_DIARY_96	Запис #16
+LOC_ID_DIARY_97	Що, як відтоді, як я ввійшов у ці стіни, минули роки? Так, я дедалі вправніше нищу чудовиськ, але здається, ніби минула ціла вічність.
+LOC_ID_DIARY_98	Я вже навіть забув, які на вигляд мої рідні.
+LOC_ID_DIARY_99	Що, як вони вважають, що я зазнав невдачі? Що, як котрийсь із братів здобув ліки раніше за мене?
+LOC_ID_DIARY_ENTRY_SCREEN_1	Запис #
+LOC_ID_DUNGEON_NAME_1	Замок Гемсон
+LOC_ID_DUNGEON_NAME_2	Край темряви
+LOC_ID_DUNGEON_NAME_3	Ліс Абхазія
+LOC_ID_DUNGEON_NAME_4	Мая
+LOC_ID_ENCHANTRESS_SCREEN_1	Виберіть категорію
+LOC_ID_ENCHANTRESS_SCREEN_10	Треба руну
+LOC_ID_ENCHANTRESS_SCREEN_11	Тут дані про покупку
+LOC_ID_ENCHANTRESS_SCREEN_13	Руна
+LOC_ID_ENCHANTRESS_SCREEN_5	Інструкції
+LOC_ID_ENCHANTRESS_SCREEN_6_NEW	[Input:0] вибрати/вдягти
+LOC_ID_ENCHANTRESS_SCREEN_7_NEW	[Input:2] скасувати/закрити
+LOC_ID_ENCHANTRESS_SCREEN_8	Стрілки – навігація
+LOC_ID_ENCHANTRESS_SCREEN_9_NEW	[Button:LeftStick] – навігація
+LOC_ID_ENDING_ROOM_OBJ_1	Убито
+LOC_ID_ENDING_ROOM_OBJ_2_NEW	Натисніть [Input:0], щоб вийти
+LOC_ID_ENEMY_NAME_1	Скелет
+LOC_ID_ENEMY_NAME_10	Блюбазавр Рекс
+LOC_ID_ENEMY_NAME_100	Дідусь Іскра
+LOC_ID_ENEMY_NAME_101	Лорд Іскра, король Іскрландії
+LOC_ID_ENEMY_NAME_102	Мімік
+LOC_ID_ENEMY_NAME_103	Мімікант
+LOC_ID_ENEMY_NAME_104	Мімікрунч
+LOC_ID_ENEMY_NAME_105	Скринчик
+LOC_ID_ENEMY_NAME_106	Барбатос
+LOC_ID_ENEMY_NAME_107	Столас
+LOC_ID_ENEMY_NAME_108	Беріт
+LOC_ID_ENEMY_NAME_109	Амон
+LOC_ID_ENEMY_NAME_11	Геродот
+LOC_ID_ENEMY_NAME_110	Фокалор
+LOC_ID_ENEMY_NAME_111	Гальфас
+LOC_ID_ENEMY_NAME_112	Нео Хідр
+LOC_ID_ENEMY_NAME_113	Александр IV
+LOC_ID_ENEMY_NAME_114	Астродот
+LOC_ID_ENEMY_NAME_115	Понсе де Фреон
+LOC_ID_ENEMY_NAME_116	Братаннес
+LOC_ID_ENEMY_NAME_117	Настінна турель
+LOC_ID_ENEMY_NAME_118	Брамник
+LOC_ID_ENEMY_NAME_119	Нескінченний
+LOC_ID_ENEMY_NAME_12	Ланцюгор
+LOC_ID_ENEMY_NAME_120	Забутий
+LOC_ID_ENEMY_NAME_121	Покинутий
+LOC_ID_ENEMY_NAME_122	Вартовий
+LOC_ID_ENEMY_NAME_123	Зрадник
+LOC_ID_ENEMY_NAME_124	Фонтан
+LOC_ID_ENEMY_NAME_125	Беріт і Гальфас
+LOC_ID_ENEMY_NAME_126	Барбатос і Амон
+LOC_ID_ENEMY_NAME_127	Столас і Фокалор
+LOC_ID_ENEMY_NAME_13	Ланцюгекс
+LOC_ID_ENEMY_NAME_14	Ланцюгус
+LOC_ID_ENEMY_NAME_15	Пантеон
+LOC_ID_ENEMY_NAME_16	Землезор
+LOC_ID_ENEMY_NAME_17	Гравізор
+LOC_ID_ENEMY_NAME_18	Теразор
+LOC_ID_ENEMY_NAME_19	Полум'яр
+LOC_ID_ENEMY_NAME_2	Містер Кістяк
+LOC_ID_ENEMY_NAME_20	Палахкотар
+LOC_ID_ENEMY_NAME_21	Соллок
+LOC_ID_ENEMY_NAME_22	Сонячний маг
+LOC_ID_ENEMY_NAME_23	Морозень
+LOC_ID_ENEMY_NAME_24	Крижень
+LOC_ID_ENEMY_NAME_25	Льодень
+LOC_ID_ENEMY_NAME_26	Місячний маг
+LOC_ID_ENEMY_NAME_27	Розвідник
+LOC_ID_ENEMY_NAME_28	Учень
+LOC_ID_ENEMY_NAME_29	Провидець
+LOC_ID_ENEMY_NAME_3	МакРебро
+LOC_ID_ENEMY_NAME_30	Хідр
+LOC_ID_ENEMY_NAME_31	Лють
+LOC_ID_ENEMY_NAME_32	Шал
+LOC_ID_ENEMY_NAME_33	Гнів
+LOC_ID_ENEMY_NAME_34	Александр
+LOC_ID_ENEMY_NAME_35	Високий страж
+LOC_ID_ENEMY_NAME_36	Здоровенний страж
+LOC_ID_ENEMY_NAME_37	Вежовий страж
+LOC_ID_ENEMY_NAME_38	Вартовий
+LOC_ID_ENEMY_NAME_39	Шипатор
+LOC_ID_ENEMY_NAME_4	Зіпсутий лицар
+LOC_ID_ENEMY_NAME_40	Шипатекс
+LOC_ID_ENEMY_NAME_41	Шипатус
+LOC_ID_ENEMY_NAME_42	Шипач
+LOC_ID_ENEMY_NAME_43	Сірий лицар
+LOC_ID_ENEMY_NAME_44	Сірий барон
+LOC_ID_ENEMY_NAME_45	Сіродіатор
+LOC_ID_ENEMY_NAME_46	Сірпіон
+LOC_ID_ENEMY_NAME_47	Варг
+LOC_ID_ENEMY_NAME_48	Варген
+LOC_ID_ENEMY_NAME_49	Варгенфлорген
+LOC_ID_ENEMY_NAME_5	Зіпсутий авангард
+LOC_ID_ENEMY_NAME_50	Зорг Варг
+LOC_ID_ENEMY_NAME_51	Зомбі
+LOC_ID_ENEMY_NAME_52	Зомбонер
+LOC_ID_ENEMY_NAME_53	Зомбішну
+LOC_ID_ENEMY_NAME_54	Зомґ
+LOC_ID_ENEMY_NAME_55	Енергон
+LOC_ID_ENEMY_NAME_56	Мастертрон
+LOC_ID_ENEMY_NAME_57	Вольтрон
+LOC_ID_ENEMY_NAME_58	Прайм
+LOC_ID_ENEMY_NAME_59	Ніндзьо
+LOC_ID_ENEMY_NAME_6	Зіпсутий лорд
+LOC_ID_ENEMY_NAME_60	Нінпо
+LOC_ID_ENEMY_NAME_61	Нінподзьо
+LOC_ID_ENEMY_NAME_62	Майстер ніндзя
+LOC_ID_ENEMY_NAME_63	Бутон
+LOC_ID_ENEMY_NAME_64	Рослиніт
+LOC_ID_ENEMY_NAME_65	Квіткомон
+LOC_ID_ENEMY_NAME_66	Вуглит
+LOC_ID_ENEMY_NAME_67	Пірит
+LOC_ID_ENEMY_NAME_68	Інферніт
+LOC_ID_ENEMY_NAME_69	Понсе де Леон
+LOC_ID_ENEMY_NAME_7	Ботіс
+LOC_ID_ENEMY_NAME_70	Пастка із шипами
+LOC_ID_ENEMY_NAME_71	Лучник
+LOC_ID_ENEMY_NAME_72	Рейнджер
+LOC_ID_ENEMY_NAME_73	Снайпер
+LOC_ID_ENEMY_NAME_74	Влучний стрілець
+LOC_ID_ENEMY_NAME_75	Йоганнес
+LOC_ID_ENEMY_NAME_76	Фонтан
+LOC_ID_ENEMY_NAME_77	Фонтан юності
+LOC_ID_ENEMY_NAME_78	Згубас
+LOC_ID_ENEMY_NAME_79	Згубориса
+LOC_ID_ENEMY_NAME_8	Блюб
+LOC_ID_ENEMY_NAME_80	Згубокрай
+LOC_ID_ENEMY_NAME_81	Саллос
+LOC_ID_ENEMY_NAME_82	Плінкі
+LOC_ID_ENEMY_NAME_83	Планкі
+LOC_ID_ENEMY_NAME_84	Плонкі
+LOC_ID_ENEMY_NAME_85	Плу
+LOC_ID_ENEMY_NAME_86	Кентуккі
+LOC_ID_ENEMY_NAME_87	Смажена
+LOC_ID_ENEMY_NAME_88	Курка
+LOC_ID_ENEMY_NAME_89	Смакота
+LOC_ID_ENEMY_NAME_9	Блюбіт
+LOC_ID_ENEMY_NAME_90	Вартобокс
+LOC_ID_ENEMY_NAME_91	Вартобокс XL
+LOC_ID_ENEMY_NAME_92	Вартобокс 2000
+LOC_ID_ENEMY_NAME_93	Вартобокс Гігазавр
+LOC_ID_ENEMY_NAME_94	Безголовий кінь
+LOC_ID_ENEMY_NAME_95	Темний жеребець
+LOC_ID_ENEMY_NAME_96	Нічний жах
+LOC_ID_ENEMY_NAME_97	Мій маленький поні
+LOC_ID_ENEMY_NAME_98	Іскрик
+LOC_ID_ENEMY_NAME_99	Пан Іскра
+LOC_ID_EQUIPMENT_ABILITY2_1	Стрибок
+LOC_ID_EQUIPMENT_ABILITY2_10	Прокляття
+LOC_ID_EQUIPMENT_ABILITY2_11	Благодать
+LOC_ID_EQUIPMENT_ABILITY2_12	Плата архітекторові
+LOC_ID_EQUIPMENT_ABILITY2_13	Бонус НГ+
+LOC_ID_EQUIPMENT_ABILITY2_2	Ривок
+LOC_ID_EQUIPMENT_ABILITY2_3	Вампір
+LOC_ID_EQUIPMENT_ABILITY2_4	Небо
+LOC_ID_EQUIPMENT_ABILITY2_5	Викачування
+LOC_ID_EQUIPMENT_ABILITY2_6	Рівновага
+LOC_ID_EQUIPMENT_ABILITY2_7	Відплата
+LOC_ID_EQUIPMENT_ABILITY2_8	Щедрість
+LOC_ID_EQUIPMENT_ABILITY2_9	Поспіх
+LOC_ID_EQUIPMENT_BASE_1	зброєносця
+LOC_ID_EQUIPMENT_BASE_10	убивці
+LOC_ID_EQUIPMENT_BASE_11	мудреця
+LOC_ID_EQUIPMENT_BASE_12	крові
+LOC_ID_EQUIPMENT_BASE_13	відплати
+LOC_ID_EQUIPMENT_BASE_14	святості
+LOC_ID_EQUIPMENT_BASE_15	темряви
+LOC_ID_EQUIPMENT_BASE_2	зі срібла
+LOC_ID_EQUIPMENT_BASE_3	вартового
+LOC_ID_EQUIPMENT_BASE_4	імператора
+LOC_ID_EQUIPMENT_BASE_5	короля
+LOC_ID_EQUIPMENT_BASE_6	лицаря
+LOC_ID_EQUIPMENT_BASE_7	рейнджера
+LOC_ID_EQUIPMENT_BASE_8	небес
+LOC_ID_EQUIPMENT_BASE_9	дракона
+LOC_ID_EQUIPMENT_CAT2_1	Меч
+LOC_ID_EQUIPMENT_CAT2_2	Плащ
+LOC_ID_EQUIPMENT_CAT2_3	Наручі
+LOC_ID_EQUIPMENT_CAT2_4	Шолом
+LOC_ID_EQUIPMENT_CAT2_5	Нагрудник
+LOC_ID_EQUIPMENT_CAT2_6	Немає
+LOC_ID_EQUIPMENT_CAT_1	Меч
+LOC_ID_EQUIPMENT_CAT_2	Плащ
+LOC_ID_EQUIPMENT_CAT_3	Наручі
+LOC_ID_EQUIPMENT_CAT_4	Шолом
+LOC_ID_EQUIPMENT_CAT_5	Нагрудник
+LOC_ID_EQUIPMENT_CAT_6	Немає
+LOC_ID_EQUIPMENT_DESC_1	Дає змогу стрибати в повітрі. Ефект рун сумується: більше стрибків.
+LOC_ID_EQUIPMENT_DESC_10	Вороги сильніші, зате нагороди щедріші. Кілька рун роблять ворогів ще сильнішими.
+LOC_ID_EQUIPMENT_DESC_11	Вороги ростуть повільніше: легше, але нагороди менші. Кілька рун ще гальмують їх.
+LOC_ID_EQUIPMENT_DESC_2	Дає змогу робити короткі ривки. Ефект рун сумується: більше ривків.
+LOC_ID_EQUIPMENT_DESC_3	Убиті вороги віддають вам здоров'я. Кілька рун висмоктують більше життя.
+LOC_ID_EQUIPMENT_DESC_4	Дає змогу літати. Кілька рун подовжують політ.
+LOC_ID_EQUIPMENT_DESC_5	Краде ману в убитих ворогів. Кілька рун крадуть більше мани.
+LOC_ID_EQUIPMENT_DESC_6	Убиті вороги дають і ОЗ, і ОМ. Кілька рун дають більше ОЗ/ОМ.
+LOC_ID_EQUIPMENT_DESC_7	Повертає ворогам отриману шкоду. Кілька рун повертають більше шкоди
+LOC_ID_EQUIPMENT_DESC_8	Збільшує золото з монет. Кілька рун приносять ще більше золота.
+LOC_ID_EQUIPMENT_DESC_9	Пришвидшує ваш рух. Кілька рун роблять вас ще прудкішими.
+LOC_ID_EQUIPMENT_INST_10	Вороги сильніші.
+LOC_ID_EQUIPMENT_INST_11	Вороги ростуть повільніше.
+LOC_ID_EQUIPMENT_INST_1_NEW	Натисніть [Input:10] у повітрі.
+LOC_ID_EQUIPMENT_INST_2_NEW	[Input:14] або [Input:15] – ривок.
+LOC_ID_EQUIPMENT_INST_3	Вбивства повертають здоров'я.
+LOC_ID_EQUIPMENT_INST_4_NEW	Натисніть [Input:10] у повітрі.
+LOC_ID_EQUIPMENT_INST_5	Вбивства повертають ману.
+LOC_ID_EQUIPMENT_INST_6	Вбивства повертають здоров'я й ману.
+LOC_ID_EQUIPMENT_INST_7	Шкода повертається ворогам.
+LOC_ID_EQUIPMENT_INST_8	З монет більше золота.
+LOC_ID_EQUIPMENT_INST_9	Швидший рух.
+LOC_ID_EQUIPMENT_SEC_1	Шанс криту
+LOC_ID_EQUIPMENT_SEC_10	Ривок у повітрі
+LOC_ID_EQUIPMENT_SEC_11	Блок
+LOC_ID_EQUIPMENT_SEC_12	Ширяння
+LOC_ID_EQUIPMENT_SEC_13	Збиває снаряди
+LOC_ID_EQUIPMENT_SEC_14	Політ
+LOC_ID_EQUIPMENT_SEC_15	Швидкість бігу
+LOC_ID_EQUIPMENT_SEC_16	Немає
+LOC_ID_EQUIPMENT_SEC_2	Сила криту
+LOC_ID_EQUIPMENT_SEC_3	Вампіризм
+LOC_ID_EQUIPMENT_SEC_4	Бонус золота
+LOC_ID_EQUIPMENT_SEC_5	Викачування
+LOC_ID_EQUIPMENT_SEC_6	Бонус досвіду
+LOC_ID_EQUIPMENT_SEC_7	Удар у повітрі
+LOC_ID_EQUIPMENT_SEC_8	Стрибок у повітрі
+LOC_ID_EQUIPMENT_SEC_9	Відбиття шкоди
+LOC_ID_EQUIPMENT_SHORT_10	У замку ви отримуєте 60% золота.
+LOC_ID_EQUIPMENT_SHORT_11_NEW	Нагороду збільшено на {0}%
+LOC_ID_EQUIPMENT_SHORT_12_NEW	Вороги одразу на {0} рів. вищі
+LOC_ID_EQUIPMENT_SHORT_13_NEW_A	Ріст ворогів повільніший на {0} од.
+LOC_ID_EQUIPMENT_SHORT_13_NEW_B	Ріст ворогів повільніший на {0} од.
+LOC_ID_EQUIPMENT_SHORT_1_NEW_A	Стрибки у повітрі: {0}
+LOC_ID_EQUIPMENT_SHORT_1_NEW_B	Стрибки у повітрі: {0}
+LOC_ID_EQUIPMENT_SHORT_2_NEW_A	Ривків поспіль: до {0}
+LOC_ID_EQUIPMENT_SHORT_2_NEW_B	Ривків поспіль: до {0}
+LOC_ID_EQUIPMENT_SHORT_3_NEW	Повертає {0} ОЗ за кожне вбивство
+LOC_ID_EQUIPMENT_SHORT_4_NEW_A	Політ: {0} с
+LOC_ID_EQUIPMENT_SHORT_4_NEW_B	Політ: {0} с
+LOC_ID_EQUIPMENT_SHORT_5_NEW	Повертає {0} ОМ за кожне вбивство
+LOC_ID_EQUIPMENT_SHORT_6	ОМ ОЗ
+LOC_ID_EQUIPMENT_SHORT_7_NEW	Повертає ворогу {0}% отриманої шкоди
+LOC_ID_EQUIPMENT_SHORT_8_NEW	Кожна монета цінніша на {0}%
+LOC_ID_EQUIPMENT_SHORT_9_NEW	Рух швидший на {0}%
+LOC_ID_EXIT_ROGUE_LEGACY_OPTIONS_1	Вийти з Rogue Legacy
+LOC_ID_GAME_OVER_BOSS_SCREEN_1_NEW	Натисніть [Input:0], щоб іти далі
+LOC_ID_GAME_OVER_BOSS_SCREEN_3	Сонце... Я вже й забув, як воно гріє...
+LOC_ID_GAME_OVER_SCREEN_1_NEW	Натисніть [Input:0], щоб іти далі
+LOC_ID_GET_ITEM_SCREEN_1_NEW	[Input:0] – далі
+LOC_ID_GET_ITEM_SCREEN_2	Більше ОЗ
+LOC_ID_GET_ITEM_SCREEN_3	Більше ОМ
+LOC_ID_GET_ITEM_SCREEN_4	Сила зросла
+LOC_ID_GET_ITEM_SCREEN_5	Магічна шкода зросла
+LOC_ID_GET_ITEM_SCREEN_6	Броня краща
+LOC_ID_GET_ITEM_SCREEN_7	Макс. вага спорядження зросла
+LOC_ID_GET_ITEM_SCREEN_8	Медальйон зібрано!
+LOC_ID_GET_ITEM_SCREEN_9	Ви знайшли шматок медальйона!
+LOC_ID_HINT_1	Ліс завжди праворуч від замку.
+LOC_ID_HINT_10_NEW	Руни «Небо» дають літати: натисніть [Input:10] у повітрі.
+LOC_ID_HINT_11	Руни «Вампір» і «Викачування» дуже потужні, коли їх кілька.
+LOC_ID_HINT_12	Хто опанував руни руху, той неперевершений.
+LOC_ID_HINT_13	Розбудовуйте маєток. Хтозна, які нові вміння там відкриються.
+LOC_ID_HINT_14	Кожен клас можна поліпшити унікальним класовим умінням.
+LOC_ID_HINT_15_NEW	Відкрите класове вміння вмикає кнопка [Input:13]
+LOC_ID_HINT_16	Поліпшуйте класи якомога раніше, щоб здобути потужні вміння.
+LOC_ID_HINT_17	Кімната не піддається? Може, її вдасться просто обійти.
+LOC_ID_HINT_18	Найшвидший спосіб підняти показники – купити спорядження.
+LOC_ID_HINT_19	Спорядження дешевше й гнучкіше, ніж підняття базових показників.
+LOC_ID_HINT_2	Мая завжди на самому верху замку.
+LOC_ID_HINT_20	Треба було обрати іншу дитину.
+LOC_ID_HINT_21	Руни дуже потужні. Споряджайте їх у чарівниці й не забувайте користуватися!
+LOC_ID_HINT_22	Вивчіть тонкощі свого закляття, щоб узяти від нього все.
+LOC_ID_HINT_23	Бийте ворогів біля вершини дуги сокири – так вона влучить кілька разів.
+LOC_ID_HINT_24	Щоб «Злиття» завдало більше шкоди, не підбирайте його кулі.
+LOC_ID_HINT_25	Ухиліться від чакрамів, коли вони летять назад, – шкоди буде більше.
+LOC_ID_HINT_26	Краще витратити ману на ворога, ніж дарма отримати по голові.
+LOC_ID_HINT_27	Щоб вижити в замку, вчіться вгадувати наміри ворогів за їхніми рухами.
+LOC_ID_HINT_28	Щоб відрізнити живих від мертвих, шипи перевіряють пульс.
+LOC_ID_HINT_29_NEW	Натисніть [Input:9], щоб відкрити мапу.
+LOC_ID_HINT_3	Темрява завжди в самому низу замку.
+LOC_ID_HINT_30	У чарівних скринях лежать усі руни гри. А руни вам неабияк допоможуть.
+LOC_ID_HINT_31	Провалили чарівну скриню? Архітектор може дати другий шанс.
+LOC_ID_HINT_32	Архітектор бере чималу плату за свої послуги.
+LOC_ID_HINT_33	Гинучи, боси лишають купу золота.
+LOC_ID_HINT_34	Поховайте мене з моїми грошима.
+LOC_ID_HINT_35	Якщо вам скрутно, спробуйте руни «Благодать».
+LOC_ID_HINT_36_NEW	Увімкніть у налаштуваннях швидкий спуск: удар униз і зіскок – [Input:18]
+LOC_ID_HINT_37	З архітектором дуже зручно тренуватися на босах.
+LOC_ID_HINT_38	У третьому ряду спорядження зазвичай є серйозні мінуси. Обережно.
+LOC_ID_HINT_39	Деякі руни краще працюють проти певних босів.
+LOC_ID_HINT_4	Не виходить здолати боса? Спробуйте інші руни.
+LOC_ID_HINT_40	Тренуйтеся битися з босами за допомогою архітектора.
+LOC_ID_HINT_41	Здоров'я – дуже важливий показник, піднімайте його.
+LOC_ID_HINT_42	Руни «Відплата» здатні шкодити невразливим об'єктам.
+LOC_ID_HINT_43	Класові вміння дуже потужні, якщо вживати їх з розумом.
+LOC_ID_HINT_44	Деякі класи мають перевагу над певними босами.
+LOC_ID_HINT_5_NEW	Руни «Стрибок» дають стрибати в повітрі кнопкою [Input:10]
+LOC_ID_HINT_6	Руни «Ривок» дають робити ривок: [Input:PLAYER_DASHLEFT] або [Input:PLAYER_DASHRIGHT]
+LOC_ID_HINT_7	Кожен клас має плюси й мінуси.  Підлаштовуйте під них свій стиль гри.
+LOC_ID_HINT_8	Найкраще джерело золота – розвідка та пошук скринь.
+LOC_ID_HINT_9	Складніші місця – щедріші нагороди.
+LOC_ID_INTRO_ROOM_OBJ_1	Мій обов'язок – перед родиною...
+LOC_ID_INTRO_ROOM_OBJ_2	Але вірний я лише собі.
+LOC_ID_ITEM_DROP_OBJ_1	золота
+LOC_ID_ITEM_DROP_OBJ_2	ОЗ відновлено
+LOC_ID_ITEM_DROP_OBJ_3	ОМ відновлено
+LOC_ID_ITEM_DROP_OBJ_4	Броня краща
+LOC_ID_ITEM_DROP_OBJ_5	Більше здоров'я
+LOC_ID_ITEM_DROP_OBJ_6	Більше мани
+LOC_ID_ITEM_DROP_OBJ_7	Атака краща
+LOC_ID_ITEM_DROP_OBJ_8	Магія краща
+LOC_ID_ITEM_DROP_OBJ_9	Більша вага
+LOC_ID_JUKEBOX_BONUS_ROOM_1	Зараз грає
+LOC_ID_LEVEL_SCREEN_1	Ви входите в
+LOC_ID_LEVEL_SCREEN_2	Умова чарівної скрині:
+LOC_ID_LEVEL_SCREEN_3	Дістаньтеся скрині за 15 секунд:
+LOC_ID_LEVEL_SCREEN_4	Лишилося часу:
+LOC_ID_LEVEL_SCREEN_5	Умову виконано!
+LOC_ID_LEVEL_SCREEN_6	Умову не виконано
+LOC_ID_LINEAGE_OBJ_1	Без рис
+LOC_ID_LINEAGE_OBJ_10	Героїчний
+LOC_ID_LINEAGE_OBJ_11	Божественний
+LOC_ID_LINEAGE_OBJ_12	Сер
+LOC_ID_LINEAGE_OBJ_13	Славний сер
+LOC_ID_LINEAGE_OBJ_14	Леді
+LOC_ID_LINEAGE_OBJ_15	Славна леді
+LOC_ID_LINEAGE_OBJ_2_FEMALE	
+LOC_ID_LINEAGE_OBJ_2_MALE	
+LOC_ID_LINEAGE_OBJ_3	Легендарний
+LOC_ID_LINEAGE_OBJ_4	Нікчемний
+LOC_ID_LINEAGE_OBJ_5	Кволий
+LOC_ID_LINEAGE_OBJ_6	Рішучий
+LOC_ID_LINEAGE_OBJ_7	Стійкий
+LOC_ID_LINEAGE_OBJ_8	Відважний
+LOC_ID_LINEAGE_OBJ_9	Доблесний
+LOC_ID_LINEAGE_SCREEN_1_NEW	[Input:0] – обрати дитину
+LOC_ID_LINEAGE_SCREEN_2_NEW	[Button:LeftStick] – родинне дерево
+LOC_ID_LINEAGE_SCREEN_3	Стрілки – родинне дерево
+LOC_ID_LINEAGE_SCREEN_4_NEW	[Input:9] – замінити дітей (лише раз)
+LOC_ID_LINEAGE_SCREEN_5	Клас
+LOC_ID_LINEAGE_SCREEN_6	Риса
+LOC_ID_LINEAGE_SCREEN_7	Без рис
+LOC_ID_LINEAGE_SCREEN_8	Чари
+LOC_ID_LOADING_SCREEN_1	Будуємо
+LOC_ID_LOADING_SCREEN_2	Лисіємо
+LOC_ID_LOADING_SCREEN_3	Згадуємо
+LOC_ID_LOADING_SCREEN_4	Під'єднуємось
+LOC_ID_MAP_SCREEN_10	Відкрита скриня
+LOC_ID_MAP_SCREEN_11	Телепорт
+LOC_ID_MAP_SCREEN_12	Бонусна зала
+LOC_ID_MAP_SCREEN_1_NEW	[Input:9] – закрити мапу
+LOC_ID_MAP_SCREEN_2_NEW	[Input:0] – центрувати на герої
+LOC_ID_MAP_SCREEN_3	Стрілки – рухати мапу
+LOC_ID_MAP_SCREEN_4_NEW	[Button:LeftStick] – рухати мапу
+LOC_ID_MAP_SCREEN_5	Легенда
+LOC_ID_MAP_SCREEN_6	Ви тут
+LOC_ID_MAP_SCREEN_7	Лігво боса
+LOC_ID_MAP_SCREEN_8	Закрита скриня
+LOC_ID_MAP_SCREEN_9	Чарівна скриня
+LOC_ID_MUSICVOL_OPTIONS_1	Гучність музики
+LOC_ID_OPTIONS_LANGUAGE_CHINESE	Китайська
+LOC_ID_OPTIONS_LANGUAGE_ENGLISH	Англійська
+LOC_ID_OPTIONS_LANGUAGE_FRENCH	Французька
+LOC_ID_OPTIONS_LANGUAGE_GERMAN	Німецька
+LOC_ID_OPTIONS_LANGUAGE_POLISH	Польська
+LOC_ID_OPTIONS_LANGUAGE_PORTUGUESE	Португальська (Бразилія)
+LOC_ID_OPTIONS_LANGUAGE_RUSSIAN	Російська
+LOC_ID_OPTIONS_LANGUAGE_SPANISH	Іспанська (Іспанія)
+LOC_ID_OPTIONS_LANGUAGE_TITLE	Мова
+LOC_ID_OPTIONS_SCREEN_1	*Швидкий спуск дає зістрибувати з уступів і бити вниз\\nу повітрі кнопкою ВНИЗ
+LOC_ID_OPTIONS_SCREEN_10	Роздільність
+LOC_ID_OPTIONS_SCREEN_11	На весь екран
+LOC_ID_OPTIONS_SCREEN_12	Спростити шейдери
+LOC_ID_OPTIONS_SCREEN_13	Геймпади Dinput
+LOC_ID_OPTIONS_SCREEN_14	Увімкнути Steam Cloud
+LOC_ID_OPTIONS_SCREEN_2_NEW	[Button:LeftStick] – рух по меню
+LOC_ID_OPTIONS_SCREEN_3	Стрілки – рух по меню
+LOC_ID_OPTIONS_SCREEN_4_NEW	[Input:0] – вибрати пункт
+LOC_ID_OPTIONS_SCREEN_5_NEW	[Input:2] – вийти з меню
+LOC_ID_OPTIONS_SCREEN_8	*Щоб зміна подіяла, перезапустіть гру.
+LOC_ID_OPTIONS_SCREEN_9	*Щоб ця функція працювала, хмару треба ввімкнути\\nще й на платформі Steam.
+LOC_ID_PAUSE_SCREEN_1	Клас: 
+LOC_ID_PAUSE_SCREEN_2	Сила: 
+LOC_ID_PAUSE_SCREEN_3	Магія: 
+LOC_ID_PAUSE_SCREEN_4	Броня: 
+LOC_ID_PAUSE_SCREEN_5	Рівень: 
+LOC_ID_PAUSE_SCREEN_6	Здоров'я: 
+LOC_ID_PAUSE_SCREEN_8	?????
+LOC_ID_PLAYER_OBJ_1	золота
+LOC_ID_PLAYER_OBJ_2	макс. ОМ
+LOC_ID_PLAYER_OBJ_3	макс. ОЗ
+LOC_ID_PLAYER_OBJ_4	Макс. ОМ перетворено. Замалий рівень.
+LOC_ID_PROFILE_CARD_SCREEN_1	Здоров'я
+LOC_ID_PROFILE_CARD_SCREEN_10	Зачарування
+LOC_ID_PROFILE_CARD_SCREEN_11_NEW	[Input:2] – вийти
+LOC_ID_PROFILE_CARD_SCREEN_12	Рів.
+LOC_ID_PROFILE_CARD_SCREEN_2	Мана
+LOC_ID_PROFILE_CARD_SCREEN_3	Броня
+LOC_ID_PROFILE_CARD_SCREEN_4	Вага
+LOC_ID_PROFILE_CARD_SCREEN_5	Сила
+LOC_ID_PROFILE_CARD_SCREEN_6	Магія
+LOC_ID_PROFILE_CARD_SCREEN_7	Шанс криту
+LOC_ID_PROFILE_CARD_SCREEN_8	Сила криту
+LOC_ID_PROFILE_CARD_SCREEN_9	Спорядження
+LOC_ID_PROFILE_DESC_1	Базові – 100%.
+LOC_ID_PROFILE_DESC_10	ОСОБЛИВЕ: Клич варвара.\\nКупа ОЗ.  Мало сили й ОМ.
+LOC_ID_PROFILE_DESC_11_NEW	Величезна сила, але без критичних ударів.\\n+{0}% швидкості руху.  Мало ОЗ і ОМ.
+LOC_ID_PROFILE_DESC_12_NEW	ОСОБЛИВЕ: Техніка підміни.\\nВеличезна сила, але без критичних ударів.\\n+{0}% швидкості руху.  Мало ОЗ і ОМ.
+LOC_ID_PROFILE_DESC_13_NEW	{0}% завданої шкоди стає маною.\\nМало сили, ОЗ та ОМ.
+LOC_ID_PROFILE_DESC_14_NEW	ОСОБЛИВЕ: Посилене закляття.\\n{0}% завданої шкоди стає маною.\\nМало сили, ОЗ та ОМ.
+LOC_ID_PROFILE_DESC_15	Вбивства перетворюються на макс. ОЗ.\\nДуже мало сили, ОЗ та ОМ.  Багато магії.
+LOC_ID_PROFILE_DESC_16	ОСОБЛИВЕ: ОЗ у ману.\\nУбивства стають макс. ОЗ.\\nДуже мало сили, ОЗ та ОМ.  Високий інтелект.
+LOC_ID_PROFILE_DESC_17	Ви – людина-дракон
+LOC_ID_PROFILE_DESC_18	?????
+LOC_ID_PROFILE_DESC_2	ОСОБЛИВЕ: Щит стража.\\nБазові – 100%.
+LOC_ID_PROFILE_DESC_3_NEW	+{0}% шансу криту, +{1}% шкоди криту.\\nМало ОЗ, ОМ і сили.
+LOC_ID_PROFILE_DESC_4_NEW	ОСОБЛИВЕ: Туманна подоба.\\n+{0}% шансу криту, +{1}% шкоди криту.\\nМало ОЗ, ОМ і сили.
+LOC_ID_PROFILE_DESC_5_NEW	+{0}% до золота.\\nРешта показників дуже слабкі.
+LOC_ID_PROFILE_DESC_6_NEW	ОСОБЛИВЕ: Звичайний ліхтарик.\\n+{0}% до золота.\\nРешта показників дуже слабкі.
+LOC_ID_PROFILE_DESC_7_NEW	Кожне вбивство дає {0} мани.\\nМало сили й ОЗ.  Багато магії та ОМ.
+LOC_ID_PROFILE_DESC_8_NEW	ОСОБЛИВЕ: Зміна заклять.\\nКожне вбивство дає {0} мани.\\nМало сили й ОЗ.  Багато магії та ОМ.
+LOC_ID_PROFILE_DESC_9	Купа ОЗ.  Мало сили й ОМ.
+LOC_ID_PROFILE_SEL_SCREEN_1	- НОВА СПАДЩИНА -
+LOC_ID_PROFILE_SEL_SCREEN_10	НГ+
+LOC_ID_PROFILE_SEL_SCREEN_2_NEW	[Button:LeftStick] – навігація
+LOC_ID_PROFILE_SEL_SCREEN_3	Стрілки – перехід між профілями
+LOC_ID_PROFILE_SEL_SCREEN_4_NEW	[Input:0] – вибрати
+LOC_ID_PROFILE_SEL_SCREEN_5_NEW	[Input:2] – вийти
+LOC_ID_PROFILE_SEL_SCREEN_6_NEW	[Input:26] – стерти
+LOC_ID_PROFILE_SEL_SCREEN_9	Рів.
+LOC_ID_QUICKDROP_OPTIONS_1	Швидкий спуск
+LOC_ID_QUICKDROP_OPTIONS_2	Ні
+LOC_ID_QUICKDROP_OPTIONS_3	Так
+LOC_ID_SFXVOL_OPTIONS_1	Гучність звуків
+LOC_ID_SKILL_DESC_1	Займіться кардіо. Міцніше серце – міцніше здоров'я.
+LOC_ID_SKILL_DESC_10	Відкрийте кузню й отримайте доступ до крутезного шмоту.
+LOC_ID_SKILL_DESC_11	Відкрийте чарівницю та отримайте доступ до її магічних рун і сил.
+LOC_ID_SKILL_DESC_12	Відкрийте архітектора й отримайте владу брати замок під замок.
+LOC_ID_SKILL_DESC_13	Більша вантажність дозволить носити кращу й важчу броню.
+LOC_ID_SKILL_DESC_14	Зміцніть нутрощі природними засобами, щоб зменшити отриману шкоду.
+LOC_ID_SKILL_DESC_15	Прокачайте мародерство й вичавлюйте більше з кожної монети.
+LOC_ID_SKILL_DESC_16	Навчіться торгуватися з самою смертю та зменште плату Харону.
+LOC_ID_SKILL_DESC_17	Чистка кишківника помітно посилює дію зілля та м'яса.
+LOC_ID_SKILL_DESC_18	Силою науки наробіть цілу нову партію малюків. Тільки... не питайте як.
+LOC_ID_SKILL_DESC_19	Вивільніть силу ліча! Істоти з величезним потенціалом.
+LOC_ID_SKILL_DESC_2	Накачайте надниркові залози та станьте невразливими, як Бейн. Хай почнуться ігри!
+LOC_ID_SKILL_DESC_20	Відкрийте вміння шахтаря та примножте родинні статки.
+LOC_ID_SKILL_DESC_21	Відкрийте злодія чар і станьте бойовим магом.
+LOC_ID_SKILL_DESC_22	Відкрийте шинобі, найпрудкішого з бійців.
+LOC_ID_SKILL_DESC_23	Повторюйте основи, щоб закляття коштували менше мани.
+LOC_ID_SKILL_DESC_24	Перетворіть лицарів на паладинів – лютих бійців передової.
+LOC_ID_SKILL_DESC_25	Розбудіть приховані сили мага й перетворіть його на всемогутнього архімага.
+LOC_ID_SKILL_DESC_26	Опануйте темні мистецтва й перетворіть пройдисвіта на асасина.
+LOC_ID_SKILL_DESC_27	Здобудьте диплом геолога та виростіть із шахтаря в печерника. Шик.
+LOC_ID_SKILL_DESC_28	Приміряйте корону варварів. Монарх вільних людей. Повна маячня.
+LOC_ID_SKILL_DESC_29	Додайте всемогутнім лічам монаршої величі: зробіть їх королями-лічами.
+LOC_ID_SKILL_DESC_3	Випустіть внутрішнього кота й уникайте смерті. Інколи.
+LOC_ID_SKILL_DESC_30	Очольте своє село та перетворіть шинобі на хокаге. Повір у це!
+LOC_ID_SKILL_DESC_31	Осідлайте вихори магії та перетворіть злодіїв чар на чаромечів.
+LOC_ID_SKILL_DESC_32	Напівлюдина, напів******, суцільна круть.
+LOC_ID_SKILL_DESC_33	ШВИДКИЙ ПОДИХ \\nВи важко дихаєте.  Погано для стеження, добре для прогулянок! \\n\\nПрискорює природне відновлення витривалості.
+LOC_ID_SKILL_DESC_34	У дитинстві вам влили тигрячу кров.  Тепер ви вмієте випускати її, коли вас штрикають. \\nБіг забирає менше витривалості.
+LOC_ID_SKILL_DESC_35	У вас в роду були вікінги.  \\n\\nЗбільшує початкову витривалість.
+LOC_ID_SKILL_DESC_36	Ви рання пташка. Якщо вважати новий рівень пробудженням.\\n Бонус ОЗ і ОМ за кожен рівень.
+LOC_ID_SKILL_DESC_37	Ви народилися з абсолютною владою на кінчиках пальців. \\nУсі закляття завдають більше шкоди.
+LOC_ID_SKILL_DESC_38	Ви народилися з таємною енергією, що вирує у ваших венах.  Ай. \\nЗакляття коштують менше.
+LOC_ID_SKILL_DESC_39	Нарешті й ОКР стало в пригоді. \\nБільше золота.
+LOC_ID_SKILL_DESC_4	Пристойна качалка допоможе як слід зміцнити руки та сідничні м'язи.
+LOC_ID_SKILL_DESC_40	За законом, рівних вам тепер немає. \\nНароджуйте більше дітей.
+LOC_ID_SKILL_DESC_41	Батьки казали, що селянинові нема чого вчитися мити золото.  І хто тепер сміється? \\n Скарбниці видно з початку гри.
+LOC_ID_SKILL_DESC_42	Війна – це пекло.  На щастя, ви там не були. \\n Мортири випускають більше снарядів.
+LOC_ID_SKILL_DESC_43	Змалку у вас був хист усе підривати. \\n Більший радіус вибуху бомб.
+LOC_ID_SKILL_DESC_44	Ваш прадід був сніговиком.  Він вас нічого не навчив. \\n Бурульки пронизують більше ворогів.
+LOC_ID_SKILL_DESC_45	Ви сама дзен-гармонія. \\n Стоячи на місці, швидше відновлюєте витривалість.
+LOC_ID_SKILL_DESC_46	Типове ВМІННЯ.  Збільшує запас витривалості.
+LOC_ID_SKILL_DESC_47	Ви б'єтеся вишукано \\n Атаки забирають на X% менше витривалості.
+LOC_ID_SKILL_DESC_48	Типове ВМІННЯ.  Збільшує здоров'я
+LOC_ID_SKILL_DESC_49	Ви смокчете... кров. \\n Кожен удар відновлює трохи здоров'я.
+LOC_ID_SKILL_DESC_5	Окрема кімната для тренувань на пого має свої плюси. Удари униз поспіль завдають більше шкоди.
+LOC_ID_SKILL_DESC_50	Воскресніть, як Ісус. Хоча до Ісуса вам усе одно далеко. \\n Одне відродження після смерті.
+LOC_ID_SKILL_DESC_51	Очистити кімнату – як очистити розум.  Не знаю як. \\nЗдоров'я відновлюється за кожну повністю зачищену кімнату.
+LOC_ID_SKILL_DESC_52	Картографія. Кожен відсоток відкритої мапи додає 0,1 шкоди.
+LOC_ID_SKILL_DESC_53	Типове ВМІННЯ.  Збільшує шкоду від атак.
+LOC_ID_SKILL_DESC_54	Ви дуже-дуже не вмієте програвати. \\n Після смерті всі вороги на екрані отримують величезну шкоду.
+LOC_ID_SKILL_DESC_55	Ви з'ясували, що удар по яйцях завдає страшенної шкоди. \\n Крити б'ють сильніше.
+LOC_ID_SKILL_DESC_56	ТИПОВЕ ВМІННЯ.
+LOC_ID_SKILL_DESC_57	Ой. Та вони ж були в задній кишені. \\nЩе 2 ключі.
+LOC_ID_SKILL_DESC_58	Мов фенікс, ви відроджуєтеся зі свого паршивого попелу. \\n Відновлює всі ОЗ і ОМ.
+LOC_ID_SKILL_DESC_59	Вийдіть на пенсію та з розумом вкладіть гроші.  Завершіть гру достроково й отримайте бонус до знайденого золота.
+LOC_ID_SKILL_DESC_6	Самостійно вивчіть слабкі місця ворогів і бийте зі смертоносною точністю.
+LOC_ID_SKILL_DESC_60	ДО ДНА! ДО ДНА! \\n Зілля випивається миттєво.
+LOC_ID_SKILL_DESC_7	Відточуйте смертельні удари, щоб стали ще смертельнішими. Вороги будуть дуже мертві.
+LOC_ID_SKILL_DESC_8	Пізнайте таємниці всесвіту, щоб іще краще вбивати закляттями.
+LOC_ID_SKILL_DESC_9	Загартуйте силу духу, щоб збільшити запас мани.
+LOC_ID_SKILL_INPUT_18	[Input:9] – перетасувати дітей
+LOC_ID_SKILL_INPUT_24	Натисніть [Input:13], щоб заблокувати всю вхідну шкоду.
+LOC_ID_SKILL_INPUT_25	[Input:13] – змінити закляття
+LOC_ID_SKILL_INPUT_26	[Input:13] – обернутися туманом
+LOC_ID_SKILL_INPUT_27	[Input:13] – увімкнути налобний ліхтар
+LOC_ID_SKILL_INPUT_28	Натисніть [Input:13] – епічний крик, що відкидає геть майже все.
+LOC_ID_SKILL_INPUT_29	[Input:13] – перелити макс. ОЗ у макс. ОМ
+LOC_ID_SKILL_INPUT_30	[Input:13] – миттєвий спалах
+LOC_ID_SKILL_INPUT_31	[Input:13] – посилені закляття
+LOC_ID_SKILL_INPUT_32	[Input:10] – увімкнути крутизну.
+LOC_ID_SKILL_INPUT_SPACE	 
+LOC_ID_SKILL_NAME_1	Більше здоров'я
+LOC_ID_SKILL_NAME_10	Кузня
+LOC_ID_SKILL_NAME_11	Чарівниця
+LOC_ID_SKILL_NAME_12	Архітектор
+LOC_ID_SKILL_NAME_13	Більше спорядження
+LOC_ID_SKILL_NAME_14	Міцніша броня
+LOC_ID_SKILL_NAME_15	Більше золота
+LOC_ID_SKILL_NAME_16	Торг
+LOC_ID_SKILL_NAME_17	Міцніші зілля
+LOC_ID_SKILL_NAME_18	Інші діти
+LOC_ID_SKILL_NAME_19	Відкрити ліча
+LOC_ID_SKILL_NAME_2	Довша невразливість
+LOC_ID_SKILL_NAME_20	Відкрити шахтаря
+LOC_ID_SKILL_NAME_21	Відкрити злодія чар
+LOC_ID_SKILL_NAME_22	Відкрити шинобі
+LOC_ID_SKILL_NAME_23	Дешевші чари
+LOC_ID_SKILL_NAME_24	Поліпшити лицаря
+LOC_ID_SKILL_NAME_25	Поліпшити мага
+LOC_ID_SKILL_NAME_26	Поліпшити пройдисвіта
+LOC_ID_SKILL_NAME_27	Поліпшити шахтаря
+LOC_ID_SKILL_NAME_28	Поліпшити варвара
+LOC_ID_SKILL_NAME_29	Поліпшити ліча
+LOC_ID_SKILL_NAME_3	Виклик смерті
+LOC_ID_SKILL_NAME_30	Поліпшити шинобі
+LOC_ID_SKILL_NAME_31	Поліпшити злодія чар
+LOC_ID_SKILL_NAME_32	Звірина суть
+LOC_ID_SKILL_NAME_33	Швидкий подих
+LOC_ID_SKILL_NAME_34	Народжені бігти
+LOC_ID_SKILL_NAME_35	Мужнє серце
+LOC_ID_SKILL_NAME_36	Геть за браму
+LOC_ID_SKILL_NAME_37	Чаромеч
+LOC_ID_SKILL_NAME_38	Чаклунство
+LOC_ID_SKILL_NAME_39	Перфекціонізм
+LOC_ID_SKILL_NAME_4	Сильніша атака
+LOC_ID_SKILL_NAME_40	Щедро обдаровані
+LOC_ID_SKILL_NAME_41	Шукачі скарбів
+LOC_ID_SKILL_NAME_42	Майстри мортир
+LOC_ID_SKILL_NAME_43	Знавці вибухівки
+LOC_ID_SKILL_NAME_44	Бурулька
+LOC_ID_SKILL_NAME_45	Гуру
+LOC_ID_SKILL_NAME_46	Залізні легені
+LOC_ID_SKILL_NAME_47	Майстри меча
+LOC_ID_SKILL_NAME_48	Танк
+LOC_ID_SKILL_NAME_49	Вампіри
+LOC_ID_SKILL_NAME_5	Сильніший удар униз
+LOC_ID_SKILL_NAME_50	Другий шанс
+LOC_ID_SKILL_NAME_51	Душевний спокій
+LOC_ID_SKILL_NAME_52	Ніндзя-картограф
+LOC_ID_SKILL_NAME_53	Силачі
+LOC_ID_SKILL_NAME_54	Камікадзе
+LOC_ID_SKILL_NAME_55	Криваві варвари
+LOC_ID_SKILL_NAME_56	Фокусники
+LOC_ID_SKILL_NAME_57	Ключник
+LOC_ID_SKILL_NAME_58	Лише раз
+LOC_ID_SKILL_NAME_59	Ранній відхід
+LOC_ID_SKILL_NAME_6	Шанс криту
+LOC_ID_SKILL_NAME_60	Випивайло
+LOC_ID_SKILL_NAME_7	Сила криту
+LOC_ID_SKILL_NAME_8	Сильніша магія
+LOC_ID_SKILL_NAME_9	Більше мани
+LOC_ID_SKILL_SCREEN_11	відкрити
+LOC_ID_SKILL_SCREEN_12	поліпшити
+LOC_ID_SKILL_SCREEN_13	вага
+LOC_ID_SKILL_SCREEN_14	оз
+LOC_ID_SKILL_SCREEN_15	ом
+LOC_ID_SKILL_SCREEN_16	сила
+LOC_ID_SKILL_SCREEN_17	інт
+LOC_ID_SKILL_SCREEN_18	оз/ом
+LOC_ID_SKILL_SCREEN_19	Макс
+LOC_ID_SKILL_SCREEN_1_NEW	[Input:0] – купити/поліпшити рису
+LOC_ID_SKILL_SCREEN_20	броня
+LOC_ID_SKILL_SCREEN_21	с
+LOC_ID_SKILL_SCREEN_2_NEW	[Input:9] – сховати значки
+LOC_ID_SKILL_SCREEN_3_NEW	[Input:2] – вийти з маєтку
+LOC_ID_SKILL_SCREEN_4_NEW	[Button:LeftStick] – вибір умінь
+LOC_ID_SKILL_SCREEN_5	Стрілки – вибір умінь
+LOC_ID_SKILL_SCREEN_6_NEW	[Input:9] – показати значки
+LOC_ID_SKILL_SCREEN_7	Зараз
+LOC_ID_SKILL_SCREEN_8	Далі
+LOC_ID_SKILL_SCREEN_9	Рівень
+LOC_ID_SKILL_UNLOCK_1	Коваль може викувати найкраще спорядження у світі й зробити з вас воістину величну винищувальну машину проти войовничих виродків.\\nЗбирайте креслення, і він запропонує ще ширший асортимент амуніції для вашого арсеналу.
+LOC_ID_SKILL_UNLOCK_10	Зробіть із варварів КОРОЛІВ варварів! Вивчіть таємні ведмежі кличі й горлайте на все, доки воно не вибухне.
+LOC_ID_SKILL_UNLOCK_11	Від жалюгідного шинобі – до всемогутнього Хокаге! Опануйте мистецтво вдавати, ніби по вас влучили, а в останню мить тишком обернутися колодою.  Добре, що у вас при собі повно колод.
+LOC_ID_SKILL_UNLOCK_12	Вишколіть пройдисвітів на справжніх асасинів. Силою тіней непомітно прослизайте повз ворожі лави.
+LOC_ID_SKILL_UNLOCK_13	Від усього цього копання ваші шахтарі стали печерниками! Тепер той модний ліхтарик на голові справді щось робить! (Насправді ні).
+LOC_ID_SKILL_UNLOCK_14	Перетворіть злодіїв чар на чаромечів і здобудьте силу призивати посилені закляття.\\nХіба це сокира? ОСЬ це сокира.
+LOC_ID_SKILL_UNLOCK_15	Піднесіть лічів до королів-лічів і здобудьте владу над духом І матерією! Одним натиском перетворюйте постійне здоров'я на постійну ману.
+LOC_ID_SKILL_UNLOCK_16	Ви відкрили втрачене мистецтво драконів. Стрибати ви не вмієте, зате можете літати без упину й жбурляти у ворогів могутні вогняні кулі.
+LOC_ID_SKILL_UNLOCK_17	Ви відкрили потаємні мистецтва, відомі лише Йоганнесу Зраднику. Усі схиляться перед вашою міццю!
+LOC_ID_SKILL_UNLOCK_2	Чарівниця наснажить ваше тіло магічними рунами, і ви станете кращими, сильнішими, швидшими, стрибучішими.\\nШукайте руни, щоб розширити її репертуар тілозмінних талантів.\\n\\nКришталева куля в неї лише для краси.
+LOC_ID_SKILL_UNLOCK_3	Архітектор може замкнути замок і не дати йому змінюватися.\\n\\nПодобається планування замку?\\nПІД ЗАМОК ЙОГО!\\nТільки переконайтеся, що вам по кишені його гонорар.
+LOC_ID_SKILL_UNLOCK_4	Шинобі. Надшвидкий і надсмертоносний воїн у надкрутій налобній пов'язці. Багато ударів не витримає, зате болю завдасть сповна. Повір у це!
+LOC_ID_SKILL_UNLOCK_5	У заробляння грошей шахтарі тямлять більше, ніж у вбивстві ворогів. Найкраще відправляти їх нишпорити замком у пошуках скринь і уникати сутичок.
+LOC_ID_SKILL_UNLOCK_6	Злодій чар висмоктує ману з ворогів, по яких влучає. Тож у розпалі бою мани в нього хоч залийся. Запалюй!
+LOC_ID_SKILL_UNLOCK_7	Володарі життя і смерті. Потенціал у ліча мамонтячий. Кожне вбивство назавжди додає йому здоров'я (до межі), тож ліч стає по-справжньому небезпечним.
+LOC_ID_SKILL_UNLOCK_8	Підвищте лицарів до паладинів. Завдяки суворому вишколу паладини навчилися блокувати удари з будь-якого боку.
+LOC_ID_SKILL_UNLOCK_9	Перетворіть жалюгідних магів на архімагів. Опануйте всі таємні мистецтва й міняйте свої закляття на льоту.
+LOC_ID_SPECIAL_ITEM_TYPE_1	Перстень Гіперіона
+LOC_ID_SPECIAL_ITEM_TYPE_10	Обол Понсе де Леона
+LOC_ID_SPECIAL_ITEM_TYPE_11	Обол Геродота
+LOC_ID_SPECIAL_ITEM_TYPE_12	Обол зрадника
+LOC_ID_SPECIAL_ITEM_TYPE_2	Черевики Гермеса
+LOC_ID_SPECIAL_ITEM_TYPE_3	Прокляття їжака
+LOC_ID_SPECIAL_ITEM_TYPE_4	Обол Харона
+LOC_ID_SPECIAL_ITEM_TYPE_5	Компас Каліпсо
+LOC_ID_SPECIAL_ITEM_TYPE_6	Благословення Геліоса
+LOC_ID_SPECIAL_ITEM_TYPE_7	Окуляри розумника
+LOC_ID_SPECIAL_ITEM_TYPE_8	Обол Хідра
+LOC_ID_SPECIAL_ITEM_TYPE_9	Обол Александра
+LOC_ID_SPELL_DESC_1	Метає кинджал просто перед вами.
+LOC_ID_SPELL_DESC_10	Призиває Великий клинок для захисту.
+LOC_ID_SPELL_DESC_11	Оточує вас захисним вогнем.
+LOC_ID_SPELL_DESC_12	Запускає кулі, що скачуть усюди.
+LOC_ID_SPELL_DESC_13	Лазерний промінь палить усіх, кого торкне.
+LOC_ID_SPELL_DESC_14	Жбурляйте у ворогів вогняні кулі.
+LOC_ID_SPELL_DESC_15	Випускає град кинджалів.
+LOC_ID_SPELL_DESC_2	Кидає дугою велетенську сокиру.
+LOC_ID_SPELL_DESC_3	Ставить бомбу, що невдовзі вибухає.
+LOC_ID_SPELL_DESC_4	Вмикає й вимикає заморозку всіх ворогів.
+LOC_ID_SPELL_DESC_5	Б'є всіх ворогів на екрані. Дорого.
+LOC_ID_SPELL_DESC_6	Лишає тінь і переносить вас до неї.
+LOC_ID_SPELL_DESC_7	Випускає мітку, що телепортує вас.
+LOC_ID_SPELL_DESC_8	Кидає чакрам, який вертається до вас.
+LOC_ID_SPELL_DESC_9	Випускає коси, що злітають над вами.
+LOC_ID_SPELL_NAME_1	Сокира
+LOC_ID_SPELL_NAME_10	Катана
+LOC_ID_SPELL_NAME_11	Листя
+LOC_ID_SPELL_NAME_12	Хаос
+LOC_ID_SPELL_NAME_13	Лазер
+LOC_ID_SPELL_NAME_14	Вогонь дракона
+LOC_ID_SPELL_NAME_15	Швидкі кинджали
+LOC_ID_SPELL_NAME_16	Вогонь дракона Нео
+LOC_ID_SPELL_NAME_2	Кинджал
+LOC_ID_SPELL_NAME_3	Рунічний тригер
+LOC_ID_SPELL_NAME_4	Секундомір
+LOC_ID_SPELL_NAME_5	Бомба
+LOC_ID_SPELL_NAME_6	Квантовий транслокатор
+LOC_ID_SPELL_NAME_7	Телепортер
+LOC_ID_SPELL_NAME_8	Хрест
+LOC_ID_SPELL_NAME_9	Іскра
+LOC_ID_SPELL_TYPE_1	Кинджал
+LOC_ID_SPELL_TYPE_10	Стіна клинків
+LOC_ID_SPELL_TYPE_11	Вогняний бар'єр
+LOC_ID_SPELL_TYPE_12	Злиття
+LOC_ID_SPELL_TYPE_13	ПРОМІНЬ
+LOC_ID_SPELL_TYPE_14	Вогонь дракона
+LOC_ID_SPELL_TYPE_15	Швидкі кинджали
+LOC_ID_SPELL_TYPE_2	Сокира
+LOC_ID_SPELL_TYPE_3	Бомба
+LOC_ID_SPELL_TYPE_4	Стоп-час
+LOC_ID_SPELL_TYPE_5	Вороняча буря
+LOC_ID_SPELL_TYPE_6	Квантовий транслокатор
+LOC_ID_SPELL_TYPE_7	Телепортер
+LOC_ID_SPELL_TYPE_8	Чакрам
+LOC_ID_SPELL_TYPE_9	Коса
+LOC_ID_SPLASH_SCREEN_1	...Завантаження
+LOC_ID_TEXT_1	Коваль
+LOC_ID_TEXT_10	Колись я була могутньою чарівницею. Та якось потвори з цього замку залізли в мої сни й поцупили мої знання.
+LOC_ID_TEXT_100	Ані звуку
+LOC_ID_TEXT_101	Чарівна скриня
+LOC_ID_TEXT_102	Підлога – це лава.
+LOC_ID_TEXT_103	Буян
+LOC_ID_TEXT_104	Привітик! Перевіримо вашу спритність?\\nСпроба лише одна, зате безкоштовна! Впораєтеся – отримаєте гарну нагороду!
+LOC_ID_TEXT_106	10 кинджалів, щоб розбити 8 мішеней. Ризикнете?
+LOC_ID_TEXT_107	Буян
+LOC_ID_TEXT_108	Ну все, погралися – й досить. Киш звідси!
+LOC_ID_TEXT_109	Буян
+LOC_ID_TEXT_11	Вони запхали ті знання в руни, а без рун із мене фахівець, як із жаби коваль.
+LOC_ID_TEXT_110	Стільки влучань поспіль я не бачив з останнього походу в шинок (учора). Усі мішені розбито – тримайте маленьку нагороду!
+LOC_ID_TEXT_111	Буян
+LOC_ID_TEXT_112	Навіть 8 мішеней не вдалося збити?\\nПфффт.  Ну, щасти з рештою замку.
+LOC_ID_TEXT_114	Буян
+LOC_ID_TEXT_115	Привітик! Подивімося, які ви вправні.\\nСпроба лише одна, зате безкоштовна! Впораєтеся – отримаєте гарну нагороду!
+LOC_ID_TEXT_117	У вас 5 сокир, щоб розбити якнайбільше мішеней.  Залиште менше 10 – і отримаєте особливий приз. Ризикнете?
+LOC_ID_TEXT_118	Буян
+LOC_ID_TEXT_119	Вщент! Уціліло не більше 10 мішеней! Тепер мішеней на виставу бракує, тож забирайте мою заначку.
+LOC_ID_TEXT_12	Благаю, герою: знайдете руни – несіть мені, а я продам їх вам назад. З націночкою!
+LOC_ID_TEXT_12_F	Благаю, героїне: знайдете руни – несіть мені, а я продам їх вам назад. З націночкою!
+LOC_ID_TEXT_120	Буян
+LOC_ID_TEXT_121	Уціліло понад 10 мішеней.\\nМабуть, приз вам не потрібен.  Хрюк!
+LOC_ID_TEXT_123	???
+LOC_ID_TEXT_124	Вітаю, шукачу пригод.  Я дам вам шанс, який випадає раз у житті!
+LOC_ID_TEXT_124_F	Вітаю, шукачко пригод.  Я дам вам шанс, який випадає раз у житті!
+LOC_ID_TEXT_125	Скупий ельф
+LOC_ID_TEXT_126	За мізерні 25% вашого золота я дам вам шанс відкрити 1 скриню з 3.
+LOC_ID_TEXT_127	Одна скриня потроїть вашу ставку, а дві інші порожні.
+LOC_ID_TEXT_128	Ельф-жмикрут
+LOC_ID_TEXT_129	Спробуєте щастя?
+LOC_ID_TEXT_13	Архітектор
+LOC_ID_TEXT_130	???
+LOC_ID_TEXT_131	Вітаю, шукачу пригод.  Я дам вам шанс, який випадає раз у житті!
+LOC_ID_TEXT_131_F	Вітаю, шукачко пригод.  Я дам вам шанс, який випадає раз у житті!
+LOC_ID_TEXT_132	Скупий ельф
+LOC_ID_TEXT_133	За мізерні 50% вашого золота я дам вам шанс відкрити 1 скриню з 3.
+LOC_ID_TEXT_134	Одна скриня потроїть вашу ставку, а дві інші порожні.
+LOC_ID_TEXT_135	Ельф-жмикрут
+LOC_ID_TEXT_136	Спробуєте щастя?
+LOC_ID_TEXT_137	???
+LOC_ID_TEXT_138	Вітаю, шукачу пригод.  Я дам вам шанс, який випадає раз у житті!
+LOC_ID_TEXT_138_F	Вітаю, шукачко пригод.  Я дам вам шанс, який випадає раз у житті!
+LOC_ID_TEXT_139	Скупий ельф
+LOC_ID_TEXT_14	Вітаннннннячко, хлопче!
+LOC_ID_TEXT_14_F	Вітаннннннячко, дівчино!
+LOC_ID_TEXT_140	За мізерні 75% вашого золота я дам вам шанс відкрити 1 скриню з 3.
+LOC_ID_TEXT_141	Одна скриня потроїть вашу ставку, а дві інші порожні.
+LOC_ID_TEXT_142	Ельф-жмикрут
+LOC_ID_TEXT_143	Спробуєте щастя?
+LOC_ID_TEXT_144	Ельф-жмикрут
+LOC_ID_TEXT_145	Не вистачає грошей? Ну ви й жебрацюга.
+LOC_ID_TEXT_146	Ельф-зловтішник
+LOC_ID_TEXT_147	Що ж у скриньці?
+LOC_ID_TEXT_148	ДУЛЯ З МАКОМ!
+LOC_ID_TEXT_149	От дурепство! Яке ж дууурепство!
+LOC_ID_TEXT_15	Хочеш цікавий факт? Я боже-е-евільний!
+LOC_ID_TEXT_150	Ельф-буркотун
+LOC_ID_TEXT_151	Тьху!  Цього разу вам пощастило.
+LOC_ID_TEXT_152	Нетерплячий ельф
+LOC_ID_TEXT_153	Та відкривайте вже скриню!
+LOC_ID_TEXT_154	Ельф-жмикрут
+LOC_ID_TEXT_155	Сорян, одна скриня в одні руки.
+LOC_ID_TEXT_156	Розробники
+LOC_ID_TEXT_157	Не **** в штани.\\nЧас розробки: 2 дні.\\nДата виходу: 16 лютого 2009 р.
+LOC_ID_TEXT_16	Бачиш цей важіль? Смикну разок – і замок перестане змінюватися.
+LOC_ID_TEXT_160	Це наша найперша гра, тоді ми ще звалися Decade Studios. У ній треба не дати чоловікові накласти в штани, лише вводячи текст.
+LOC_ID_TEXT_161	Придумали ми її в автобусі, а зробити вирішили за вихідні. Вийшло доволі непогано.
+LOC_ID_TEXT_162	У назві є лайливе слово, і ми думали змінити її на пристойнішу. Але потім у нас знову відросли яйця, і ми вирішили не відступати.
+LOC_ID_TEXT_163	Чималу частину гри займала текстова пригода, де можна ввести що завгодно. Тож нам довелося наперед вгадувати, що писатимуть люди.
+LOC_ID_TEXT_164	Ми зробили це двома способами. По-перше, зменшили вибір гравця (чоловік і двері), а по-друге, створили систему досягнень, яка підказувала гравцеві, куди рухатися.
+LOC_ID_TEXT_165	Гра так сильно крутилася навколо досягнень, що ми вмонтували їхній прогрес в екран «Кінець гри». Зміна маленька, але дуже важлива.
+LOC_ID_TEXT_166	Розробники
+LOC_ID_TEXT_167	Band of Bears\\nЧас розробки: 4 місяці.\\nДата виходу: 6 серпня 2009
+LOC_ID_TEXT_17	Тоді ти пройдеш точнісінько те саме, що й твої предки. Вражжжає? Ще б пак.
+LOC_ID_TEXT_170	Це була наша друга спроба зробити гру – для конкурсу DreamBuildPlay 2009. Дізналися ми про нього доволі пізно, тож довелося наздоганяти всіх інших.
+LOC_ID_TEXT_171	Окрилені успіхом DSYP, ми вирішили замахнутися на велике... по-дурному велике.  Так і з'явилася Cellar Door Games.
+LOC_ID_TEXT_172	Мало того, що проєкт був нам геть не по кишені й не по зубах, то ми ще й поєднували його з повноцінною роботою. Було доволі паршиво.
+LOC_ID_TEXT_173	У грі була система B.E.A.R.S (Bare Effort Adaptable Room System), яка змінювала кімнати залежно від кількості гравців.
+LOC_ID_TEXT_174	Система BEARS міняла не лише цифри, а й головоломки. Ми потрапили в Топ-20: непогано, але для призу замало.
+LOC_ID_TEXT_175	Зрештою реальність (і здоровий глузд) повернулися до нас, і ми зрозуміли, що проєкт треба кинути чи хоча б відкласти на невизначений термін.
+LOC_ID_TEXT_176	А бос у демці був офігенно крутий.
+LOC_ID_TEXT_177	Розробники
+LOC_ID_TEXT_178	Tribal Tallies\\nЧас розробки: 3 місяці.\\nДата виходу: 23 листопада 2009
+LOC_ID_TEXT_18	Як я зліпив цю фантастичну штуковиннннну? Силою науууууки, звісно! І магії.
+LOC_ID_TEXT_181	Tribal Tallies стала першим проєктом, за який ми взялися через кілька місяців після жахіття з Band of Bears.
+LOC_ID_TEXT_182	Це була проба пера, щоб помочити ніжки в морі ігор для iOS, адже досі ми нічого не робили для мобільних платформ.
+LOC_ID_TEXT_183	Задум був простий: якомога швидше тикати в числа по черзі.
+LOC_ID_TEXT_184	Для перчинки ми додали кілька режимів: тикати навспак, приховані числа та пошук пар.
+LOC_ID_TEXT_185	Ми думали, що обсяг роботи помірний, але гра забрала куди більше часу, ніж ми чекали.  І те, що кодили все на хакінтоші, не допомагало.
+LOC_ID_TEXT_186	Гра вийшла доволі прісна. Могли б і краще, але після Band of Bears ми всі перестраховувалися.
+LOC_ID_TEXT_187	Розробники
+LOC_ID_TEXT_188	Q\\nЧас розробки: 1 місяць.\\nДата виходу: 18 березня 2010
+LOC_ID_TEXT_19	... Переважно магії.
+LOC_ID_TEXT_191	Наш четвертий проєкт. Після Tribal Tallies ми кілька місяців не робили ігор і просто ходили на основну роботу.  Тоді нас знову засвербіло, і ми вирішили зробити головоломку.
+LOC_ID_TEXT_192	На той час більшість засновників Cellar Door Games пішли шукати кращої долі, а компанію сьогодні складають нікому не потрібні недоїдки.
+LOC_ID_TEXT_193	Гра мала механіку черги комбо, яка змушувала гравців думати, як упадуть плитки, щоб вибудовувати величезні комбо.
+LOC_ID_TEXT_194	Ми зробили її безкоштовною, та її все одно ніхто не взяв. Після провалів Band of Bears, Tribal Tallies і Q ми вже готувалися згортатися й закривати контору.
+LOC_ID_TEXT_195	Розробники
+LOC_ID_TEXT_196	My First Quantum Translocator\\nЧас розробки: 1 місяць.\\nДата виходу: 13 жовтня 2010
+LOC_ID_TEXT_199	My First Quantum Translocator з'явилася, коли компанія була на самому дні.  Після 3 провальних ігор ми подумки вже все кинули й зробили цю крихітну флеш-гру по приколу.
+LOC_ID_TEXT_2	Вітаю, герою.
+LOC_ID_TEXT_2_F	Вітаю, героїне.
+LOC_ID_TEXT_20	Та мої таланти не безкоштовні-і-і. Зафіксую замок – заберу 40% усьоооого золота, яке здобудеш!
+LOC_ID_TEXT_200	Під час розробки ми не чекали від неї геть нічого – робили її радше заради розваги.
+LOC_ID_TEXT_201	Годі й казати, відгук був величезний, і лише завдяки цій грі Cellar Door Games досі існує.  Щойно ми випустили MFQT, стало ясно: вороття немає.
+LOC_ID_TEXT_202	Що цікаво, більшість людей вважає, ніби гру надихнув Portal, але їхня схожість – чистий збіг.
+LOC_ID_TEXT_203	Насправді гра виросла з персонажа, якого ми придумали для гри League of Legends.
+LOC_ID_TEXT_204	По правді, спільне між Portal і MFQT почало проступати, лише коли ми додали фінальну графіку та сюжет.
+LOC_ID_TEXT_205	Хай там як, ми неабияк пишалися цією грою. У неї було приємно грати, і кінцівка вийшла гарна.
+LOC_ID_TEXT_206	Розробники
+LOC_ID_TEXT_207	I Have 1 Day\\nЧас розробки: 1,5 місяця.\\nДата виходу: 15 квітня 2011
+LOC_ID_TEXT_21	
+LOC_ID_TEXT_210	Якби нас спитали, котра з усіх наших ігор найулюбленіша, ми б одностайно відповіли: I Have 1 Day.
+LOC_ID_TEXT_211	У дитинстві ми росли на класичних квестах на кшталт Kings Quest і Monkey Island, тож це наш уклін одним із найкращих ігрових вражень у житті.
+LOC_ID_TEXT_212	Гра побудована на метачасовій головоломці: щоб її пройти, гравець мав лише 24 години.
+LOC_ID_TEXT_213	Кожна головоломка мала кілька розв'язків із різною витратою часу, тож гравцям доводилося думати, як діяти найкраще.
+LOC_ID_TEXT_214	Цікавий факт. Другу кінцівку додали буквально в останню мить, і без неї вся гра була б відстоєм.
+LOC_ID_TEXT_215	Розробники
+LOC_ID_TEXT_216	Villainous\\nЧас розробки: 3 місяці.\\nДата виходу: 15 квітня 2011
+LOC_ID_TEXT_219	Villainous була однією з найризикованіших наших авантюр.
+LOC_ID_TEXT_22	Зафіксувати замок і отримувати лише 60% золота?
+LOC_ID_TEXT_220	Спершу це був tower defense навиворіт. Здавалося, що з цього може вийти щось добре, та перетворити «може» на «вийшло» було непросто.
+LOC_ID_TEXT_221	Більшість гравців думає, що все було очевидно й робилося як по маслу, але цей проєкт коштував купу нервів і сварок.
+LOC_ID_TEXT_222	Усю ідею викидали на смітник 3 чи 4 рази, перш ніж ми зупинилися на остаточній версії.
+LOC_ID_TEXT_223	Тим іронічніше, що Villainous досі з великим відривом лишається однією з наших найуспішніших ігор. І найболючішою.
+LOC_ID_TEXT_224	Розробники
+LOC_ID_TEXT_225	Bullet Audyssey\\nЧас розробки: 3,5 місяця.\\nДата виходу: 29 листопада 2011
+LOC_ID_TEXT_228	Bullet Audyssey була нашою останньою грою перед роботою над Rogue Legacy.
+LOC_ID_TEXT_229	Це буллет-хел, побудований на ритмі й біт-картах, і технічно то була найважча наша гра (так, навіть важча за Rogue Legacy).
+LOC_ID_TEXT_23	
+LOC_ID_TEXT_230	Щоб лише створити один рівень, потрібні були 3 редактори одночасно.
+LOC_ID_TEXT_231	Розробка теж ішла не зовсім звично: щоб усе зійшлося, довелося багато чого планувати наперед.
+LOC_ID_TEXT_232	А ми ж затяті противники документації, тож нам це не зайшло, і довелося обговорювати всю гру вголос, десь, типу, пів дня.
+LOC_ID_TEXT_233	Гравець поглинав ворожі кулі, щоб випустити їх назад, а поглинання відбувалося в такт пісні, що грала.
+LOC_ID_TEXT_234	Перші тести обернулися катастрофою: гра була заскладна, і люди казилися вже з першої хвилини.
+LOC_ID_TEXT_235	Під тестами ми маємо на увазі 1 чувака, який навіть не любить буллет-хели.  Але це більше, ніж наша звична вибірка тестерів.
+LOC_ID_TEXT_236	Після виходу гра показала себе не дуже. Саме це й додало нам упевненості, щоб зробити Rogue Legacy!
+LOC_ID_TEXT_237	Підтвердити
+LOC_ID_TEXT_238	Скасувати
+LOC_ID_TEXT_239	Увага!
+LOC_ID_TEXT_24	Зафіксувати замок і отримувати лише 60% золота?
+LOC_ID_TEXT_240	Справді почати нову гру? Усі попередні збереження буде стерто.
+LOC_ID_TEXT_241	Скинути кнопки
+LOC_ID_TEXT_242	Справді повернути стандартну схему керування?
+LOC_ID_TEXT_243	
+LOC_ID_TEXT_244	Вирушити в нову пригоду з цим героєм?
+LOC_ID_TEXT_245	Роздільність змінено
+LOC_ID_TEXT_246	Залишити цю роздільність?\\n(Попередня повернеться за 10 секунд)
+LOC_ID_TEXT_248	Видалити збереження
+LOC_ID_TEXT_249	Справді видалити файл збереження?\\n(Усі навички, риси, родоводи та спорядження буде стерто НАЗАВЖДИ)
+LOC_ID_TEXT_25	Архітектор
+LOC_ID_TEXT_251	Видалити збереження
+LOC_ID_TEXT_252	Ви АБСОЛЮТНО впевнені? (Назад дороги не буде)\\n(Усі навички, риси, родоводи та спорядження зникнуть НАЗАВЖДИ)
+LOC_ID_TEXT_254	
+LOC_ID_TEXT_255	Вийти в головне меню? (Поточний стан буде збережено)
+LOC_ID_TEXT_256	
+LOC_ID_TEXT_257	Вийти з Rogue Legacy? (Поточний стан буде збережено)
+LOC_ID_TEXT_258	Збій запису
+LOC_ID_TEXT_259	Ой лишенько! Файл збереження чомусь пошкоджено!
+LOC_ID_TEXT_26	Вибач, хлопче, зараз нема якого замка будувати. А цей гвинт – так, для краси.
+LOC_ID_TEXT_26_F	Вибач, дівчино, зараз нема якого замка будувати. А цей гвинт – так, для краси.
+LOC_ID_TEXT_260	Пробуємо завантажити резервну копію гри. Сподіваємося, вона не надто стара!
+LOC_ID_TEXT_261	Збій запису
+LOC_ID_TEXT_262	Схоже, резервна копія теж не працює.  Напишіть нам: support@cellardoorgames.com
+LOC_ID_TEXT_263	Збій запису
+LOC_ID_TEXT_264	Гру не вдалося зберегти 3 рази поспіль.
+LOC_ID_TEXT_265	Антивіруси та програми резервного копіювання можуть заважати файлам збережень. Вимкніть їх перед запуском гри.
+LOC_ID_TEXT_27	Архітектор
+LOC_ID_TEXT_28	Агоооов, та замок уже зафіксовано.
+LOC_ID_TEXT_29	Архітектор
+LOC_ID_TEXT_3	Може, ви мені допоможете. Колись я був найкращим ковалем у всіх краях. Та одного дня чудовиська з цього замку напали на мою кузню й викрали всі креслення.
+LOC_ID_TEXT_30	Насолоджуууйся! Може, дістанешся скаааарбів, які проґавили твої предки!
+LOC_ID_TEXT_31	Харон
+LOC_ID_TEXT_32	... Кожен мусить сплатити за прохід.
+LOC_ID_TEXT_33	
+LOC_ID_TEXT_34	(Віддати Харону всі гроші й увійти в замок?)
+LOC_ID_TEXT_35	
+LOC_ID_TEXT_36	(Віддати Харону всі гроші й увійти в замок?)
+LOC_ID_TEXT_37	
+LOC_ID_TEXT_38	(Віддати Харону 90% грошей і увійти в замок?)
+LOC_ID_TEXT_39	
+LOC_ID_TEXT_4	Без тих креслень я можу кувати хіба що ложки, виделки й усяку дрібноту.
+LOC_ID_TEXT_40	(Віддати Харону 80% грошей і увійти в замок?)
+LOC_ID_TEXT_41	
+LOC_ID_TEXT_42	(Віддати Харону 70% грошей і увійти в замок?)
+LOC_ID_TEXT_43	
+LOC_ID_TEXT_44	(Віддати Харону 60% грошей і увійти в замок?)
+LOC_ID_TEXT_45	
+LOC_ID_TEXT_46	(Віддати Харону 50% грошей і увійти в замок?)
+LOC_ID_TEXT_47	Харон
+LOC_ID_TEXT_48	О-хо-хо! То в тебе мій обол. Пропущу тебе задарма, але тільки цього разу.
+LOC_ID_TEXT_49	Харон
+LOC_ID_TEXT_5	Приносьте всі креслення, які знайдете, і я викую найкрутіше спорядження в історії. В ІСТОРІЇ. 
+LOC_ID_TEXT_50	О-хо! Це дуже особливий обол.
+LOC_ID_TEXT_51	Віддай його мені, і я пропущу твою душу крізь інші брами.
+LOC_ID_TEXT_52	(Віддати Харону обол як плату?)
+LOC_ID_TEXT_53	Харон
+LOC_ID_TEXT_54	О-хо! Це дуже особливий обол.
+LOC_ID_TEXT_55	Віддай його мені, і я пропущу твою душу крізь інші брами.
+LOC_ID_TEXT_56	(Віддати Харону обол як плату?)
+LOC_ID_TEXT_57	Харон
+LOC_ID_TEXT_58	О-хо! Це дуже особливий обол.
+LOC_ID_TEXT_59	Віддай його мені, і я пропущу твою душу крізь інші брами.
+LOC_ID_TEXT_6	... Не безкоштовно, звісно.
+LOC_ID_TEXT_60	(Віддати Харону обол як плату?)
+LOC_ID_TEXT_61	Харон
+LOC_ID_TEXT_62	О-хо! Це дуже особливий обол.
+LOC_ID_TEXT_63	Віддай його мені, і я пропущу твою душу крізь інші брами.
+LOC_ID_TEXT_64	(Віддати Харону обол як плату?)
+LOC_ID_TEXT_65	Харон
+LOC_ID_TEXT_66	О... Не варто було брати цей обол.
+LOC_ID_TEXT_67	Готуйся.
+LOC_ID_TEXT_68	(Віддати Харону обол як плату?)
+LOC_ID_TEXT_69	Духовне святилище
+LOC_ID_TEXT_7	Чарівниця
+LOC_ID_TEXT_70	Помолитися про допомогу?
+LOC_ID_TEXT_71	Останній бос
+LOC_ID_TEXT_72	Вітаю, герою!  Забратися так далеко – це вражає. Та, на жаль, далі дороги вже не буде!
+LOC_ID_TEXT_72_F	Вітаю, героїне!  Забратися так далеко – це вражає. Та, на жаль, далі дороги вже не буде!
+LOC_ID_TEXT_73	Чарівна скриня – пусто
+LOC_ID_TEXT_74	НЕМАЄ ТЕКСТУ
+LOC_ID_TEXT_75	Здолайте всіх ворогів
+LOC_ID_TEXT_76	
+LOC_ID_TEXT_77	Мало здоров'я
+LOC_ID_TEXT_78	
+LOC_ID_TEXT_79	Не дивитися
+LOC_ID_TEXT_8	Вітаю, герою.
+LOC_ID_TEXT_8_F	Вітаю, героїне.
+LOC_ID_TEXT_80	
+LOC_ID_TEXT_81	Не стрибати
+LOC_ID_TEXT_82	
+LOC_ID_TEXT_83	Не шуміти
+LOC_ID_TEXT_84	
+LOC_ID_TEXT_85	Не торкайтеся підлоги
+LOC_ID_TEXT_86	
+LOC_ID_TEXT_87	Не битися
+LOC_ID_TEXT_88	
+LOC_ID_TEXT_89	Встигніть до мене
+LOC_ID_TEXT_9	Позичите мені вушко на хвильку? Мені потрібна ваша допомога.
+LOC_ID_TEXT_90	
+LOC_ID_TEXT_91	Без жодної шкоди
+LOC_ID_TEXT_92	
+LOC_ID_TEXT_93	Знайдіть мене
+LOC_ID_TEXT_94	
+LOC_ID_TEXT_95	Чарівна скриня
+LOC_ID_TEXT_96	Не дивіться на мене!
+LOC_ID_TEXT_97	Чарівна скриня
+LOC_ID_TEXT_98	Не стрибати
+LOC_ID_TEXT_99	Чарівна скриня
+LOC_ID_THRONE_ROOM_OBJ_1_NEW	[Input:12] – атакувати
+LOC_ID_TITLE_SCREEN_2	Продовжити пригоду
+LOC_ID_TITLE_SCREEN_3	Оберіть спадкоємця
+LOC_ID_TITLE_SCREEN_4	Почати свій спадок
+LOC_ID_TRAINING_DUMMY_1	Манекен
+LOC_ID_TRAINING_DUMMY_10	БОЛЯААЧЕ
+LOC_ID_TRAINING_DUMMY_11	Уф
+LOC_ID_TRAINING_DUMMY_12	Ай
+LOC_ID_TRAINING_DUMMY_13	БУЕЕЕ
+LOC_ID_TRAINING_DUMMY_14	Здаюся!
+LOC_ID_TRAINING_DUMMY_15	Ти хоч качаєшся?
+LOC_ID_TRAINING_DUMMY_16	Ок, це боліло
+LOC_ID_TRAINING_DUMMY_17	Лоскотно
+LOC_ID_TRAINING_DUMMY_18	І це все?
+LOC_ID_TRAINING_DUMMY_19	Чи двигаєш ти гирі?
+LOC_ID_TRAINING_DUMMY_2	О боже!
+LOC_ID_TRAINING_DUMMY_20	Непогано
+LOC_ID_TRAINING_DUMMY_21	Слабак
+LOC_ID_TRAINING_DUMMY_22	Ще разок
+LOC_ID_TRAINING_DUMMY_3	Який біль!
+LOC_ID_TRAINING_DUMMY_4	Як же болить
+LOC_ID_TRAINING_DUMMY_5	ПЕРЕСТАНЬ!!
+LOC_ID_TRAINING_DUMMY_6	Що я тобі зробив?
+LOC_ID_TRAINING_DUMMY_7	ЗА ЩО???
+LOC_ID_TRAINING_DUMMY_8	Годі мене бити
+LOC_ID_TRAINING_DUMMY_9	Нащо ти так?
+LOC_ID_TRAIT_DESC_1	Монохромазія: ви не бачите кольорів.
+LOC_ID_TRAIT_DESC_10	Шкіра та кістки: від кожного удару летите.
+LOC_ID_TRAIT_DESC_11	Вам важко згадати, де ви.
+LOC_ID_TRAIT_DESC_12	Запаси ОМ і ОЗ поміняно місцями.  Оце так!
+LOC_ID_TRAIT_DESC_13	%#&@!
+LOC_ID_TRAIT_DESC_14	Стільки енергії! Ви рухаєтеся швидше.
+LOC_ID_TRAIT_DESC_15	Треба. Прибрати. Хату. Трощіть речі – це ОМ.
+LOC_ID_TRAIT_DESC_16	Вічно на стероїдах. Вороги відлітають далі.
+LOC_ID_TRAIT_DESC_17	Кволі кінцівки.  Ворогів не відкинути.
+LOC_ID_TRAIT_DESC_18	Ви не бачите в 3D.
+LOC_ID_TRAIT_DESC_19	Подразнений кишечник не щадить і найдоблесніших героїв.
+LOC_ID_TRAIT_DESC_2	Вам подобаються панянки.
+LOC_ID_TRAIT_DESC_20	Ласкаво просимо в Ригайлівку.
+LOC_ID_TRAIT_DESC_21	Жодного бічного зору.
+LOC_ID_TRAIT_DESC_22	Обидві руки ліві, тож чари йдуть шкереберть.
+LOC_ID_TRAIT_DESC_23	Хвороба периферичних артерій. Стопа без пульсу.
+LOC_ID_TRAIT_DESC_24	Від курей вас кидає в дрож.
+LOC_ID_TRAIT_DESC_25	Ви схильні ПЕРЕБІЛЬШУВАТИ.
+LOC_ID_TRAIT_DESC_26	У вас не всі вдома.
+LOC_ID_TRAIT_DESC_27	Ви дуже гнучкі.
+LOC_ID_TRAIT_DESC_28	Ви пам'ятаєте все до найменших дрібниць.
+LOC_ID_TRAIT_DESC_29	Ви сумуєте за старими добрими часами.
+LOC_ID_TRAIT_DESC_2b	Вам до душі чоловіки.
+LOC_ID_TRAIT_DESC_3	Усе вдалині розмите.
+LOC_ID_TRAIT_DESC_30	Вроджена нечутливість до болю. Болю нема.
+LOC_ID_TRAIT_DESC_31	Великий талант. І деякі проблеми.
+LOC_ID_TRAIT_DESC_32	Ложковиделки не існує.
+LOC_ID_TRAIT_DESC_33	Ви багато чого трощите.
+LOC_ID_TRAIT_DESC_34	Ви чудово проводите струм.
+LOC_ID_TRAIT_DESC_35	Як же темно.
+LOC_ID_TRAIT_DESC_36	У вас раптові судоми м'язів.
+LOC_ID_TRAIT_DESC_37	Ви не розрізняєте людей.
+LOC_ID_TRAIT_DESC_4	Усе поблизу розмите.
+LOC_ID_TRAIT_DESC_5	Вам вакжо чтиати рзіні реічі.
+LOC_ID_TRAIT_DESC_6	Баскетбол за вами плаче.
+LOC_ID_TRAIT_DESC_7	На американські гірки вас не пустять.
+LOC_ID_TRAIT_DESC_8	Лисі теж кохають.
+LOC_ID_TRAIT_DESC_9	Ви такі важкі, що вороги вас не відкинуть.
+LOC_ID_TRAIT_PROF_1	Ви не бачите кольорів.
+LOC_ID_TRAIT_PROF_10	Удари шлють вас у політ.
+LOC_ID_TRAIT_PROF_11	Де це ви?
+LOC_ID_TRAIT_PROF_12	ОМ та ОЗ поміняно місцями.
+LOC_ID_TRAIT_PROF_13	%#&@!
+LOC_ID_TRAIT_PROF_14	Ви рухаєтеся швидше.
+LOC_ID_TRAIT_PROF_15	Трощіть речі – відновите ОМ.
+LOC_ID_TRAIT_PROF_16	Вороги від вас летять за обрій.
+LOC_ID_TRAIT_PROF_17	Ворогів вам не відкинути.
+LOC_ID_TRAIT_PROF_18	Ви не бачите в 3D.
+LOC_ID_TRAIT_PROF_19	Ви часто пукаєте.
+LOC_ID_TRAIT_PROF_2	Вам подобаються панянки.
+LOC_ID_TRAIT_PROF_20	Усе догори дриґом.
+LOC_ID_TRAIT_PROF_21	Жодних ранніх ознак.
+LOC_ID_TRAIT_PROF_22	Чари вилітають зі спини.
+LOC_ID_TRAIT_PROF_23	Стопа без пульсу.
+LOC_ID_TRAIT_PROF_24	Ви боїтеся курей.
+LOC_ID_TRAIT_PROF_25	Отримана шкода перебільшена.
+LOC_ID_TRAIT_PROF_26	Ви бачите те, чого нема.
+LOC_ID_TRAIT_PROF_27	Ви обертаєтеся під час бою.
+LOC_ID_TRAIT_PROF_28	Пам'ятаєте, де вороги.
+LOC_ID_TRAIT_PROF_29	Усе як за царя Гороха.
+LOC_ID_TRAIT_PROF_2b	Вам до душі чоловіки.
+LOC_ID_TRAIT_PROF_3	Усе вдалині розмите.
+LOC_ID_TRAIT_PROF_30	Смужки здоров'я не видно.
+LOC_ID_TRAIT_PROF_31	Випадкові закляття.
+LOC_ID_TRAIT_PROF_32	Ложковиделки не існує.
+LOC_ID_TRAIT_PROF_33	Усе трощите й не тримаєте рівноваги.
+LOC_ID_TRAIT_PROF_34	Платформи відкриті.
+LOC_ID_TRAIT_PROF_35	Як же темно.
+LOC_ID_TRAIT_PROF_4	Усе поблизу розмите.
+LOC_ID_TRAIT_PROF_5	Вам вакжо чтиати рзіні реічі.
+LOC_ID_TRAIT_PROF_6	Ви здоровенні.
+LOC_ID_TRAIT_PROF_7	Ви крихітні.
+LOC_ID_TRAIT_PROF_8	У вас лисина.
+LOC_ID_TRAIT_PROF_9	Вас не відкинути.
+LOC_ID_TRAIT_TYPE_1	Дальтонізм
+LOC_ID_TRAIT_TYPE_10	Ектоморф
+LOC_ID_TRAIT_TYPE_11	Альцгеймер
+LOC_ID_TRAIT_TYPE_12	Декстрокардія
+LOC_ID_TRAIT_TYPE_13	Копролалія
+LOC_ID_TRAIT_TYPE_14	РДУГ
+LOC_ID_TRAIT_TYPE_15	ОКР
+LOC_ID_TRAIT_TYPE_16	Гіпергонадизм
+LOC_ID_TRAIT_TYPE_17	Слабкі м'язи
+LOC_ID_TRAIT_TYPE_18	Стереосліпота
+LOC_ID_TRAIT_TYPE_19	СПК
+LOC_ID_TRAIT_TYPE_2	Гей
+LOC_ID_TRAIT_TYPE_20	Вертиго
+LOC_ID_TRAIT_TYPE_21	Тунельний зір
+LOC_ID_TRAIT_TYPE_22	Дволівша
+LOC_ID_TRAIT_TYPE_23	ЗПА
+LOC_ID_TRAIT_TYPE_24	Алекторофобія
+LOC_ID_TRAIT_TYPE_25	Іпохондрія
+LOC_ID_TRAIT_TYPE_26	Деменція
+LOC_ID_TRAIT_TYPE_27	Гнучкість
+LOC_ID_TRAIT_TYPE_28	Ейдет. пам'ять
+LOC_ID_TRAIT_TYPE_29	Ностальгія
+LOC_ID_TRAIT_TYPE_3	Короткозорість
+LOC_ID_TRAIT_TYPE_30	ВНБ
+LOC_ID_TRAIT_TYPE_31	Савант
+LOC_ID_TRAIT_TYPE_32	Обраність
+LOC_ID_TRAIT_TYPE_33	Незграбність
+LOC_ID_TRAIT_TYPE_34	ЕГЧ
+LOC_ID_TRAIT_TYPE_35	Глаукома
+LOC_ID_TRAIT_TYPE_36	Клонус
+LOC_ID_TRAIT_TYPE_37	Прозопагнозія
+LOC_ID_TRAIT_TYPE_4	Далекозорість
+LOC_ID_TRAIT_TYPE_5	Дислексія
+LOC_ID_TRAIT_TYPE_6	Гігантизм
+LOC_ID_TRAIT_TYPE_7	Карликовість
+LOC_ID_TRAIT_TYPE_8	Облисіння
+LOC_ID_TRAIT_TYPE_9	Ендоморф
+LOC_ID_TUTORIAL_CREDITS_TITLE_1	Розробники
+LOC_ID_TUTORIAL_CREDITS_TITLE_2	Дизайн
+LOC_ID_TUTORIAL_CREDITS_TITLE_3	Програмування
+LOC_ID_TUTORIAL_CREDITS_TITLE_4	Продюсування
+LOC_ID_TUTORIAL_CREDITS_TITLE_5	Графіка
+LOC_ID_TUTORIAL_CREDITS_TITLE_6	Звуковий дизайн і музика
+LOC_ID_TUTORIAL_CREDITS_TITLE_7	Музика
+LOC_ID_TUTORIAL_CREDITS_TITLE_8	
+LOC_ID_TUTORIAL_ROOM_OBJ_10	Вдарте це згори
+LOC_ID_TUTORIAL_ROOM_OBJ_11	[Input:11] – стрибок
+LOC_ID_TUTORIAL_ROOM_OBJ_12	Утримуйте [Input:11], щоб стрибнути вище
+LOC_ID_TUTORIAL_ROOM_OBJ_13	[Input:12] – атака
+LOC_ID_TUTORIAL_ROOM_OBJ_14	Утримуйте [Input:19] і тисніть [Input:11], щоб зіскочити вниз
+LOC_ID_TUTORIAL_ROOM_OBJ_15	(У повітрі) Утримуйте [Input:19] і тисніть [Input:12] – удар униз
+LOC_ID_TUTORIAL_ROOM_OBJ_16	[Input:10] – стрибок
+LOC_ID_TUTORIAL_ROOM_OBJ_17	Утримуйте [Input:10], щоб стрибнути вище
+LOC_ID_TUTORIAL_ROOM_OBJ_18	[Input:12] – атака
+LOC_ID_TUTORIAL_ROOM_OBJ_19	Утримуйте [Input:18] і тисніть [Input:10], щоб зіскочити вниз
+LOC_ID_TUTORIAL_ROOM_OBJ_20	(У повітрі) Утримуйте [Input:18] і тисніть [Input:12] – удар униз
+LOC_ID_BACK_TO_MENU_OPTIONS_3_NEW	[Input:25] – змінити профіль ({0})
+LOC_ID_BLACKSMITH_SCREEN_16_NEW	Відкрити: {0}
+LOC_ID_ENCHANTRESS_SCREEN_12_NEW	Відкрити: {0}
+LOC_ID_GAME_OVER_BOSS_SCREEN_5_NEW	{0} гине. Убивця: {1}
+LOC_ID_GAME_OVER_SCREEN_3_NEW	{0} гине. Убивця: {1}
+LOC_ID_GAME_OVER_SCREEN_4_NEW	{0} гине. Убивця: {1}
+LOC_ID_GAME_OVER_SCREEN_5_NEW	{0} гине від снаряда
+LOC_ID_GAME_OVER_SCREEN_6_NEW	{0}: невдалий крок – і просто на шипи
+LOC_ID_GAME_OVER_SCREEN_7_NEW	{0} гине в бою
+LOC_ID_GAME_OVER_SCREEN_8_NEW	–{0}, прощальні слова
+LOC_ID_CREDITS_SCREEN_23	Основна локалізація
+LOC_ID_CREDITS_SCREEN_24	Китайська та дод. локалізація
+LOC_ID_LINEAGE_OBJ_10_NEW	Героїчний {0}
+LOC_ID_LINEAGE_OBJ_10_NEW_F	Героїчна {0}
+LOC_ID_LINEAGE_OBJ_11_NEW	Божественний {0}
+LOC_ID_LINEAGE_OBJ_11_NEW_F	Божественна {0}
+LOC_ID_LINEAGE_OBJ_12_NEW	Сер {0} {1}
+LOC_ID_LINEAGE_OBJ_14_NEW	Леді {0} {1}
+LOC_ID_LINEAGE_OBJ_3_NEW	Легендарний {0}
+LOC_ID_LINEAGE_OBJ_3_NEW_F	Легендарна {0}
+LOC_ID_LINEAGE_OBJ_4_NEW	Нікчемний {0}
+LOC_ID_LINEAGE_OBJ_4_NEW_F	Нікчемна {0}
+LOC_ID_LINEAGE_OBJ_5_NEW	Кволий {0}
+LOC_ID_LINEAGE_OBJ_5_NEW_F	Квола {0}
+LOC_ID_LINEAGE_OBJ_6_NEW	Рішучий {0}
+LOC_ID_LINEAGE_OBJ_6_NEW_F	Рішуча {0}
+LOC_ID_LINEAGE_OBJ_7_NEW	Стійкий {0}
+LOC_ID_LINEAGE_OBJ_7_NEW_F	Стійка {0}
+LOC_ID_LINEAGE_OBJ_8_NEW	Відважний {0}
+LOC_ID_LINEAGE_OBJ_8_NEW_F	Відважна {0}
+LOC_ID_LINEAGE_OBJ_9_NEW	Доблесний {0}
+LOC_ID_LINEAGE_OBJ_9_NEW_F	Доблесна {0}
+LOC_ID_PROFILE_SEL_SCREEN_7_FEMALE_NEW	{0}, {1}
+LOC_ID_PROFILE_SEL_SCREEN_7_MALE_NEW	{0}, {1}
+LOC_ID_PROFILE_SEL_SCREEN_8_FEMALE_NEW	{0}, покійна
+LOC_ID_PROFILE_SEL_SCREEN_8_MALE_NEW	{0}, покійний
+LOC_ID_SKILL_SCREEN_10_NEW	{0} золота: {1}
+LOC_ID_UNLOCK_TRAITOR_OPTIONS	Відкрити зрадника
+LOC_ID_DONATIONBOX_TEXT_1	Пожертвувати {0} золота й назавжди посилити свого привида проти цього боса?\\nПосилень: {1}
+LOC_ID_DONATIONBOX_TITLE_1	Пожертви
+LOC_ID_DONATIONBOX_TEXT_2	Скринька для пожертв повна по вінця.  Далі посилювати привида нікуди.  Дяки за грошики, чуваче.
+LOC_ID_DONATIONBOX_TEXT_3	Пожертва вам не по кишені.  Повертайтеся, коли заробите більше золота.
+LOC_ID_DONATIONBOX_TEXT_4	Ваш привид став сильнішим!
+LOC_ID_CREDITS_SCREEN_25	Додаткове програмування
+LOC_ID_CREDITS_SCREEN_26	Адаптація
+LOC_ID_EQUIPMENT_BASE_FORMAT	{1} {0}
+LOC_ID_EQUIPMENT_ABILITY_1	Стрибок
+LOC_ID_EQUIPMENT_ABILITY_10	Прокляття
+LOC_ID_EQUIPMENT_ABILITY_11	Благодать
+LOC_ID_EQUIPMENT_ABILITY_12	Плата архітекторові
+LOC_ID_EQUIPMENT_ABILITY_13	Бонус НГ+
+LOC_ID_EQUIPMENT_ABILITY_2	Ривок
+LOC_ID_EQUIPMENT_ABILITY_3	Вампір
+LOC_ID_EQUIPMENT_ABILITY_4	Небо
+LOC_ID_EQUIPMENT_ABILITY_5	Викачування
+LOC_ID_EQUIPMENT_ABILITY_6	Рівновага
+LOC_ID_EQUIPMENT_ABILITY_7	Відплата
+LOC_ID_EQUIPMENT_ABILITY_8	Щедрість
+LOC_ID_EQUIPMENT_ABILITY_9	Поспіх
+LOC_ID_CREDITS_JAPAN	Японська локалізація та видання
+LOC_ID_CREDITS_QA	Контроль якості
+LOC_ID_RUNE_BASE_FORMAT	{1} «{0}»
+LOC_ID_UNLOCK_TRAITOR_OPTIONS_F	Відкрити зрадницю
+LOC_ID_PORTRAIT_TEXT_NEW_1	Full Metal Furies\\nЧас розробки: 4 роки.\\nДата виходу: 17 січня 2018 р.
+LOC_ID_PORTRAIT_TEXT_NEW_2	Full Metal Furies – гра з майбутнього!  Ми зробили її після Rogue Legacy, і це наша десята гра загалом. 
+LOC_ID_PORTRAIT_TEXT_NEW_3	 Після RL ми заприсяглися більше ніколи не робити гру без плану.  Ми збрехали.  Будьте прокляті, колишні ми!  
+LOC_ID_PORTRAIT_TEXT_NEW_4	Гра стала одним із наших найамбітніших проєктів: мішанка з біт-ем-апу, мультиплеєру, метаголоволомок та диско-ідей про дорослішання, яка що далі, то дужче перевертала уявлення про біт-ем-апи з ніг на голову.  
+LOC_ID_PORTRAIT_TEXT_NEW_5	FMF ми робили 4 роки – довше, ніж будь-що, а заробила вона, на жаль, чи не найменше з наших ігор.  (Не рахуючи тих ігор для iOS, що принесли мінус баксів. Будьте прокляті, колишні ми!) 
+LOC_ID_PORTRAIT_TEXT_NEW_6	Та ми все одно страшенно пишаємося своїм творінням, а ще більше – ДРУЗЯМИ, ЯКИХ ЗНАЙШЛИ ДОРОГОЮ.  ОЙ, ЯК МИЛО!!! 
+LOC_ID_COPYRIGHT_GENERIC	Copyright (C) 2013-2018, Cellar Door Games Inc.  
+LOC_ID_TRADEMARK_GENERIC	{0} – торгова марка Cellar Door Games Inc.  Усі права захищено.
+LOC_ID_OPTIONS_LANGUAGE_UKRAINIAN	Українська
+ : 	: 
+3D effect	Ефект 3D
+Off	Вимкнено
+Flat picture	Пласка картинка
+Background	Тло
+The scenery lies behind the screen	Краєвид лежить за екраном
+Deep	Глибоко
+The scenery lies far behind	Краєвид лежить далеко за екраном
+Pop-out	Назовні
+Hero, enemies and effects stand out	Герой, вороги й ефекти виступають уперед
+Diorama	Діорама
+Far scenery, and the heroes stand out	Далеке тло, а герої виступають уперед
+The 3D slider sets how strong it is	Силу ефекту задає повзунок 3D
+SELECT : Options	SELECT: налаштування
+Cheats	Чити
+A: use    Left/Right: change    B: back	A: застосувати    Вліво/Вправо: змінити    B: назад
+God mode	Безсмертя
+Nothing hurts you. Off when the game closes.	Ніщо не шкодить. Діє до виходу з гри.
+Infinite mana	Безмежна мана
+Off when the game closes.	Діє до виходу з гри.
+Infinite jumps	Безмежні стрибки
+Jump again in the air. Off when the game closes.	Стрибайте в повітрі. Діє до виходу з гри.
+Damage	Шкода
+Your hits are multiplied. Off when the game closes.	Множить силу ударів. Діє до виходу з гри.
+FPS counter	Лічильник FPS
+Detailed: longest frame, CPU and GPU times.	Докладно: найдовший кадр, час CPU і GPU.
+Heal	Зцілення
+Full health and mana.	Повні здоров'я й мана.
+Kill the room	Убити всіх у кімнаті
+Every enemy in this room, bosses too.	Усіх ворогів кімнати, босів теж.
+Gold	Золото
+A: +10000. Saved.	A: +10000. Зберігається.
+Spell	Закляття
+Saved.	Зберігається.
+Class	Клас
+Trait 1	Риса 1
+Trait 2	Риса 2
+Some change the castle only from the next one. Saved.	Деякі змінять лише наступний замок. Зберігається.
+Reveal the map	Відкрити мапу
+All rooms, teleporters too. Saved.	Усі кімнати й телепорти. Зберігається.
+All gear and runes	Усе спорядження й руни
+Bought already: equip them at the shops. Saved.	Уже куплено: вдягніть у крамницях. Зберігається.
+Max out the manor	Увесь маєток
+Every skill, class and shop. Saved.	Усі вміння, класи й крамниці. Зберігається.
+Not during a rematch.	Не під час реваншу.
+The save could not be copied: nothing changed.	Не вдалося скопіювати збереження: нічого не змінено.
+Done.	Готово.
+ON	Увімк.
+off	вимк.
+detailed	докладно
+Skunky	Скунькі
+Charles	Чарльз
+Lancelot	Ланселот
+Gouda	Гауда
+Scorpio	Скорпіо
+Kenny	Кенні
+Teddy	Тедді
+Glauber	Глаубер
+Jarvan	Джарван
+Dude	Чувак
+Useless	Нездара
+Gans	Ганс
+Mark	Марк
+John	Джон
+Shane	Шейн
+Andac	Андак
+Darwin	Дарвін
+Taco	Тако
+Hirshey	Герші
+Mayes	Мейс
+Lee	Лі
+Wallace	Воллес
+Fleming	Флемінг
+Hornsby	Горнсбі
+McGladdery	Макґледдері
+Gordon	Ґордон
+Cowan	Кован
+Judson	Джадсон
+Kotaki	Котакі
+Keima	Кейма
+Gray	Ґрей
+Culp	Калп
+Wilco	Вілко
+Erwin	Ервін
+Octave	Октав
+Giardino	Джардіно
+Wilson	Вілсон
+Twijnstra	Твейнстра
+Schroo	Шру
+Egas	Еґас
+Faye	Фей
+Lisa	Ліза
+Jenny	Дженні
+Teresa	Тереза
+Henrietta	Генрієтта
+Antoinette	Антуанетта
+Sonia	Соня
+Charlotte	Шарлотта
+Winry	Вінрі
+Stephanie	Стефані
+Shanoa	Шаноа
+Chun Li	Чунь Лі
+Blair	Блер
+Priscila	Прісцила
+Marie	Марі
+Christine	Крістін
+Hiroko	Хіроко
+Dooby	Дубі
+Littner	Літтнер
+Bourdua	Бурдуа
+May	Мей
+Stark	Старк
+Bryne	Брін
+Evelynn	Евелінн
+Olivia	Олівія
+Faris	Фаріс
+Block	Блок
+Leona	Леона
+Lina	Ліна
+Jane	Джейн
+Vera	Віра
+Joanne	Джоанна
+Dee	Ді
+Annabelle	Аннабель
+Nola	Нола
+Brisa	Бріса
+Gwendolyn	Ґвендолін
+Yvette	Іветта
+Viola	Віола
+Victoria	Вікторія
+Johannes	Йоганнес

@@ -22,6 +22,35 @@ namespace Text
 			int users = 0;
 		};
 		std::map<std::string, SharedSheet> g_sheets;
+		std::vector<Font *> g_fonts;
+
+		// The Chinese texts need the font with their characters
+		// (Game.NotoSansSCFont). Junicode has the Russian ones, but not the
+		// Ukrainian: tools/make_ukrainian.py
+		std::string FileFor(const std::string &name)
+		{
+			const std::string language = Loc::Language();
+			if (name != "Junicode" && name != "JunicodeLarge") return name;
+			return language == "zh" ? "NotoSansSC" : language == "uk" ? name + "Uk" : name;
+		}
+	}
+
+	Font::Font() { g_fonts.push_back(this); }
+
+	Font::~Font()
+	{
+		Free();
+		g_fonts.erase(std::find(g_fonts.begin(), g_fonts.end(), this));
+	}
+
+	void Font::LanguageChanged()
+	{
+		for (Font *f : g_fonts)
+		{
+			if (f->dir.empty() || f->sheetPath == f->dir + "/fonts/" + FileFor(f->asked) + ".tex") continue;
+			const std::string d = f->dir, n = f->asked;
+			f->Load(d.c_str(), n.c_str());
+		}
 	}
 
 	uint32_t NextCodepoint(const char *&s, const char *end)
@@ -54,10 +83,10 @@ namespace Text
 	{
 		char path[512];
 		Free();
-		/* The Chinese texts need the font with their characters
-		 * (Game.NotoSansSCFont); Junicode already has the Cyrillic ones */
-		if (strcmp(Loc::Language(), "zh") == 0 && (strcmp(name, "Junicode") == 0 || strcmp(name, "JunicodeLarge") == 0))
-			name = "NotoSansSC";
+		dir = assetsDir;
+		asked = name;
+		const std::string file = FileFor(asked);
+		name = file.c_str();
 		snprintf(path, sizeof(path), "%s/fonts/%s.tex", assetsDir, name);
 		SharedSheet &shared = g_sheets[path];
 		if (shared.users == 0 && !gfx_load_texture(&shared.tex, path))

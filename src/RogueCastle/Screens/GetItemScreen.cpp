@@ -84,17 +84,25 @@ namespace RogueCastle
 		for (SpriteObj *s : m_particles) delete s;
 	}
 
+	bool GetItemScreen::LoadTitle(const char *assetsDir)
+	{
+		bool ok = true;
+		// The translated "found" texts are on the language sheet
+		SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "titlesSpritesheet");
+		if (!SpriteSystem::SpriteLibrary::ContainsSprite(Text::Loc::Sprite("BlueprintFoundText_Sprite").c_str()))
+			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "languageSpritesheet");
+		delete m_found;
+		m_found = Make(Text::Loc::Sprite("BlueprintFoundText_Sprite").c_str());   // Game.ChangeBitmapLanguage
+		return ok;
+	}
+
 	bool GetItemScreen::LoadContent(const char *assetsDir)
 	{
 		bool ok = m_font.Load(assetsDir, "Junicode");
 		if (!SpriteSystem::SpriteLibrary::ContainsSprite("BlueprintFoundBG_Sprite"))
 			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "uiExtraSpritesheet") && ok;
 		m_bg = Make("BlueprintFoundBG_Sprite");
-		// The translated "found" texts are on the language sheet
-		SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "titlesSpritesheet");
-		if (!SpriteSystem::SpriteLibrary::ContainsSprite(Text::Loc::Sprite("BlueprintFoundText_Sprite").c_str()))
-			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "languageSpritesheet") && ok;
-		m_found = Make(Text::Loc::Sprite("BlueprintFoundText_Sprite").c_str());   // Game.ChangeBitmapLanguage
+		ok = LoadTitle(assetsDir) && ok;
 		for (SpriteObj *&s : m_items) s = Make("BlueprintIcon_Sprite");
 		for (SpriteObj *&s : m_particles) s = Make("LevelUpParticleFX_Sprite");
 		m_camera.Position(Vector2(660, 360));

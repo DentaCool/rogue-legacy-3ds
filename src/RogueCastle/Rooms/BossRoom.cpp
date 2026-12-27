@@ -1086,7 +1086,7 @@ namespace RogueCastle
 				}
 				m_title1 = Text::Loc::Get(title);
 				if (challenge)   // DisplayBossTitle(NameHelper() + " VS")
-					m_title1 = Text::Loc::Format(save.hero.isFemale ? "LOC_ID_LINEAGE_OBJ_14_NEW" : "LOC_ID_LINEAGE_OBJ_12_NEW", save.hero.name, save.hero.romanNumeral)
+					m_title1 = Text::Loc::Format(save.hero.isFemale ? "LOC_ID_LINEAGE_OBJ_14_NEW" : "LOC_ID_LINEAGE_OBJ_12_NEW", Text::Loc::Own(save.hero.name), save.hero.romanNumeral)
 						+ (AreaOf(room) == (int) Levels::LevelType::NONE ? Text::Loc::Get("LOC_ID_ENEMY_NAME_123") : "") + " VS";
 				m_title2.clear();
 				m_boss = nullptr;

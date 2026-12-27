@@ -68,7 +68,7 @@ namespace RogueCastle
 		m_creditsIcon = Make("TitleCreditsIcon_Sprite", 1320 - 48 * 2 * 2 + 120, 720 - 50 * 2);
 		for (SpriteObj *s : { m_optionsIcon, m_creditsIcon }) if (s != nullptr) s->Scale(Vector2(2, 2));
 
-		m_startText = Text::Loc::Get(startTextID);
+		m_startText = startTextID;
 		m_camera.Position(Vector2(660, 360));
 		m_camera.Zoom(0.5f);
 		m_time = 0;
@@ -152,7 +152,7 @@ namespace RogueCastle
 			float kx = icons[i]->X() * 0.5f - 10, ky = (icons[i]->Bounds().Top() - 10) * 0.5f + 60 - 14;
 			m_font.DrawOutlined(frame, keys[i], kx, ky, 0.3f, 0xFFFFFFFFu, BLACK, 1, Text::Align::Centre);
 		}
-		std::string text = "A  " + m_startText;
+		std::string text = std::string("A  ") + Text::Loc::Get(m_startText.c_str());
 		m_font.DrawOutlined(frame, text.c_str(), SCREEN_W / 2, 240 + 100 - 8, 0.4f, colour, BLACK, 1, Text::Align::Centre);
 	}
 }

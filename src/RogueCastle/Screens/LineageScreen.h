@@ -28,6 +28,8 @@ namespace RogueCastle
 
 		// Loads the sprite sheets and fonts it needs (once)
 		bool LoadContent(const char *assetsDir);
+		// The title picture in the current language
+		bool LoadTitle(const char *assetsDir);
 
 		// Shows the heirs of state.currentBranches, creating three new ones
 		// first when there are none (LoadCurrentBranches)

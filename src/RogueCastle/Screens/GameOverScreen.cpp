@@ -192,7 +192,7 @@ namespace RogueCastle
 		}
 
 		std::string name = Text::Loc::Format(m_female ? "LOC_ID_LINEAGE_OBJ_14_NEW" : "LOC_ID_LINEAGE_OBJ_12_NEW",
-		                                     hero.name, hero.romanNumeral);
+		                                     Text::Loc::Own(hero.name), hero.romanNumeral);
 		while (!name.empty() && name.back() == ' ') name.pop_back();
 		// GameOverScreen.cs line 395: "slain by" a boss, "killed by" an
 		// enemy, a shot without a shooter, a trap, or just "killed"
@@ -261,7 +261,7 @@ namespace RogueCastle
 			m_king->OutlineWidth(2);
 		}
 		const std::string boss = Text::Loc::Get("LOC_ID_ENEMY_NAME_75");
-		std::string name = Text::Loc::Format(hero.isFemale ? "LOC_ID_LINEAGE_OBJ_14_NEW" : "LOC_ID_LINEAGE_OBJ_12_NEW", hero.name, hero.romanNumeral);
+		std::string name = Text::Loc::Format(hero.isFemale ? "LOC_ID_LINEAGE_OBJ_14_NEW" : "LOC_ID_LINEAGE_OBJ_12_NEW", Text::Loc::Own(hero.name), hero.romanNumeral);
 		while (!name.empty() && name.back() == ' ') name.pop_back();
 		m_slain = Text::Loc::Format("LOC_ID_GAME_OVER_BOSS_SCREEN_5_NEW", boss, name);
 		m_hint = Text::Loc::Get("LOC_ID_GAME_OVER_BOSS_SCREEN_3");

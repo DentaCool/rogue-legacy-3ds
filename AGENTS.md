@@ -393,3 +393,8 @@ the map/minimap and the options; the game code below is yours.
 - Two .cia files: rogue-legacy.cia (own logo, public: QR code and releases) and
   for-converter.cia (empty pictures), which web/banner.js fills with the logo of the
   player's own copy, for the converter's zip. Never publish one with the game's logo.
+- Ukrainian is the port's own language: `port/assets` (committed, copied over the
+  converted files by copy_assets.sh and build_site.sh). lang/uk.txt is edited by hand;
+  after its keys come the port's own English texts (`Text::Loc::Own("Cheats")`) and the
+  heroes' names. Fonts and title pictures: tools/make_ukrainian.py <fonts folder>.
+  Every new title picture needs a `_UK` one there; a new letter, a line in its charset.

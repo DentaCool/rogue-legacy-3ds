@@ -20,7 +20,7 @@ await convert(files, async (path, bytes) => {
 		bad.push(`${path}: differs at ${at} (${bytes.length} bytes, ${want.length} expected)`);
 	}
 });
-for (const p of walk(expected).map(p => relative(expected, p))) if (!made.has(p) && !p.startsWith('lang')) bad.push(p + ': not made');
+for (const p of walk(expected).map(p => relative(expected, p))) if (!made.has(p) && !p.startsWith('lang') && !existsSync(join('port/assets', p))) bad.push(p + ': not made');
 console.log(`${made.size} files in ${((Date.now() - start) / 1000).toFixed(1)} s, ${bad.length} wrong`);
 bad.slice(0, 30).forEach(b => console.log('  ' + b));
 process.exit(bad.length ? 1 : 0);

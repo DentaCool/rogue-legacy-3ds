@@ -34,6 +34,8 @@ namespace RogueCastle
 	public:
 		~GetItemScreen();
 		bool LoadContent(const char *assetsDir);
+		// The title picture in the current language
+		bool LoadTitle(const char *assetsDir);
 		// camX/camY: the level camera, to start from the chest on screen
 		void Open(const GetItem::Reward &reward, float camX, float camY, int timesCastleBeaten);
 		// false once closed

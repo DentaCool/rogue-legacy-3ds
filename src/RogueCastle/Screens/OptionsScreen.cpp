@@ -44,6 +44,20 @@ namespace RogueCastle
 		delete m_plate; delete m_title; delete m_bar; delete m_volumeBG; delete m_volume;
 	}
 
+	bool OptionsScreen::LoadTitle(const char *assetsDir)
+	{
+		bool ok = true;
+		// The translated titles are on the language sheet
+		SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "titlesSpritesheet");
+		if (!SpriteSystem::SpriteLibrary::ContainsSprite(Text::Loc::Sprite("OptionsScreenTitle_Sprite").c_str()))
+			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "languageSpritesheet");
+		delete m_title;
+		m_title = Make(Text::Loc::Sprite("OptionsScreenTitle_Sprite").c_str());   // Game.ChangeBitmapLanguage
+		if (strcmp(Text::Loc::Language(), "uk") == 0) m_title->Scale(Vector2(0.5f, 0.5f));   // the port's own picture is larger
+		m_title->Position(Vector2(1320 / 2.0f, 720 / 2.0f - m_plate->Width() / 2 + 60));
+		return ok;
+	}
+
 	bool OptionsScreen::LoadContent(const char *assetsDir, const char *configPath)
 	{
 		m_configPath = configPath;
@@ -56,12 +70,7 @@ namespace RogueCastle
 		m_plate = new ObjContainer("SkillUnlockPlate_Character");
 		m_plate->ForceDraw(true);
 		m_plate->Position(Vector2(1320 / 2.0f, 720 / 2.0f));
-		// The translated titles are on the language sheet
-		SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "titlesSpritesheet");
-		if (!SpriteSystem::SpriteLibrary::ContainsSprite(Text::Loc::Sprite("OptionsScreenTitle_Sprite").c_str()))
-			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "languageSpritesheet") && ok;
-		m_title = Make(Text::Loc::Sprite("OptionsScreenTitle_Sprite").c_str());   // Game.ChangeBitmapLanguage
-		m_title->Position(Vector2(1320 / 2.0f, 720 / 2.0f - m_plate->Width() / 2 + 60));
+		ok = LoadTitle(assetsDir) && ok;
 		m_bar = Make("OptionsBar_Sprite");
 		m_volumeBG = Make("OptionsScreenVolumeBG_Sprite");
 		m_volume = Make("OptionsScreenVolumeBar_Sprite");
@@ -140,11 +149,12 @@ namespace RogueCastle
 		}
 		if ((pressed & (BTN_LEFT | BTN_RIGHT)) && m_selected == LANGUAGE)
 		{
-			// The texts change now; the title pictures and the Chinese font
-			// when they are next loaded (a restart for some)
+			// The texts and their font change now, the title pictures when
+			// the screen closes (GameFlow: their sheets are large)
 			int n = Text::Loc::LANGUAGE_COUNT;
 			m_language = (m_language + ((pressed & BTN_RIGHT) ? 1 : n - 1)) % n;
 			Text::Loc::Load(m_assetsDir.c_str(), Text::Loc::LANGUAGES[m_language]);
+			Text::Font::LanguageChanged();
 			SaveConfig();
 			Audio::PlaySound("frame_swap");
 		}
@@ -217,7 +227,7 @@ namespace RogueCastle
 			const int y = 46 + 23 * row++;
 			const bool selected = i == m_selected;
 			if (selected) gfx_fill(24, y, 352, 22, 0xFF5A4630u);
-			m_font.DrawOutlined(frame, i == STEREO ? NAMES[i] : Text::Loc::Get(NAMES[i]), 32, (float) y - 1, 0.4f, selected ? GOLD : WHITE, BLACK, 1);
+			m_font.DrawOutlined(frame, i == STEREO ? Text::Loc::Own(NAMES[i]) : Text::Loc::Get(NAMES[i]), 32, (float) y - 1, 0.4f, selected ? GOLD : WHITE, BLACK, 1);
 			if (i == MUSIC || i == SFX)
 			{
 				const float v = i == MUSIC ? m_music : m_sfx;
@@ -226,7 +236,7 @@ namespace RogueCastle
 				if (v > 0) gfx_fill(234, y + 7, (int) (130 * v + 0.5f), 9, selected ? GOLD : GREY);
 			}
 			if (i == STEREO)
-				m_font.DrawOutlined(frame, STEREO_MODES[m_stereo].name, 366, (float) y - 1, 0.4f, selected ? GOLD : WHITE, BLACK, 1, Text::Align::Right);
+				m_font.DrawOutlined(frame, Text::Loc::Own(STEREO_MODES[m_stereo].name), 366, (float) y - 1, 0.4f, selected ? GOLD : WHITE, BLACK, 1, Text::Align::Right);
 			if (i == LANGUAGE)
 				m_font.DrawOutlined(frame, Text::Loc::Get(Text::Loc::LANGUAGE_NAMES[m_language]), 366, (float) y - 1, 0.4f, selected ? GOLD : WHITE, BLACK, 1, Text::Align::Right);
 		}
@@ -237,8 +247,8 @@ namespace RogueCastle
 		if (at != std::string::npos) leave.replace(at, 9, "B");
 		if (m_selected == STEREO)
 		{
-			m_font.DrawOutlined(frame, STEREO_MODES[m_stereo].hint, 32, 190, 0.28f, WHITE, BLACK, 1);
-			m_font.DrawOutlined(frame, "The 3D slider sets how strong it is", 32, 208, 0.28f, GREY, BLACK, 1);
+			m_font.DrawOutlined(frame, Text::Loc::Own(STEREO_MODES[m_stereo].hint), 32, 190, 0.28f, WHITE, BLACK, 1);
+			m_font.DrawOutlined(frame, Text::Loc::Own("The 3D slider sets how strong it is"), 32, 208, 0.28f, GREY, BLACK, 1);
 			DrawStereoSample();
 		}
 		else

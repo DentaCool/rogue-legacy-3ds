@@ -48,14 +48,21 @@ namespace RogueCastle
 
 	bool PauseScreen::LoadContent(const char *assetsDir)
 	{
-		bool ok = m_font.Load(assetsDir, "Junicode");
-		if (!SpriteSystem::SpriteLibrary::ContainsSprite(Text::Loc::Sprite("GamePausedTitleText_Sprite").c_str()))
-			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "language3Spritesheet") && ok;
-		// Game.ChangeBitmapLanguage: the title of the chosen language
-		m_title = new SpriteObj(Text::Loc::Sprite("GamePausedTitleText_Sprite").c_str());
-		m_title->ForceDraw(true);
+		const bool ok = m_font.Load(assetsDir, "Junicode");
 		m_screen.Position(Vector2(SCREEN_W / 2, SCREEN_H / 2));
 		m_screen.Zoom(1.0f);
+		return LoadTitle(assetsDir) && ok;
+	}
+
+	bool PauseScreen::LoadTitle(const char *assetsDir)
+	{
+		bool ok = true;
+		if (!SpriteSystem::SpriteLibrary::ContainsSprite(Text::Loc::Sprite("GamePausedTitleText_Sprite").c_str()))
+			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "language3Spritesheet");
+		// Game.ChangeBitmapLanguage: the title of the chosen language
+		delete m_title;
+		m_title = new SpriteObj(Text::Loc::Sprite("GamePausedTitleText_Sprite").c_str());
+		m_title->ForceDraw(true);
 		return ok;
 	}
 
@@ -139,7 +146,7 @@ namespace RogueCastle
 		}
 
 		// The options key (PauseScreen: m_optionsKey under the options icon)
-		m_font.DrawOutlined(frame, "SELECT : Options", SCREEN_W - 12, 400, TEXT, WHITE, BLACK, 1, Text::Align::Right);
-		m_font.DrawOutlined(frame, "X : Cheats", 12, 400, TEXT, WHITE, BLACK, 1);
+		m_font.DrawOutlined(frame, Text::Loc::Own("SELECT : Options"), SCREEN_W - 12, 400, TEXT, WHITE, BLACK, 1, Text::Align::Right);
+		m_font.DrawOutlined(frame, (std::string("X : ") + Text::Loc::Own("Cheats")).c_str(), 12, 400, TEXT, WHITE, BLACK, 1);
 	}
 }

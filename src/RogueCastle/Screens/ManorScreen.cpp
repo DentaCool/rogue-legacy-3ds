@@ -155,7 +155,8 @@ namespace RogueCastle
 				m_clouds[i] = new SpriteObj("TraitsCloud" + std::to_string(i + 1) + "_Sprite");
 				m_clouds[i]->Position(Vector2((float) (rand() % 1521), (float) (rand() % 361)));
 			}
-			m_title = new SpriteObj("ManorTitleText_Sprite");
+			m_title = new SpriteObj(SpriteSystem::SpriteLibrary::ContainsSprite("ManorTitleText_Sprite_UK") && strcmp(Text::Loc::Language(), "uk") == 0
+				? "ManorTitleText_Sprite_UK" : "ManorTitleText_Sprite");   // the original has only the English one;
 			m_title->Position(Vector2(m_title->Width() / 2.0f + 20, 720 * 0.09f));
 		}
 		Refresh();
@@ -305,14 +306,14 @@ namespace RogueCastle
 				y += m_font.LineSpacing() * scale * lines + 3;
 			};
 			line(Text::Loc::Get(info.nameLocID), GOLD, 0.38f);
-			snprintf(buf, sizeof(buf), "%s : %d/%d", Text::Loc::Get("LOC_ID_SKILL_SCREEN_9"), level, info.maxLevel);
+			snprintf(buf, sizeof(buf), "%s%s%d/%d", Text::Loc::Get("LOC_ID_SKILL_SCREEN_9"), Text::Loc::Own(" : "), level, info.maxLevel);
 			line(buf, WHITE, s);
 			if (info.displayStat)
 			{
 				std::string unit = Unit(info.unit);
-				line(std::string(Text::Loc::Get("LOC_ID_SKILL_SCREEN_7")) + " : " + Amount(info, m_state->skills.ModifierAmount(t)) + unit, WHITE, s);
+				line(std::string(Text::Loc::Get("LOC_ID_SKILL_SCREEN_7")) + Text::Loc::Own(" : ") + Amount(info, m_state->skills.ModifierAmount(t)) + unit, WHITE, s);
 				if (level < info.maxLevel)
-					line(std::string(Text::Loc::Get("LOC_ID_SKILL_SCREEN_8")) + " : +" + Amount(info, info.perLevelModifier) + unit, WHITE, s);
+					line(std::string(Text::Loc::Get("LOC_ID_SKILL_SCREEN_8")) + Text::Loc::Own(" : ") + "+" + Amount(info, info.perLevelModifier) + unit, WHITE, s);
 			}
 			y += 4;
 			line(Text::Loc::Get(info.descLocID), GREY, s);

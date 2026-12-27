@@ -23,6 +23,8 @@ namespace RogueCastle
 	public:
 		~PauseScreen();
 		bool LoadContent(const char *assetsDir);
+		// The title picture in the current language
+		bool LoadTitle(const char *assetsDir);
 		// false once closed
 		bool Update(uint32_t pressed);
 		// heroName: the lineage name; className: the translated class

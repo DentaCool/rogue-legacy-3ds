@@ -121,7 +121,7 @@ namespace RogueCastle
 		const Vector2 boxScale(w / m_box->Width(), h / m_box->Height());
 		const std::string word = Text::Loc::Get("LOC_ID_DIARY_ENTRY_SCREEN_1");
 		const char *lang = Text::Loc::Language();
-		const std::string gap = std::string(lang) == "ru" || std::string(lang) == "pl" ? " " : "";
+		const std::string gap = std::string(lang) == "ru" || std::string(lang) == "pl" || std::string(lang) == "uk" ? " " : "";
 		for (int i = 0; i < m_unlocked; i++)
 		{
 			const double delay = i / COLUMNS * 0.05;

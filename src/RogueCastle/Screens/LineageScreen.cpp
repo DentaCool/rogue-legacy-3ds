@@ -58,7 +58,7 @@ namespace RogueCastle
 		// Game.NameToString: "Sieur {0} {1}" / "Dame {0} {1}"
 		std::string FullName(const Lineage::Heir &h)
 		{
-			std::string s = Text::Loc::Format(h.isFemale ? "LOC_ID_LINEAGE_OBJ_14_NEW" : "LOC_ID_LINEAGE_OBJ_12_NEW", h.name, h.romanNumeral);
+			std::string s = Text::Loc::Format(h.isFemale ? "LOC_ID_LINEAGE_OBJ_14_NEW" : "LOC_ID_LINEAGE_OBJ_12_NEW", Text::Loc::Own(h.name), h.romanNumeral);
 			while (!s.empty() && s.back() == ' ') s.pop_back();
 			return s;
 		}
@@ -91,6 +91,20 @@ namespace RogueCastle
 		delete m_shadow; delete m_title; delete m_plate; delete m_bg;
 	}
 
+	bool LineageScreen::LoadTitle(const char *assetsDir)
+	{
+		bool ok = true;
+		// The translated titles are on the language sheet (the English one
+		// is on the parallax sheet too): check the chosen language's
+		if (!SpriteSystem::SpriteLibrary::ContainsSprite(Text::Loc::Sprite("LineageTitleText_Sprite").c_str()))
+			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "languageSpritesheet");
+		delete m_title;
+		m_title = Make(Text::Loc::Sprite("LineageTitleText_Sprite").c_str(), 1, 1);
+		if (m_title == nullptr) m_title = Make("LineageTitleText_Sprite", 1, 1);
+		if (m_title != nullptr) m_title->Position(Vector2(1320 / 2.0f, 720 * 0.1f));
+		return ok;
+	}
+
 	bool LineageScreen::LoadContent(const char *assetsDir)
 	{
 		bool ok = true;
@@ -100,10 +114,6 @@ namespace RogueCastle
 			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "startingRoomSpritesheet") && ok;
 		static const char *const sheets[][2] = { { "LineageScreenFrame_Sprite", "parallaxBGSpritesheet" },
 			{ "LineageScreenPlate_Sprite", "getItemScreenSpritesheet" }, { "BlacksmithUI_IconBG_Sprite", "blacksmithUISpritesheet" } };
-		// The translated titles are on the language sheet (the English one
-		// is on the parallax sheet too): check the chosen language's
-		if (!SpriteSystem::SpriteLibrary::ContainsSprite(Text::Loc::Sprite("LineageTitleText_Sprite").c_str()))
-			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "languageSpritesheet") && ok;
 		m_assetsDir = assetsDir;
 		for (const auto &sh : sheets)
 			if (!SpriteSystem::SpriteLibrary::ContainsSprite(sh[0]))
@@ -120,9 +130,7 @@ namespace RogueCastle
 		// x11 in the original's 720 lines; taller here, the screen shows 960
 		m_shadow = Make("LineageScreenShadow_Sprite", 11, 14);
 		if (m_shadow != nullptr) { m_shadow->Opacity(0.9f); m_shadow->Position(Vector2(1320 / 2.0f, 720 / 2.0f - 10)); }
-		m_title = Make(Text::Loc::Sprite("LineageTitleText_Sprite").c_str(), 1, 1);
-		if (m_title == nullptr) m_title = Make("LineageTitleText_Sprite", 1, 1);
-		if (m_title != nullptr) m_title->Position(Vector2(1320 / 2.0f, 720 * 0.1f));
+		ok = LoadTitle(assetsDir) && ok;
 		m_plate = Make("LineageScreenPlate_Sprite", 1, 1);
 		if (m_plate != nullptr) m_plate->Position(Vector2(1320 - 400 - 30, (720 - 500) / 2.0f));
 		m_bg = Make("LineageScreenBG_Sprite", 1, 1);

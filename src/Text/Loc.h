@@ -19,9 +19,10 @@ namespace Text
 		// Get() with {0}, {1}... replaced by the arguments (string.Format)
 		std::string Format(const char *id, const std::string &a0 = "", const std::string &a1 = "", const std::string &a2 = "");
 
-		// The languages of the original game: their codes (assets/lang/<code>.txt)
+		// The languages of the original game, and Ukrainian, which is the
+		// port's own (port/assets): their codes (assets/lang/<code>.txt)
 		// and the LOC_ID_OPTIONS_LANGUAGE_* name of each, English first
-		constexpr int LANGUAGE_COUNT = 8;
+		constexpr int LANGUAGE_COUNT = 9;
 		extern const char *const LANGUAGES[LANGUAGE_COUNT];
 		extern const char *const LANGUAGE_NAMES[LANGUAGE_COUNT];
 		// The code loaded last ("en" before any Load)
@@ -34,5 +35,10 @@ namespace Text
 		// which the original has no translation for
 		enum class Port { UpDown, LeftRight, TeleporterHelp, CategoryHelp, Critical };
 		const char *Get(Port text);
+		// Other texts of the port and the heroes' names: the language file may
+		// have a line for the English text itself (only uk.txt does); that
+		// text otherwise
+		const char *Own(const char *english);
+		inline const char *Own(const std::string &english) { return Own(english.c_str()); }
 	}
 }

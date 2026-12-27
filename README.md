@@ -67,7 +67,8 @@ new zip from the converter. For the Homebrew Launcher, copy the `3ds` folder of 
   and the lists in the shops.
 - Stereoscopic 3D with several depth modes (in the options); the slider sets the strength.
 - Runs at 60 FPS in most rooms. The courtyard and the tower can drop to about 50 with 3D on.
-- Eight languages: English, French, German, Spanish, Polish, Portuguese, Russian and Chinese.
+- Nine languages: the eight of the original (English, French, German, Spanish, Polish,
+  Portuguese, Russian and Chinese) and **Ukrainian**, made for this port: texts, fonts and titles.
 - A cheat menu and an FPS counter, for those who want them.
 
 ## Controls
@@ -128,6 +129,9 @@ The code also builds for the Miyoo Mini Plus and for computers with SDL2: see
 - **[Project_CTR](https://github.com/3DSGuy/Project_CTR)**,
   **[bannertool](https://github.com/carstene1ns/3ds-bannertool)** and
   **[pycgfx](https://github.com/skyfloogle/pycgfx)**: the tools behind the `.cia` and its 3D banner.
+- **Junicode** (Peter S. Baker), **EB Garamond** (Georg Duffner, Octavio Pardo) and
+  **Yeseva One** (Jovanny Lemonad): the Ukrainian letters and titles, under the
+  [SIL Open Font License](port/assets/fonts/OFL.txt).
 - **[Azahar](https://azahar-emu.org/)**: the emulator used for testing.
 - **[DentaCool](https://github.com/DentaCool)**: the New 3DS version, tested on a real
   console. Its code was written together with Claude (Anthropic).

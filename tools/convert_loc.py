@@ -48,6 +48,9 @@ def id_functions(path, text=None):
     if text is None:
         text = open(path, encoding='utf-8-sig').read()
     text = re.sub(r'//[^\n]*', '', text)
+    # "if (isFemale == true) return A; else return B;" is the same as the ternary
+    text = re.sub(r'if\s*\(\s*(?:Game\.PlayerStats\.)?[iI]sFemale(?:\s*==\s*true)?\s*\)\s*return\s+("[^"]*")\s*;\s*else\s*return\s+("[^"]*")\s*;',
+                  r'return isFemale ? \1 : \2;', text)
     funcs = []
     for m in re.finditer(r'public\s+static\s+string\s+(\w+)\s*\(\s*(?:byte|int)\s+\w+\s*(,\s*bool\s+isFemale[^)]*)?\)', text):
         body = function_body(text, m.end())

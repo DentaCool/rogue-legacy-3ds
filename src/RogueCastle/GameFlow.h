@@ -110,6 +110,7 @@ namespace RogueCastle
 		OptionsScreen m_options;          /* SELECT in the pause and on the title */
 		bool m_optionsOpen = false, m_quit = false;
 		DiaryEntryScreen m_journal;
+		std::string m_titlesLanguage;        /* the title pictures are in this one */
 		Text::Font m_font2;                  /* the second screen's texts */
 		std::vector<uint32_t> m_lastFrame;   /* the castle frame while dying */
 		bool m_paused = false;    /* Start in the castle */

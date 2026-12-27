@@ -63,7 +63,11 @@ namespace Text
 			snprintf(path, sizeof(path), "%s/lang/en.txt", assetsDir);
 			LoadFile(path, fallback);
 			snprintf(path, sizeof(path), "%s/lang/%s.txt", assetsDir, language);
-			return LoadFile(path, texts);
+			const bool loaded = LoadFile(path, texts);
+			// The original has no name for it in its languages: its own
+			// (NotoSansSC has no such letters)
+			fallback["LOC_ID_OPTIONS_LANGUAGE_UKRAINIAN"] = current == "zh" ? "乌克兰语" : "Українська";
+			return loaded;
 		}
 
 		const char *Get(const char *id)
@@ -84,6 +88,12 @@ namespace Text
 			return id;
 		}
 
+		const char *Own(const char *english)
+		{
+			auto it = texts.find(english);
+			return it != texts.end() ? it->second.c_str() : english;
+		}
+
 		std::string Format(const char *id, const std::string &a0, const std::string &a1, const std::string &a2)
 		{
 			std::string s = Get(id), out;
@@ -101,18 +111,19 @@ namespace Text
 			return out;
 		}
 	
-		const char *const LANGUAGES[LANGUAGE_COUNT] = { "en", "fr", "de", "es", "pl", "pt", "ru", "zh" };
+		const char *const LANGUAGES[LANGUAGE_COUNT] = { "en", "fr", "de", "es", "pl", "pt", "ru", "zh", "uk" };
 		const char *const LANGUAGE_NAMES[LANGUAGE_COUNT] = {
 			"LOC_ID_OPTIONS_LANGUAGE_ENGLISH", "LOC_ID_OPTIONS_LANGUAGE_FRENCH", "LOC_ID_OPTIONS_LANGUAGE_GERMAN",
 			"LOC_ID_OPTIONS_LANGUAGE_SPANISH", "LOC_ID_OPTIONS_LANGUAGE_POLISH", "LOC_ID_OPTIONS_LANGUAGE_PORTUGUESE",
-			"LOC_ID_OPTIONS_LANGUAGE_RUSSIAN", "LOC_ID_OPTIONS_LANGUAGE_CHINESE" };
+			"LOC_ID_OPTIONS_LANGUAGE_RUSSIAN", "LOC_ID_OPTIONS_LANGUAGE_CHINESE",
+			"LOC_ID_OPTIONS_LANGUAGE_UKRAINIAN" };
 
 		const char *Language() { return current.c_str(); }
 
 		std::string Sprite(const char *baseName)
 		{
 			// The suffixes of the language sheet's pictures
-			static const char *const SUFFIXES[LANGUAGE_COUNT] = { "", "_FR", "_DE", "_SP", "_PO", "_BR", "_RU", "_ZH" };
+			static const char *const SUFFIXES[LANGUAGE_COUNT] = { "", "_FR", "_DE", "_SP", "_PO", "_BR", "_RU", "_ZH", "_UK" };
 			for (int i = 0; i < LANGUAGE_COUNT; i++)
 				if (current == LANGUAGES[i]) return std::string(baseName) + SUFFIXES[i];
 			return baseName;
@@ -120,16 +131,17 @@ namespace Text
 	
 		const char *Get(Port text)
 		{
-			// en, fr, de, es, pl, pt, ru, zh (the order of LANGUAGES)
+			// en, fr, de, es, pl, pt, ru, zh, uk (the order of LANGUAGES)
 			static const char *const TEXTS[5][LANGUAGE_COUNT] = {
-				{ "Up/Down", "Haut/Bas", "Oben/Unten", "Arriba/Abajo", "Góra/Dół", "Cima/Baixo", "Вверх/Вниз", "上/下" },
-				{ "Left/Right", "Gauche/Droite", "Links/Rechts", "Izquierda/Derecha", "Lewo/Prawo", "Esquerda/Direita", "Влево/Вправо", "左/右" },
+				{ "Up/Down", "Haut/Bas", "Oben/Unten", "Arriba/Abajo", "Góra/Dół", "Cima/Baixo", "Вверх/Вниз", "上/下", "Вгору/Вниз" },
+				{ "Left/Right", "Gauche/Droite", "Links/Rechts", "Izquierda/Derecha", "Lewo/Prawo", "Esquerda/Direita", "Влево/Вправо", "左/右", "Вліво/Вправо" },
 				{ "Left/Right: choose, A: travel", "Gauche/Droite : choisir, A : voyager", "Links/Rechts: wählen, A: reisen",
 				  "Izquierda/Derecha: elegir, A: viajar", "Lewo/Prawo: wybierz, A: podróżuj", "Esquerda/Direita: escolher, A: viajar",
-				  "Влево/Вправо: выбор, A: перемещение", "左/右：选择，A：传送" },
+				  "Влево/Вправо: выбор, A: перемещение", "左/右：选择，A：传送",
+				  "Вліво/Вправо – вибір, A – телепорт" },
 				{ "L1/R1: category", "L1/R1 : catégorie", "L1/R1: Kategorie", "L1/R1: categoría", "L1/R1: kategoria",
-				  "L1/R1: categoria", "L1/R1: категория", "L1/R1：类别" },
-				{ "Critical!", "Critique !", "Kritisch!", "¡Crítico!", "Krytyk!", "Crítico!", "Крит!", "暴击！" },
+				  "L1/R1: categoria", "L1/R1: категория", "L1/R1：类别", "L1/R1: категорія" },
+				{ "Critical!", "Critique !", "Kritisch!", "¡Crítico!", "Krytyk!", "Crítico!", "Крит!", "暴击！", "Крит!" },
 			};
 			int language = 0;
 			for (int i = 0; i < LANGUAGE_COUNT; i++)

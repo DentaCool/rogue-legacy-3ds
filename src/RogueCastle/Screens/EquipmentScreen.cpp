@@ -8,6 +8,7 @@
 #include "../../platform.h"
 
 #include <cstdio>
+#include <algorithm>
 #include <cstring>
 #include <string>
 
@@ -128,6 +129,13 @@ namespace RogueCastle
 	}
 
 	// The picture of an item, as it is now
+	// Game.ChangeBitmapLanguage, when the sheet of that language is there
+	static std::string NewSprite()
+	{
+		const std::string name = Text::Loc::Sprite("BlacksmithUI_NewIcon_Sprite");
+		return SpriteSystem::SpriteLibrary::ContainsSprite(name.c_str()) ? name : "BlacksmithUI_NewIcon_Sprite";
+	}
+
 	GameObj *EquipmentScreen::NewIcon(int i) const
 	{
 		uint8_t state = State(m_category, i);
@@ -327,6 +335,7 @@ namespace RogueCastle
 			}
 			else if (state == EquipmentState::FoundButNotSeen)
 			{
+				m_new->ChangeSprite(NewSprite().c_str());
 				m_new->Position(GridPos(i) + Vector2(30, -30));
 				m_new->Draw(&m_camera);
 			}
@@ -380,7 +389,7 @@ namespace RogueCastle
 			{
 				if (st.value == 0 && st.current == 0) continue;
 				int diff = worn == m_index ? 0 : st.value - st.current;
-				snprintf(buf, sizeof(buf), "%s : %d", Text::Loc::Get(st.id), st.value);
+				snprintf(buf, sizeof(buf), "%s%s%d", Text::Loc::Get(st.id), Text::Loc::Own(" : "), st.value);
 				std::string text = buf;
 				if (diff != 0)
 				{
@@ -401,7 +410,7 @@ namespace RogueCastle
 					line(std::string(buf) + Text::Loc::Get(LocIDs::EquipmentSecondaryDataType_ToStringID(a.type)), WHITE, s);
 				}
 			}
-			snprintf(buf, sizeof(buf), "%s : %d/%d", Text::Loc::Get("LOC_ID_BLACKSMITH_SCREEN_6"),
+			snprintf(buf, sizeof(buf), "%s%s%d/%d", Text::Loc::Get("LOC_ID_BLACKSMITH_SCREEN_6"), Text::Loc::Own(" : "),
 				m_state->equipment.CurrentWeight(), m_maxWeight);
 			y += 4;
 			line(buf, m_heavy ? RED : GREY, s);
@@ -482,8 +491,10 @@ namespace RogueCastle
 		else
 			name = Text::Loc::Format("LOC_ID_RUNE_BASE_FORMAT", Text::Loc::Get(LocIDs::EquipmentAbilityType_ToStringID(m_index)),
 				Text::Loc::Get("LOC_ID_ENCHANTRESS_SCREEN_13"));
-		name = m_font.Wrap(name, 0.42f, right - 98);
-		m_font.DrawOutlined(frame, name.c_str(), 98, 58, 0.42f, found ? GOLD : GREY, BLACK, 1);
+		// Long names: smaller, then on two lines, always above the price
+		const float nameScale = std::max(0.32f, std::min(0.42f, (right - 98) / std::max(1.0f, m_font.Width(name.c_str()))));
+		name = m_font.Wrap(name, nameScale, right - 98 + 1);
+		m_font.DrawOutlined(frame, name.c_str(), 98, 58, nameScale, found ? GOLD : GREY, BLACK, 1);
 		const Equipment::ItemData *item = blacksmith && found ? Equipment::EquipmentSystem::Item(m_category, m_index) : nullptr;
 		if (found && !bought)
 		{
@@ -619,6 +630,7 @@ namespace RogueCastle
 			}
 			else if (State(m_category, i) == EquipmentState::FoundButNotSeen)
 			{
+				m_new->ChangeSprite(NewSprite().c_str());
 				m_new->Position(cell(i) + Vector2(11, -23));
 				m_new->Draw(&m_pixels);
 			}

@@ -85,7 +85,7 @@ namespace RogueCastle
 		if (endY < SCREEN_H)
 		{
 			m_font.DrawOutlined(frame, Text::Loc::Get("LOC_ID_CREDITS_SCREEN_1"), SCREEN_W / 2, endY, 0.5f, WHITE, BLACK, 2, Text::Align::Centre);
-			std::string kids = std::string(Text::Loc::Get("LOC_ID_CREDITS_SCREEN_2")) + " : " + std::to_string(m_children);
+			std::string kids = std::string(Text::Loc::Get("LOC_ID_CREDITS_SCREEN_2")) + Text::Loc::Own(" : ") + std::to_string(m_children);
 			m_font.DrawOutlined(frame, kids.c_str(), SCREEN_W / 2, endY + 36, 0.3f, GOLD, BLACK, 1, Text::Align::Centre);
 		}
 		if (m_time * SPEED > m_height + SCREEN_H / 2)

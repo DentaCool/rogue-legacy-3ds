@@ -28,6 +28,12 @@ namespace Text
 		// e.g. Load("assets", "Junicode")
 		bool Load(const char *assetsDir, const char *name);
 		void Free();
+		Font();
+		~Font();
+		Font(const Font &) = delete;
+		Font &operator=(const Font &) = delete;
+		// After Loc::Load: the fonts whose file depends on the language
+		static void LanguageChanged();
 		bool Loaded() const { return sheet != nullptr; }
 
 		int LineSpacing() const { return lineSpacing; }
@@ -49,6 +55,7 @@ namespace Text
 	private:
 		const Texture *sheet = nullptr;    // pixels shared between the fonts of one sheet
 		std::string sheetPath;
+		std::string dir, asked;            // what Load was called with
 		int lineSpacing = 0;
 		float spacing = 0;
 		uint32_t defaultChar = 0;

@@ -28,6 +28,7 @@ namespace RogueCastle
 		m_assets = assetsDir;
 		m_savePath = savePath;
 		Text::Loc::Load(assetsDir, OptionsScreen::ConfigLanguage("config.txt").c_str());   // English by default
+		m_titlesLanguage = Text::Loc::Language();
 		Audio::Init(assetsDir);
 		m_options.LoadContent(assetsDir, "config.txt");
 		if (GFX_DUAL_SCREEN) m_font2.Load(assetsDir, "Junicode");
@@ -568,7 +569,17 @@ namespace RogueCastle
 		if (m_level == nullptr) ProceduralLevelScreen::Preload(m_assets.c_str());
 		if (m_optionsOpen)
 		{
-			switch (m_options.Update(pressed, dt))
+			const OptionsScreen::Result result = m_options.Update(pressed, dt);
+			if (result != OptionsScreen::Result::Open && m_titlesLanguage != Text::Loc::Language())
+			{
+				m_titlesLanguage = Text::Loc::Language();
+				m_options.LoadTitle(m_assets.c_str());
+				m_pause.LoadTitle(m_assets.c_str());
+				m_lineage.LoadTitle(m_assets.c_str());
+				m_getItem.LoadTitle(m_assets.c_str());
+				m_map.LoadTitle(m_assets.c_str());
+			}
+			switch (result)
 			{
 			case OptionsScreen::Result::Open: return;
 			case OptionsScreen::Result::Closed: m_optionsOpen = false; return;
@@ -1268,7 +1279,7 @@ namespace RogueCastle
 					* (1 - m_save.skills.ModifierAmount(Skills::SkillType::Mana_Cost_Down)));
 			}
 			v.heroName = Text::Loc::Format(m_save.hero.isFemale ? "LOC_ID_LINEAGE_OBJ_14_NEW" : "LOC_ID_LINEAGE_OBJ_12_NEW",
-				m_save.hero.name, m_save.hero.romanNumeral);
+				Text::Loc::Own(m_save.hero.name), m_save.hero.romanNumeral);
 			if (!GFX_DUAL_SCREEN) m_hud.Draw(frame, v);
 			if (m_level->Player() != nullptr)
 				m_map.Visit(m_level->Castle(), m_level->Player()->X(), m_level->Player()->Y());

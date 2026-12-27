@@ -9,7 +9,10 @@
 #include <atomic>
 #include <memory>
 #include <unordered_set>
+#include "../Text/Loc.h"
+
 #include <cstdio>
+#include <cstring>
 
 namespace SpriteSystem
 {
@@ -136,6 +139,13 @@ bool SpriteLibrary::Preload(const char *dir, const char *sheet)
 bool SpriteLibrary::LoadSheet(const char *dir, const char *sheet)
 {
 	const std::string sheetName = sheet;
+	/* The original has no Ukrainian titles: the port's own sheet has them all
+	 * (tools/make_ukrainian.py), in the place of the language sheets */
+	if (strcmp(Text::Loc::Language(), "uk") == 0)
+	{
+		if (sheetName.compare(0, 8, "language") == 0) return LoadSheet(dir, "ukrainianSpritesheet");
+		if (sheetName == "titlesSpritesheet") LoadSheet(dir, "ukrainianSpritesheet");
+	}
 	if (m_textureDict.count(sheetName) != 0)
 		return true; /* already loaded */
 

@@ -25,6 +25,8 @@ namespace RogueCastle
 		~OptionsScreen();
 		// configPath: e.g. "config.txt"; applies the saved volumes
 		bool LoadContent(const char *assetsDir, const char *configPath);
+		// The title picture in the current language
+		bool LoadTitle(const char *assetsDir);
 		// The language saved in config.txt ("en" when there is none), read
 		// before anything loads its texts and fonts
 		static std::string ConfigLanguage(const char *configPath);

@@ -23,6 +23,8 @@ namespace RogueCastle
 	public:
 		~MapScreen();
 		bool LoadContent(const char *assetsDir);
+		// The title picture in the current language
+		bool LoadTitle(const char *assetsDir);
 		// Rooms already seen in this castle (index = castle room)
 		void Reset(size_t numRooms) { m_visited.assign(numRooms, false); }
 		// Marks the room holding (x, y) as visited

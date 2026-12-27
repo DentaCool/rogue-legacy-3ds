@@ -21,8 +21,10 @@ cp assets/rooms.txt assets/HeroNames.txt assets/HeroineNames.txt "$DEST/assets/"
 for font in Junicode JunicodeLarge GoldFont NotoSansSC; do
 	cp "assets/fonts/$font.tex" "assets/fonts/$font.fnt" "$DEST/assets/fonts/"
 done
-# The eight languages
+# The eight languages of the game
 cp assets/lang/*.txt "$DEST/assets/lang/"
+# Ukrainian: its texts, fonts and titles are the port's own
+cp -R port/assets/. "$DEST/assets/"
 # Sound (tools/convert_audio.cpp), when converted
 if [ -d assets/audio ]; then
 	mkdir -p "$DEST/assets/audio"

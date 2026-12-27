@@ -113,7 +113,7 @@ namespace LocIDs
         switch (v)
         {
         case TraitType::ColorBlind: return "LOC_ID_TRAIT_DESC_1";
-        case TraitType::Gay: return "LOC_ID_TRAIT_DESC_2";
+        case TraitType::Gay: return isFemale ? "LOC_ID_TRAIT_DESC_2" : "LOC_ID_TRAIT_DESC_2b";
         case TraitType::NearSighted: return "LOC_ID_TRAIT_DESC_3";
         case TraitType::FarSighted: return "LOC_ID_TRAIT_DESC_4";
         case TraitType::Dyslexia: return "LOC_ID_TRAIT_DESC_5";
@@ -158,7 +158,7 @@ namespace LocIDs
         switch (v)
         {
         case TraitType::ColorBlind: return "LOC_ID_TRAIT_PROF_1";
-        case TraitType::Gay: return "LOC_ID_TRAIT_PROF_2";
+        case TraitType::Gay: return "LOC_ID_TRAIT_PROF_2b";
         case TraitType::NearSighted: return "LOC_ID_TRAIT_PROF_3";
         case TraitType::FarSighted: return "LOC_ID_TRAIT_PROF_4";
         case TraitType::Dyslexia: return "LOC_ID_TRAIT_PROF_5";

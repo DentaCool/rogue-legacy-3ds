@@ -17,6 +17,9 @@ The texts of the game (the translations included) come from the source code rele
 - The 3DS build contains [libctru](https://github.com/devkitPro/libctru) and
   [citro3d](https://github.com/devkitPro/citro3d) (zlib license), newlib (BSD
   style licenses) and the GCC runtime libraries (GPL with the runtime exception).
+- `port/assets` (the Ukrainian texts, letters and titles) was made for this port. The
+  texts are a translation of the game's, under the license below; the letters come
+  from fonts under the SIL Open Font License: `port/assets/fonts/OFL.txt`.
 - `tools/miyoo-runtime` is the GNU C library, under the GNU LGPL.
 
 ---

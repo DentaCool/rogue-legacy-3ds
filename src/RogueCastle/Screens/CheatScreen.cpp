@@ -97,17 +97,17 @@ namespace RogueCastle
 		if (player == nullptr) return;
 		if (c.rematch && m_selected >= MONEY)   // the save holds the preset hero for now
 		{
-			m_message = "Not during a rematch.";
+			m_message = Text::Loc::Own("Not during a rematch.");
 			Audio::PlaySound("Error_Spell");
 			return;
 		}
 		if (m_selected >= MONEY && !c.backup())
 		{
-			m_message = "The save could not be copied: nothing changed.";
+			m_message = Text::Loc::Own("The save could not be copied: nothing changed.");
 			Audio::PlaySound("Error_Spell");
 			return;
 		}
-		m_message = "Done.";
+		m_message = Text::Loc::Own("Done.");
 		Lineage::Heir &hero = c.save.hero;
 		switch (m_selected)
 		{
@@ -198,11 +198,11 @@ namespace RogueCastle
 		auto name = [](const char *id) { return std::string(id != nullptr && id[0] != 0 ? Text::Loc::Get(id) : "-"); };
 		switch (entry)
 		{
-		case GOD: text = Cheats::GodMode ? "ON" : "off"; return true;
-		case MANA: text = Cheats::InfiniteMana ? "ON" : "off"; return true;
-		case JUMPS: text = Cheats::InfiniteJumps ? "ON" : "off"; return true;
+		case GOD: text = Cheats::GodMode ? Text::Loc::Own("ON") : Text::Loc::Own("off"); return true;
+		case MANA: text = Cheats::InfiniteMana ? Text::Loc::Own("ON") : Text::Loc::Own("off"); return true;
+		case JUMPS: text = Cheats::InfiniteJumps ? Text::Loc::Own("ON") : Text::Loc::Own("off"); return true;
 		case DAMAGE: text = "x" + std::to_string(Cheats::DamageMultiplier); return true;
-		case FPS: text = Cheats::FpsCounter == 0 ? "off" : Cheats::FpsCounter == 1 ? "FPS" : "detailed"; return true;
+		case FPS: text = Cheats::FpsCounter == 0 ? Text::Loc::Own("off") : Cheats::FpsCounter == 1 ? "FPS" : Text::Loc::Own("detailed"); return true;
 		case MONEY: text = std::to_string(save.Gold); return true;
 		case SPELL: text = name(LocIDs::SpellType_ToStringID(hero.spell)); return true;
 		case CLASS: text = name(LocIDs::ClassType_ToStringID(hero.classType, hero.isFemale)); return true;
@@ -222,14 +222,14 @@ namespace RogueCastle
 		const int ox = GFX_DUAL_SCREEN ? 0 : (SCREEN_W - 400) / 2, oy = GFX_DUAL_SCREEN ? 0 : (SCREEN_H - 240) / 2;
 		gfx_fill(ox + 16, oy + 4, 368, 232, GOLD);
 		gfx_fill(ox + 17, oy + 5, 366, 230, 0xFF1C1420u);
-		m_font.DrawOutlined(frame, "Cheats", ox + 200, oy + 5, 0.45f, GOLD, BLACK, 1, Text::Align::Centre);
+		m_font.DrawOutlined(frame, Text::Loc::Own("Cheats"), ox + 200, oy + 5, 0.45f, GOLD, BLACK, 1, Text::Align::Centre);
 		for (int row = 0; row < ROWS && m_first + row < COUNT; row++)
 		{
 			const int i = m_first + row, y = oy + 30 + ROW * row;
 			const bool selected = i == m_selected;
 			const uint32_t colour = selected ? GOLD : WHITE;
 			if (selected) gfx_fill(ox + 24, y, 344, ROW - 1, 0xFF5A4630u);
-			m_font.DrawOutlined(frame, ENTRIES[i].name, ox + 32, (float) y, 0.36f, colour, BLACK, 1);
+			m_font.DrawOutlined(frame, Text::Loc::Own(ENTRIES[i].name), ox + 32, (float) y, 0.36f, colour, BLACK, 1);
 			std::string value;
 			if (Value(i, save, value))
 				m_font.DrawOutlined(frame, value.c_str(), ox + 360, (float) y, 0.36f, colour, BLACK, 1, Text::Align::Right);
@@ -238,9 +238,9 @@ namespace RogueCastle
 		const int height = ROWS * ROW - 1;
 		gfx_fill(ox + 373, oy + 30, 4, height, 0xFF3A3040u);
 		gfx_fill(ox + 373, oy + 30 + height * m_first / COUNT, 4, height * ROWS / COUNT, GREY);
-		m_font.DrawOutlined(frame, m_message.empty() ? ENTRIES[m_selected].hint : m_message.c_str(), ox + 200, oy + 199, 0.28f,
+		m_font.DrawOutlined(frame, m_message.empty() ? Text::Loc::Own(ENTRIES[m_selected].hint) : m_message.c_str(), ox + 200, oy + 199, 0.28f,
 			m_message.empty() ? WHITE : GOLD, BLACK, 1, Text::Align::Centre);
-		m_font.DrawOutlined(frame, "A: use    Left/Right: change    B: back", ox + 200, oy + 215, 0.28f, GREY, BLACK, 1, Text::Align::Centre);
+		m_font.DrawOutlined(frame, Text::Loc::Own("A: use    Left/Right: change    B: back"), ox + 200, oy + 215, 0.28f, GREY, BLACK, 1, Text::Align::Centre);
 		gfx_view(GFX_WORLD_VIEW);
 	}
 }

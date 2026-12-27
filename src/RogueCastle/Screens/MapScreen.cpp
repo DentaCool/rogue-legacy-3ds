@@ -61,6 +61,19 @@ namespace RogueCastle
 		for (SpriteObj *s : m_rooms) delete s;
 	}
 
+	bool MapScreen::LoadTitle(const char *assetsDir)
+	{
+		// The localized bitmap of the selection screen (Game.ChangeBitmapLanguage)
+		std::string title = Text::Loc::Sprite("TeleporterTitleText_Sprite");
+		if (!SpriteSystem::SpriteLibrary::ContainsSprite(title.c_str()))
+			SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "language2Spritesheet");
+		if (!SpriteSystem::SpriteLibrary::ContainsSprite(title.c_str()))
+			title = "TeleporterTitleText_Sprite";
+		delete m_titleText;
+		m_titleText = SpriteSystem::SpriteLibrary::ContainsSprite(title.c_str()) ? Make(title.c_str()) : nullptr;
+		return m_titleText != nullptr;
+	}
+
 	bool MapScreen::LoadContent(const char *assetsDir)
 	{
 		bool ok = m_font.Load(assetsDir, "Junicode");
@@ -91,17 +104,7 @@ namespace RogueCastle
 			m_legendPlate = Make("TraitsScreenPlate_Sprite");   // MapScreen.cs: the legend background
 		else if (SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "miscSpritesheet"))
 			m_legendPlate = Make("TraitsScreenPlate_Sprite");
-		/* TeleporterTitleText_Sprite: the localized bitmap of the
-		 * selection screen (Game.ChangeBitmapLanguage); the port speaks
-		 * French, like Loc::Load("fr"). */
-		const std::string titleName = Text::Loc::Sprite("TeleporterTitleText_Sprite");
-		const char *title = titleName.c_str();
-		if (!SpriteSystem::SpriteLibrary::ContainsSprite(title))
-			SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "language2Spritesheet");
-		if (!SpriteSystem::SpriteLibrary::ContainsSprite(title))
-			title = "TeleporterTitleText_Sprite";
-		if (SpriteSystem::SpriteLibrary::ContainsSprite(title))
-			m_titleText = Make(title);
+		LoadTitle(assetsDir);
 		m_rooms.assign(100, nullptr);
 		if (!SpriteSystem::SpriteLibrary::ContainsSprite("MinimapBG_Sprite"))
 			SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "uiExtraSpritesheet");
