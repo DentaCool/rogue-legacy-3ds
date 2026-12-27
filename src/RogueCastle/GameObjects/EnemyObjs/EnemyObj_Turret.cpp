@@ -1,5 +1,10 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Turret.cs. */
 #include "EnemyObj_Turret.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../ProjectileObj.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
 #include "../../Screens/ProceduralLevelScreen.h"
@@ -21,6 +26,7 @@ EnemyObj_Turret::EnemyObj_Turret(PlayerObj *target, EnemyDifficulty difficulty)
 	ForceDraw(true);
 	Type = EnemyType::Turret;
 	StopAnimation();
+	PlayAnimationOnRestart = false;
 	NonKillable = true;
 	LockFlip = true;   /* EnemyObj_Turret.cs line 36: it keeps its placed side */
 }
@@ -45,44 +51,89 @@ void EnemyObj_Turret::InitializeEV()
 	CanBeKnockedBack = false;
 	IsWeightedFlag = false;
 	Name = "Wall Turret";
+}
 
-	/* InitializeLogic (line 44): the angle and rate come from the room
-	 * object (Rotation and the Tag). */
-	m_fireDelay = ParseTagToFloat("delay");
-	if (m_fireDelay <= 0)
-		m_fireDelay = 10000;   /* the C# error path (line 51) */
-	m_fireSpeed = ParseTagToFloat("speed");
+bool EnemyObj_Turret::InitializeLogic()
+{
+	float angle = Rotation();
+	float delay = ParseTagToFloat("delay");
+	float speed = ParseTagToFloat("speed");
+	if (delay == 0)
+	{
+		delay = 10000;
+	}
+	ProjectileData projData(this);
+	projData.SpriteName = "TurretProjectile_Sprite";
+	projData.SourceAnchor = Vector2();
+	projData.Speed = Vector2(speed, speed);
+	projData.IsWeighted = false;
+	projData.Damage = Damage;
+	projData.Angle = Vector2(angle, angle);
+	projData.CollidesWithTerrain = true;
+	projData.Scale = ProjectileScale;
+	LogicSet fireProjectileLS(this);
+	fireProjectileLS.AddAction(PlayAnimationLogicAction(false), Parallel);
+	fireProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	fireProjectileLS.AddAction(Play3DSoundLogicAction({ "Turret_Attack01", "Turret_Attack02", "Turret_Attack03" }));
+	fireProjectileLS.AddAction(DelayLogicAction(delay));
+	m_generalBasicLB.AddLogicSet(fireProjectileLS);
+	m_generalAdvancedLB.AddLogicSet(fireProjectileLS);
+	m_generalExpertLB.AddLogicSet(fireProjectileLS);
+	m_generalMiniBossLB.AddLogicSet(fireProjectileLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalMiniBossLB });
+	return true;
 }
 
 void EnemyObj_Turret::RunBasicLogic()
 {
-	/* Line 80: fire whatever the state is; the action never ends, so this
-	 * only starts it once. */
-	if (!m_actionActive)
+	switch (State)
 	{
-		m_actionActive = true;
-		m_actionTimer = m_fireDelay;
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		RunLogicBlock(false, m_generalBasicLB, 100);
+		break;
 	}
 }
 
-void EnemyObj_Turret::UpdateEnemy(GameTime *gameTime)
+void EnemyObj_Turret::RunAdvancedLogic()
 {
-	(void) gameTime;
-	if (m_actionActive && m_actionTimer <= 0)
+	switch (State)
 	{
-		/* FireProjectileLogicAction: a projectile along the rotation,
-		 * mirrored for a flipped turret (ProjectileManager.cs line 101) */
-		float angle = Rotation();
-		if (Flip() == SpriteEffects::FlipHorizontally)
-			angle = angle != 0 ? angle - 180 : 180 - angle;
-		float rad = angle * PI / 180.0f;
-		Vector2 heading(cosf(rad), sinf(rad));
-		PlayAnimation(false);   /* the firing animation */
-		Audio::PlaySound("Turret_Attack01", "Turret_Attack02", "Turret_Attack03");   /* the C# fireProjectileLS */
-		m_levelScreen->FireProjectile("TurretProjectile_Sprite", Position(),
-		                              heading, m_fireSpeed, (int) Damage,
-		                              ProjectileScale, false, this, 0, true);   /* CollidesWithTerrain */
-		m_actionTimer = m_fireDelay;   /* DelayLogicAction(delay) */
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Turret::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Turret::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		break;
 	}
 }
 

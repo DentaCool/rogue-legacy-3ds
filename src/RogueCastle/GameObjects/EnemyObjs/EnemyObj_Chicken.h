@@ -14,27 +14,27 @@ class EnemyObj_Chicken : public EnemyObj
 {
 public:
 	EnemyObj_Chicken(PlayerObj *target, EnemyDifficulty difficulty);
+	void HarmlessFor(float seconds) { m_harmless = seconds; IsCollidableFlag = false; }   /* MakeCollideable */
+	void Update(GameTime *gameTime) override
+	{
+		if (m_harmless > 0 && (m_harmless -= (float) gameTime->ElapsedGameTime) <= 0) IsCollidableFlag = true;
+		EnemyObj::Update(gameTime);
+	}
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_RUN_LEFT,
-		ACTION_RUN_RIGHT
-	};
-
-	void PickAction(const int *weights, int count, const Action *actions);
-	void StartAction(Action action);
 	void InitializeOne(EnemyDifficulty difficulty);
 
-	Action m_action = ACTION_NONE;
+	float m_harmless = 0;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
 };
 
 } // namespace RogueCastle

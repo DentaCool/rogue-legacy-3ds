@@ -15,6 +15,7 @@ EnemyObj_SpikeTrap::EnemyObj_SpikeTrap(PlayerObj *target, EnemyDifficulty diffic
 {
 	/* EnemyObj_SpikeTrap.cs line 148 (constructor). */
 	Type = EnemyType::SpikeTrap;
+	LockFlip = true;
 	StopAnimation();
 	NonKillable = true;
 }
@@ -75,6 +76,7 @@ void EnemyObj_SpikeTrap::UpdateEnemy(GameTime *gameTime)
 		else if (m_actionPhase == 1 && m_actionTimer <= 0)
 		{
 			m_actionPhase = 2;
+			Sound({ "TrapSpike_01", "TrapSpike_02", "TrapSpike_03" });
 			PlayAnimation(2, 4, false);
 		}
 		else if (m_actionPhase == 2 && !IsAnimating())

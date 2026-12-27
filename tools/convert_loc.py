@@ -21,9 +21,9 @@ def convert_resx(src, dst):
     with open(dst, 'w', encoding='utf-8') as f:
         for data in root.findall('data'):
             value = data.find('value')
-            if value is None or value.text is None:
+            if value is None:
                 continue
-            text = (value.text.replace('\\', '\\\\').replace('\r', '')
+            text = ((value.text or '').replace('\\', '\\\\').replace('\r', '')
                     .replace('\n', '\\n').replace('\t', ' '))
             f.write('%s\t%s\n' % (data.get('name'), text))
             n += 1

@@ -127,6 +127,13 @@ GameObj *ObjContainer::GetChildAt(int index) const
 	return m_objectList[index];
 }
 
+void ObjContainer::DrawOutline(Camera2D *camera)
+{
+	if (!Visible()) return;
+	for (GameObj *obj : m_objectList)
+		obj->DrawOutline(camera);
+}
+
 void ObjContainer::Draw(Camera2D *camera)
 {
 	if (!Visible())
@@ -134,17 +141,19 @@ void ObjContainer::Draw(Camera2D *camera)
 	/* FrameBounds: the room cache fills the letterbox bands, so an
 	 * object only inside them (a chandelier at the top of the room)
 	 * stays on screen instead of flickering with the camera. */
-	if (Bounds().Intersects(camera->FrameBounds()) || ForceDraw())
+	if (ObjContainer::Bounds().Intersects(camera->FrameBounds()) || ForceDraw())   // the pictures: the hero's and enemies' Bounds are smaller
 	{
+		if (OutlineWidth() > 0 && Parent() == nullptr)
+			DrawOutline(camera);   // behind every part
 		for (GameObj *obj : m_objectList)
 			obj->Draw(camera);
 
 		/* Container-level lockstep counter (ObjContainer.cs). Children
 		 * animate themselves with this container's AnimationDelay. */
 		double elapsedTotalSeconds = camera->ElapsedTotalSeconds();
-		if (m_animate && m_totalGameTime != elapsedTotalSeconds)
+		if (m_animate && m_frameNumber != camera->FrameNumber())
 		{
-			m_totalGameTime = elapsedTotalSeconds;
+			m_frameNumber = camera->FrameNumber();
 			m_timeDelayCounter += (float) elapsedTotalSeconds;
 			if (m_timeDelayCounter >= AnimationDelayValue)
 			{
@@ -276,11 +285,23 @@ int ObjContainer::TotalFrames() const
 	return totalFrames;
 }
 
+void ObjContainer::Flip(SpriteEffects value)
+{
+	if (value == _flip) return;
+	GameObj::Flip(value);
+	if (!m_objectList.empty()) CalculateBounds();
+}
+
 void ObjContainer::CalculateBounds()
 {
 	/* Union of the visible children's bounds (ObjContainer.cs). */
 	int leftBound = INT_MAX, rightBound = -INT_MAX;
 	int topBound = INT_MAX, bottomBound = -INT_MAX;
+
+	/* ObjContainer.cs line 252: the bounds are those of the unflipped
+	 * container (else a flipped wall, Charon, stops the hero too far away) */
+	const SpriteEffects storedFlip = _flip;
+	_flip = SpriteEffects::None;
 
 	for (GameObj *obj : m_objectList)
 	{
@@ -302,6 +323,9 @@ void ObjContainer::CalculateBounds()
 	m_bounds.Y = topBound;
 	m_bounds.Width = rightBound - leftBound;
 	m_bounds.Height = bottomBound - topBound;
+	if (storedFlip == SpriteEffects::FlipHorizontally)
+		m_bounds.X = -m_bounds.Right();
+	_flip = storedFlip;
 
 	_width = (int) (m_bounds.Width / ScaleX());
 	_height = (int) (m_bounds.Height / ScaleY());

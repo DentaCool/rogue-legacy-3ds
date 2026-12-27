@@ -22,6 +22,7 @@ EnemyObj_BouncySpike::EnemyObj_BouncySpike(PlayerObj *target, EnemyDifficulty di
 	: EnemyObj("EnemyBouncySpike_Character", target, difficulty)
 {
 	Type = EnemyType::BouncySpike;
+	LockFlip = true;
 	NonKillable = true;
 }
 

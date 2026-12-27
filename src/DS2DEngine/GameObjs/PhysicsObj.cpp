@@ -81,6 +81,8 @@ void PhysicsObj::UpdateCollisionBoxes()
 		}
 	}
 
+	if (leftBound == INT_MAX)   /* no terrain box: out of everything's reach */
+		leftBound = rightBound = topBound = bottomBound = 1 << 30;
 	bounds.X = leftBound;
 	bounds.Y = topBound;
 	bounds.Width = rightBound - leftBound;

@@ -1,5 +1,10 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Plant.cs. */
 #include "EnemyObj_Plant.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -141,103 +146,137 @@ void EnemyObj_Plant::InitializeOne(EnemyDifficulty difficulty)
 void EnemyObj_Plant::InitializeEV()
 {
 	InitializeOne(DifficultyType);
+	if (NumChildren() > 1)   /* EnemyObj_Plant.cs line 178 */
+		GetChildAt(1)->TextureColor(Color(201, 59, 136));
 }
 
-void EnemyObj_Plant::Spit(float angleDeg)
+bool EnemyObj_Plant::InitializeLogic()
 {
-	/* The ProjectileData (line 185): a weighted projectile at a fixed
-	 * upward angle (negative degrees = up). */
-	float rad = angleDeg * PI / 180.0f;
-	Vector2 heading(cosf(rad), sinf(rad));
-	m_levelScreen->FireProjectile("PlantProjectile_Sprite", Position(), heading,
-	                              ProjectileSpeed, (int) ProjectileDamage,
-	                              ProjectileScale, true, this, 0, true);   /* CollidesWithTerrain (the C# ProjectileData) */
-}
-
-void EnemyObj_Plant::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_SPIT:
-		/* spitProjectileLS (line 163): the attack animation, the spit,
-		 * the last frames, back to idle. */
-		Audio::PlaySound("Enemy_Venus_Attack_01");   /* EnemyObj_Plant.cs line 176 */
-		ChangeSprite("EnemyPlantAttack_Character");
-		PlayAnimation(1, TotalFrames() - 1, false);
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Plant::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_SPIT:
-		if (m_actionPhase == 0 && !IsAnimating())
-		{
-			/* The spit fans (lines 166, 178, 200, 219): basic 3 shots,
-			 * advanced 5, expert 9, miniboss 7. */
-			switch (DifficultyType)
-			{
-			case MINIBOSS:
-				Spit(-60); Spit(-87); Spit(-90); Spit(-93);
-				Spit(-75); Spit(-105); Spit(-120);
-				break;
-			case EXPERT:
-				Spit(-45); Spit(-60); Spit(-85); Spit(-90); Spit(-95);
-				Spit(-75); Spit(-105); Spit(-120); Spit(-135);
-				break;
-			case ADVANCED:
-				Spit(-60); Spit(-90); Spit(-75); Spit(-105); Spit(-120);
-				break;
-			default:
-				Spit(-90); Spit(-75); Spit(-105);
-				break;
-			}
-			/* PlayAnimation(TotalFrames - 1, TotalFrames). */
-			PlayAnimation(TotalFrames() - 1, TotalFrames(), false);
-			m_actionPhase = 1;
-		}
-		else if (m_actionPhase == 1 && !IsAnimating())
-		{
-			ChangeSprite("EnemyPlantIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 2;
-		}
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Plant::UpdateEnemy(GameTime *gameTime)
-{
-	(void) gameTime;
-	UpdateAction();
+	ProjectileData projData(this);
+	projData.SpriteName = "PlantProjectile_Sprite";
+	projData.SourceAnchor = Vector2();
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = true;
+	projData.Damage = Damage;
+	projData.CollidesWithTerrain = true;
+	projData.Scale = ProjectileScale;
+	LogicSet spitProjectileLS(this);
+	spitProjectileLS.AddAction(Play3DSoundLogicAction({ "Enemy_Venus_Squirm_01", "Enemy_Venus_Squirm_02", "Enemy_Venus_Squirm_03" }));
+	spitProjectileLS.AddAction(ChangeSpriteLogicAction("EnemyPlantAttack_Character", false, false));
+	spitProjectileLS.AddAction(PlayAnimationLogicAction(1, TotalFrames() - 1));
+	spitProjectileLS.AddAction(Play3DSoundLogicAction({ "Enemy_Venus_Attack_01" }));
+	projData.Angle = Vector2(-90, -90);
+	spitProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-75, -75);
+	spitProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-105, -105);
+	spitProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	spitProjectileLS.AddAction(PlayAnimationLogicAction(TotalFrames() - 1, TotalFrames()));
+	spitProjectileLS.AddAction(ChangeSpriteLogicAction("EnemyPlantIdle_Character", true, true));
+	spitProjectileLS.Tag = LogicSetType_ATTACK;
+	LogicSet spitAdvancedProjectileLS(this);
+	spitAdvancedProjectileLS.AddAction(ChangeSpriteLogicAction("EnemyPlantAttack_Character", false, false));
+	spitAdvancedProjectileLS.AddAction(PlayAnimationLogicAction(1, TotalFrames() - 1));
+	spitAdvancedProjectileLS.AddAction(Play3DSoundLogicAction({ "Enemy_Venus_Attack_01" }));
+	projData.Angle = Vector2(-60, -60);
+	spitAdvancedProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-90, -90);
+	spitAdvancedProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-75, -75);
+	spitAdvancedProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-105, -105);
+	spitAdvancedProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-120, -120);
+	spitAdvancedProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	spitAdvancedProjectileLS.AddAction(PlayAnimationLogicAction(TotalFrames() - 1, TotalFrames()));
+	spitAdvancedProjectileLS.AddAction(ChangeSpriteLogicAction("EnemyPlantIdle_Character", true, true));
+	spitAdvancedProjectileLS.Tag = LogicSetType_ATTACK;
+	LogicSet spitExpertProjectileLS(this);
+	spitExpertProjectileLS.AddAction(ChangeSpriteLogicAction("EnemyPlantAttack_Character", false, false));
+	spitExpertProjectileLS.AddAction(PlayAnimationLogicAction(1, TotalFrames() - 1));
+	spitExpertProjectileLS.AddAction(Play3DSoundLogicAction({ "Enemy_Venus_Attack_01" }));
+	projData.Angle = Vector2(-45, -45);
+	spitExpertProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-60, -60);
+	spitExpertProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-85, -85);
+	spitExpertProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-90, -90);
+	spitExpertProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-95, -95);
+	spitExpertProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-75, -75);
+	spitExpertProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-105, -105);
+	spitExpertProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-120, -120);
+	spitExpertProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-135, -135);
+	spitExpertProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	spitExpertProjectileLS.AddAction(PlayAnimationLogicAction(TotalFrames() - 1, TotalFrames()));
+	spitExpertProjectileLS.AddAction(ChangeSpriteLogicAction("EnemyPlantIdle_Character", true, true));
+	spitExpertProjectileLS.Tag = LogicSetType_ATTACK;
+	LogicSet spitMinibossProjectileLS(this);
+	spitMinibossProjectileLS.AddAction(ChangeSpriteLogicAction("EnemyPlantAttack_Character", false, false));
+	spitMinibossProjectileLS.AddAction(PlayAnimationLogicAction(1, TotalFrames() - 1));
+	spitMinibossProjectileLS.AddAction(Play3DSoundLogicAction({ "Enemy_Venus_Attack_01" }));
+	projData.Angle = Vector2(-60, -60);
+	spitMinibossProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-87, -87);
+	spitMinibossProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-90, -90);
+	spitMinibossProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-93, -93);
+	spitMinibossProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-75, -75);
+	spitMinibossProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-105, -105);
+	spitMinibossProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-120, -120);
+	spitMinibossProjectileLS.AddAction(FireProjectileLogicAction(projData));
+	spitMinibossProjectileLS.AddAction(PlayAnimationLogicAction(TotalFrames() - 1, TotalFrames()));
+	spitMinibossProjectileLS.AddAction(ChangeSpriteLogicAction("EnemyPlantIdle_Character", true, true));
+	spitMinibossProjectileLS.Tag = LogicSetType_ATTACK;
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(ChangeSpriteLogicAction("EnemyPlantIdle_Character", true, true));
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(0.25f));
+	LogicSet walkTowardsLS(this);
+	walkTowardsLS.AddAction(Play3DSoundLogicAction({ "Enemy_Venus_Squirm_01", "Enemy_Venus_Squirm_02", "Enemy_Venus_Squirm_03", "Blank", "Blank", "Blank" }));
+	walkTowardsLS.AddAction(MoveLogicAction(m_target, true));
+	walkTowardsLS.AddAction(DelayLogicAction(0.25f, 0.45f));
+	LogicSet walkAwayLS(this);
+	walkAwayLS.AddAction(Play3DSoundLogicAction({ "Enemy_Venus_Squirm_01", "Enemy_Venus_Squirm_02", "Enemy_Venus_Squirm_03", "Blank", "Blank", "Blank" }));
+	walkAwayLS.AddAction(MoveLogicAction(m_target, false));
+	walkAwayLS.AddAction(DelayLogicAction(0.25f, 0.45f));
+	LogicSet walkStopMiniBossLS(this);
+	walkStopMiniBossLS.AddAction(Play3DSoundLogicAction({ "Enemy_Venus_Squirm_01", "Enemy_Venus_Squirm_02", "Enemy_Venus_Squirm_03", "Blank", "Blank", "Blank" }));
+	walkStopMiniBossLS.AddAction(ChangeSpriteLogicAction("EnemyPlantIdle_Character", true, true));
+	walkStopMiniBossLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopMiniBossLS.AddAction(DelayLogicAction(0.25f, 0.45f));
+	m_generalBasicLB.AddLogicSet(spitProjectileLS);
+	m_generalAdvancedLB.AddLogicSet(spitAdvancedProjectileLS);
+	m_generalExpertLB.AddLogicSet(spitExpertProjectileLS);
+	m_generalMiniBossLB.AddLogicSet(spitMinibossProjectileLS);
+	m_generalCooldownLB.AddLogicSet(walkStopLS);
+	m_generalCooldownExpertLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopMiniBossLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalMiniBossLB, &m_generalCooldownLB, &m_generalCooldownExpertLB });
+	SetCooldownLogicBlock(m_generalCooldownLB, 100);
+	if (DifficultyType == MINIBOSS)
+		SetCooldownLogicBlock(m_generalCooldownExpertLB, 50, 50, 0);
+	return true;
 }
 
 void EnemyObj_Plant::RunBasicLogic()
 {
-	/* EnemyObj_Plant.cs line 323: spit whenever the player is within
-	 * the radii; nothing in WANDER (the cooldown walkStop is handled by
-	 * the base cooldown gating). */
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
 	case STATE_ENGAGE:
-		StartAction(ACTION_SPIT);
+		RunLogicBlock(true, m_generalBasicLB, 100);
 		break;
+	case STATE_WANDER:
 	default:
 		break;
 	}
@@ -245,24 +284,43 @@ void EnemyObj_Plant::RunBasicLogic()
 
 void EnemyObj_Plant::RunAdvancedLogic()
 {
-	RunBasicLogic();
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalAdvancedLB, 100);
+		break;
+	case STATE_WANDER:
+	default:
+		break;
+	}
 }
 
 void EnemyObj_Plant::RunExpertLogic()
 {
-	RunBasicLogic();
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalExpertLB, 100);
+		break;
+	case STATE_WANDER:
+	default:
+		break;
+	}
 }
 
 void EnemyObj_Plant::RunMinibossLogic()
 {
-	/* Line 379: the miniboss also spits while the player wanders. */
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
 	case STATE_ENGAGE:
 	case STATE_WANDER:
-		StartAction(ACTION_SPIT);
+		RunLogicBlock(true, m_generalMiniBossLB, 100);
 		break;
 	default:
 		break;

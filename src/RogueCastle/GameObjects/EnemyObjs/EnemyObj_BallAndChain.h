@@ -23,29 +23,19 @@ public:
 	/* EndingRoomObj.cs line 262: the gallery hides the flail balls. */
 	void HideBalls();
 
+	void Draw(DS2DEngine::Camera2D *camera) override;
+
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
 	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_WALK_TOWARDS,
-		ACTION_WALK_AWAY,
-		ACTION_WALK_STOP
-	};
+	void TintArmour(Color colour);
+	DS2DEngine::SpriteObj m_chain{"EnemyFlailKnightLink_Sprite"};
+	void DrawChain(DS2DEngine::Camera2D *camera, float angle, float length, int links);
 
-	void PickAction(const int *weights, int count, const Action *actions);
-	void StartAction(Action action);
-	void StartCooldownMove(int move) override;
 	void InitializeOne(EnemyDifficulty difficulty);
 
-	Action m_action = ACTION_NONE;
 	ProjectileObj *m_ball = nullptr;       /* the swinging flail ball */
 	ProjectileObj *m_ball2 = nullptr;      /* advanced/expert second ball */
 	float m_ballAngle = 0;
@@ -55,6 +45,14 @@ private:
 	float ChainSpeed = 2.5f;
 	float ChainRadius = 260;
 	float ChainSpeed2Modifier = 1.5f;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalCooldownLB;
 };
 
 } // namespace RogueCastle

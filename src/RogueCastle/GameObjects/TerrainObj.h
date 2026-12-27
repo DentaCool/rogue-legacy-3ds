@@ -47,7 +47,8 @@ public:
 	bool DisableHitboxUpdating() const override { return true; }
 	void UpdateCollisionBoxes() override {}
 	bool IsCollidable() const override { return true; }
-	int CollisionTypeTag() const override { return 1; }   /* GameTypes.CollisionType_WALL */
+	int CollisionTypeTag() const override { return m_typeTag; }
+	void CollisionTypeTag(int tag) { m_typeTag = tag; }
 	const std::vector<DS2DEngine::CollisionBox *> &CollisionBoxes() const override { return m_collisionBoxes; }
 	Rectangle TerrainBounds() const override
 	{
@@ -67,6 +68,7 @@ public:
 
 private:
 	std::vector<DS2DEngine::CollisionBox *> m_collisionBoxes;
+	int m_typeTag = 1;   /* GameTypes.CollisionType_WALL; 5 (WALL_FOR_PLAYER) for the bookcases */
 	bool m_collidesTop = true, m_collidesBottom = true, m_collidesLeft = true, m_collidesRight = true;
 };
 

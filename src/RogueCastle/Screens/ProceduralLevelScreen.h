@@ -6,6 +6,7 @@
 #ifndef ROGUE_CASTLE_PROCEDURAL_LEVEL_SCREEN_H
 #define ROGUE_CASTLE_PROCEDURAL_LEVEL_SCREEN_H
 
+#include "../../gfx.h"
 #include "../../DS2DEngine/Camera2D.h"
 #include "../../Text/Font.h"
 #include "../../DS2DEngine/Physics/PhysicsManager.h"
@@ -14,6 +15,10 @@
 #include "../Levels/LevelBuilder2.h"
 #include "../Levels/LevelParser.h"
 #include "../Rendering/RoomRenderer.h"
+#include "../ImpactEffectPool.h"
+#include <functional>
+#include <memory>
+#include <string>
 #include <vector>
 
 namespace RogueCastle
@@ -22,6 +27,7 @@ namespace RogueCastle
 class ProceduralLevelScreen
 {
 public:
+	void SetTheOne(bool on) { m_roomRenderer.SetTheOne(on); }
 	/* Loads assets/rooms.txt and builds the castle. seed 0 = time based.
 	 * chestFlags (optional, owned by the caller, e.g. save.chestsOpened):
 	 * one flag per chest, in room order; opened chests stay open. */
@@ -52,7 +58,7 @@ public:
 	/* The jukebox rooms (Bonus Tag 11): the chosen song replaces the
 	 * area music while the hero stays in the room (JukeboxBonusRoom);
 	 * nullptr outside or before the first Up. */
-	const char *JukeboxSong();
+	const char *JukeboxSong();   /* nullptr: the area's own */
 	/* The random teleport rooms (Bonus Tag 3): Up on the violet pad
 	 * throws the hero into a random ordinary room
 	 * (RandomTeleportRoomObj.TeleportPlayer). */
@@ -90,6 +96,7 @@ public:
 	/* ProjectileManager.cs line 258 (FireProjectile) for the player's
 	 * spells: position from the source anchor and flip, heading from the
 	 * angle degrees, the player tag. */
+	class ProjectileObj *FireProjectile(const struct ProjectileData &data);
 	class ProjectileObj *FireSpellProjectile(const struct ProjectileData &data,
 	                                        uint8_t spell);
 	/* The nuke spell (ProjectileObj.cs line 578: the whole room). */
@@ -104,12 +111,20 @@ public:
 	bool IsTimeStopped() const { return m_timeStopped; }
 	/* The ItemDropManager subset (ItemDropManager.cs): the loot. */
 	void DropItem(Vector2 position, int dropType, float amount);
+	void PrintItemDrops() const;   /* for DevScript */
 	void DropItemWide(Vector2 position, int dropType, float amount);
+	/* Tween.AddEndHandlerToLastTween(itemDropManager, "DropItem"): later */
+	void DropItemDelayed(Vector2 position, int dropType, float amount, float delay)
+	{ m_delayedDrops.push_back({position, dropType, amount, delay}); }
+	ImpactEffectPool &Effects() { return m_impactEffectPool; }
+	/* A small text centred on a point of the world (FairyChestObj's timer) */
+	void DrawWorldText(DS2DEngine::Camera2D *camera, const char *text, float x, float y);
 	/* TextManager.DisplayNumberStringText: the floating pickup texts. */
 	void AddPopup(const std::string &text, float x, float y, uint32_t colour);
 	/* The fairy chest objective plate (ProceduralLevelScreen.cs lines
 	 * 2870-2935): slides in from the right when the room has a locked
 	 * fairy chest, shows the objective, the failure and the success. */
+	void DrawObjective();   /* over the darkness, like the HUD (line 2258) */
 	void DisplayObjective(const char *titleID, const char *description,
 	                      const char *progress, bool tween);
 	void ResetObjectivePlate(bool tween);
@@ -123,6 +138,30 @@ public:
 	bool DebugBonusSpawn(int tag, float &x, float &y);
 	/* The shots of this enemy vanish (EnemyObj_Energon.DestroyAllProjectiles) */
 	void KillProjectilesFrom(class EnemyObj *source);
+	void DestroyAllProjectiles();
+	const std::vector<class ProjectileObj *> &Projectiles() const { return m_projectiles; }
+	/* A boss dies (PauseScreen + RunWhiteSlashEffect): two white flashes,
+	 * the world stands still for a second */
+	void FreezeForBossDeath() { m_freezeTime = 1; m_flashTime = 0.4f; }
+	void RunWhiteSlash2() { m_flashTime = 0.2f; }
+	/* FairyBossRoom.Draw: the dead skull stays in its room, grey */
+	void LeaveCorpse(const DS2DEngine::GameObj *boss);
+	/* LightningEffectOnce / Twice (line 2362): a flash fading for a second,
+	 * after a short one or not */
+	void Lightning(bool twice);
+	bool Frozen() const { return m_freezeTime > 0; }
+	/* The camera glides to a point in 0.5 s, and back to the hero */
+	/* Drawn over the rooms, behind the projectiles and the hero (the courtyard) */
+	std::function<void(DS2DEngine::Camera2D *)> DrawBehindHero;
+	void FocusCamera(Vector2 at, float rate = 2) { m_focus = at; m_focused = true; m_focusRate = rate; }   /* there in 1/rate s */
+	void ShakeCamera(bool shake) { m_cameraShake = shake; }
+	/* RevealMorning and ChangeWindowOpacity: the last boss is dead */
+	void RevealMorning() { m_morning = 0; }
+	void OpenLastDoor();   /* BossCleanup */
+	void ReleaseCamera() { m_focused = false; }
+	/* Reads in the background what the first castle needs, a piece per
+	 * call (the title screen calls it each step) */
+	static void Preload(const char *assets);
 	class ProjectileObj *FireProjectile(const char *spriteName, Vector2 position,
 	                    Vector2 heading, float speed, int damage,
 	                    Vector2 scale, bool weighted, class EnemyObj *source,
@@ -130,6 +169,8 @@ public:
 
 	PlayerObj *Player() const { return m_player; }
 	const Levels::Castle &Castle() const { return m_castle; }
+	void SetRoomArea(int room, Levels::LevelType type) { m_castle.rooms[room].levelType = type; m_roomList[room]->SetLevelType(type); }
+	static const Levels::RoomTemplate &Template(int index);   // PlacedRoom::templ
 	RoomObj *CurrentRoom() const { return m_currentRoom; }
 	/* The castle's New Game+ count, for the enemy variants (the fairy's
 	 * summoned fairies are advanced from the first beating on). */
@@ -150,17 +191,22 @@ private:
 
 	std::vector<class ProjectileObj *> m_projectiles;   /* owned */
 	std::vector<class ItemDropObj *> m_itemDrops;       /* owned */
+	std::unique_ptr<DS2DEngine::ObjContainer> m_corpse;
+	std::string m_assetsDir;
 	/* DisplayNumberStringText: the floating pickup texts. */
 	struct Popup { std::string text; float x, y, timer; uint32_t colour; };
 	std::vector<Popup> m_popups;
-	Text::Font m_goldFont;   /* the gold numbers, like the HUD */
+	struct DelayedDrop { Vector2 position; int type; float amount, delay; };
+	std::vector<DelayedDrop> m_delayedDrops;
+	ImpactEffectPool m_impactEffectPool;
+	Text::Font m_numberFont;   /* the floating numbers */
 	Text::Font m_objFont;   /* the objective plate (Junicode, like the C#) */
 	DS2DEngine::SpriteObj *m_objPlate = nullptr;   /* DialogBox_Sprite */
 	DS2DEngine::Camera2D m_objCamera;   /* zoom 1: world = screen */
 	std::string m_objTitle, m_objDescription, m_objProgress;
 	float m_objAlphaTitle = 1;   /* the 0.3 dim of ObjectiveFailed/Complete */
 	float m_objX = 1470;         /* the plate's slide (virtual X) */
-	bool m_objShown = false;
+	bool m_objShown = false, m_objSliding = false;
 	double m_objTime = 0;        /* the plate's clock */
 	double m_objSlideStart = 0;
 	float m_objSlideFrom = 0;
@@ -181,6 +227,8 @@ private:
 		float x = 0, y = 0;
 		bool used = false;
 		bool arrowVisible = false;
+		bool near = false;   // the arrow instead of the exclamation mark
+		bool entrance = false;   // the castle entrance's: the first entry only
 	};
 	std::vector<DiaryRoom> m_diaries;
 	int *m_diaryEntry = nullptr;
@@ -222,15 +270,27 @@ private:
 	};
 	std::vector<SpellSwapRoom> m_spellSwaps;
 	int m_spellSwapRoom = -1;
+	/* CastleEntranceGate_Sprite hanging from the "GatePosition" block (its
+	 * anchor is its top left corner): it slides up behind that wall */
+	struct Gate
+	{
+		DS2DEngine::SpriteObj *sprite = nullptr;   /* owned, like the block */
+		TerrainObj *block = nullptr;
+		float top = 0;                 /* the wall's bottom: where it hangs closed */
+		float raised = 0, from = 0, to = 0, time = -1, duration = 0.5f;
+	};
+	static const int GATE_WIDTH = 49, GATE_HEIGHT = 181;
+	void MakeGate(Gate &gate, float x, float top, bool outline);
+	void SlideGate(Gate &gate, bool open, float duration);
+	void UpdateGate(Gate &gate, float elapsed);
+	void DrawGate(DS2DEngine::Camera2D *camera, const Gate &gate);
 	/* The elf's chest game rooms (Bonus Tag 1, ChestBonusRoomObj). */
 	struct ChestGameRoom
 	{
 		int room = 0;
 		DS2DEngine::ObjContainer *elf = nullptr;      /* owned */
 		DS2DEngine::SpriteObj *elfIcon = nullptr;      /* the exclamation bubble */
-		DS2DEngine::SpriteObj *gate = nullptr;         /* the rising gate sprite */
-		TerrainObj *gateBlock = nullptr;              /* its collision, removed when paid */
-		float gateBaseY = 0;                          /* where the gate sits closed */
+		Gate gate;                                    /* opens once paid */
 		bool paid = false, completed = false;
 		bool elfTouching = false;
 		std::vector<ChestObj *> chests;               /* the room owns them */
@@ -255,7 +315,8 @@ private:
 		DS2DEngine::ObjContainer *clown = nullptr;       /* owned */
 		DS2DEngine::SpriteObj *clownIcon = nullptr;      /* the exclamation bubble */
 		float lineX = 0;
-		bool playing = false, spokeToNpc = false, completed = false;
+		bool playing = false, spokeToNpc = false, completed = false, entered = false, won = false;
+		float endTime = 0;                /* the camera going back, before the reward */
 		bool clownTouching = false;
 		int daggersThrown = 0;
 		uint8_t storedSpell = 0;
@@ -275,21 +336,32 @@ private:
 	std::vector<CarnivalRoom> m_carnivals;
 	void CarnivalActivateTarget(CarnivalRoom &c, const Levels::PlacedRoom &r);
 	void CarnivalEndGame(CarnivalRoom &c, bool won);
+	void CarnivalReward(CarnivalRoom &c);
 	int m_carnivalTalk = -1;
+public:
+	/* the hero is in one of the two galleries */
+	bool InCarnivalRoom() const
+	{
+		for (const CarnivalRoom &c : m_carnivals) if (m_roomList[c.room] == m_currentRoom) return true;
+		for (const Carnival2Room &c : m_carnivals2) if (m_roomList[c.room] == m_currentRoom) return true;
+		return false;
+	}
+private:
 	/* The second gallery (Bonus Tag 9): the 10x10 bullseye grid. */
 	struct Carnival2Room
 	{
 		int room = 0;
 		DS2DEngine::ObjContainer *clown = nullptr;       /* owned */
 		DS2DEngine::SpriteObj *clownIcon = nullptr;
-		DS2DEngine::SpriteObj *gate = nullptr;            /* rises when the game begins */
-		TerrainObj *gateBlock = nullptr;                  /* its collision */
-		float gateBaseY = 0;
+		Gate gate;                                        /* opens when the game begins, closes behind the hero */
 		Rectangle grid;                                   /* the "Boundary" terrain */
 		std::vector<class BreakableObj *> targets;       /* owned, 10x10 */
-		bool playing = false, completed = false, clownTouching = false;
-		bool gateOpen = false;
+		bool playing = false, completed = false, clownTouching = false, entered = false;
+		bool gateClosed = true;
+		float talkTime = 0;      /* the gate opening, before the reward */
+		float lockTime = 0;      /* the controls, while the gate comes down */
 		int axesThrown = 0;
+		float lastCastDelay = 0;
 		uint8_t storedSpell = 0;
 		float storedMana = 0;
 		float revealTime = -1;    /* the targets' fade-in, -1 hidden */
@@ -301,14 +373,31 @@ private:
 	};
 	std::vector<Carnival2Room> m_carnivals2;
 	void Carnival2EndGame(Carnival2Room &c);
+	void Carnival2GiveReward(Carnival2Room &c);
+	void Carnival2CheckReward(Carnival2Room &c);
+	void LeaveCarnival();
+	bool NpcTouching(const DS2DEngine::ObjContainer *npc) const;
+	void DrawTalkIcon(DS2DEngine::Camera2D *camera, const DS2DEngine::ObjContainer *npc, DS2DEngine::SpriteObj *icon);
+	void SwayBalloons(bool enter);
+	void GlideCamera(float x, float duration);
 	int m_carnival2Talk = -1;
 	/* While the shooting gallery runs: the camera glides to m_cameraTargetX */
 	bool m_cameraOverride = false;
-	float m_cameraTargetX = 0;
+	float m_cameraTargetX = 0, m_cameraFromX = 0, m_cameraTime = 0, m_cameraDuration = 0;
 	float m_lastElapsed = 0;
+	float m_freezeTime = 0, m_flashTime = 0;   // m_whiteBG
+	float m_lightning = 0;   // seconds left: over 1, the first of two flashes
+	Vector2 m_focus = Vector2(0, 0);
+	bool m_focused = false;
+	float m_focusAmount = 0;   // 0 = on the hero, 1 = on m_focus
+	float m_focusRate = 2;
+	bool m_cameraShake = false;
+	float m_cameraShakeTime = 0;
+	float m_morning = -1;   /* seconds since RevealMorning, -1 = night */
 	DS2DEngine::SpriteObj *m_itemIcon = nullptr;   /* the floating item */
 	uint8_t m_itemIconSprite = 0;
 	/* The jukebox rooms (Bonus Tag 11): Up plays the next song. */
+	int m_jukeboxSong = -1, m_jukeboxArea = 0;
 	struct JukeboxRoom
 	{
 		int room = 0;
@@ -317,6 +406,7 @@ private:
 		int songIndex = 0;      /* the next song to play (cycles) */
 		int playing = -1;       /* the chosen song, -1 none yet */
 		float titleTime = 0;    /* the "Now Playing" text countdown */
+		float noteTime = 0;     /* until the next music note */
 		bool arrowVisible = false;
 	};
 	std::vector<JukeboxRoom> m_jukeboxes;
@@ -332,7 +422,7 @@ private:
 	std::vector<DS2DEngine::IPhysicsObj *> m_allTerrain;
 	void RefreshLocalTerrain();
 	/* RL_NO_ROOM_CACHE: draw the rooms live (to compare) */
-	bool m_noRoomCache = getenv("RL_NO_ROOM_CACHE") != nullptr;
+	bool m_noRoomCache = GFX_DUAL_SCREEN || getenv("RL_NO_ROOM_CACHE") != nullptr;
 	std::vector<Slope> m_allSlopes;
 	std::vector<Hazard> m_allHazards;
 	RoomObj *m_currentRoom = nullptr;

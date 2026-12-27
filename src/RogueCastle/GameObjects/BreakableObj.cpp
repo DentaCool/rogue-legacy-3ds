@@ -1,12 +1,17 @@
 /* Port of RogueCastle/src/Game Objects/BreakableObj.cs. */
 #include "BreakableObj.h"
+#include "../../Text/Loc.h"
 #include "../../DS2DEngine/Consts.h"
 #include "Player/PlayerObj.h"
 #include "ItemDropObj.h"
+#include "ProjectileObj.h"
+#include "EnemyObjs/EnemyObj_Chicken.h"
+#include "../Types/EnemyType.h"
 #include "../EVs/GameEV.h"
 #include "../Types/TraitType.h"
 #include "../Screens/ProceduralLevelScreen.h"
 #include "../../Audio/Audio.h"
+#include <cmath>
 #include <cstdlib>
 
 namespace RogueCastle
@@ -23,6 +28,7 @@ BreakableObj::BreakableObj(const std::string &spriteName)
 	CollidesLeftFlag = false;
 	CollidesRightFlag = false;
 	CollidesBottomFlag = false;
+	OutlineWidth(2);
 
 	/* Only the first part shows while intact; Break() shows the rest. */
 	for (int i = 0; i < NumChildren(); i++)
@@ -52,11 +58,19 @@ void BreakableObj::CollisionResponse(CollisionBox *thisBox, CollisionBox *otherB
 	/* BreakableObj.cs line 52: the player's spell projectiles break even
 	 * the HitBySpellsOnly targets (the carnival's bullseyes). */
 	if (otherBox->PhysicsParent() != nullptr && otherBox->PhysicsParent()->IsSpellProjectile()
-	    && otherBox->PhysicsParent()->CollisionTypeTag() == 2 /* player */
-	    && otherBox->Type() == Consts::WEAPON_HITBOX && !Broken)
+	    && (otherBox->PhysicsParent()->CollisionTypeTag() == 2 /* player */ || otherBox->PhysicsParent()->CollisionTypeTag() == 10 /* global damage */)
+	    && otherBox->Type() == Consts::WEAPON_HITBOX)
 	{
-		Break();
+		if (!Broken) Break();
+		ProjectileObj *shot = (ProjectileObj *) otherBox->PhysicsParent();
+		if (shot->DestroysWithTerrain && SpriteName() == "Target1_Character") shot->RunDestroyAnimation(false);
 	}
+
+	/* PlayerObj.cs line 1961: the hero without furniture breaks it by touching it */
+	PlayerObj *hero = m_levelScreen != nullptr ? m_levelScreen->Player() : nullptr;
+	if (hero != nullptr && otherBox->PhysicsParent() == (DS2DEngine::IPhysicsObj *) hero && !Broken
+	    && hero->Stats() != nullptr && hero->Stats()->hero.HasTrait(TraitType::NoFurniture))
+		Break();
 
 	/* Hack to make only terrain or other breakables collide with this:
 	 * pushed only by something above (or rotated, not supported). */
@@ -81,36 +95,46 @@ void BreakableObj::Break()
 	IsWeightedFlag = false;
 	IsCollidableFlag = false;
 
-	if (!DropItem || m_levelScreen == nullptr || m_levelScreen->Player() == nullptr)
+	if (m_levelScreen == nullptr || m_levelScreen->Player() == nullptr)
 		return;
 	PlayerObj *player = m_levelScreen->Player();
+	DropSomething(player);
+
+	const float away = hypotf(X() - player->X(), Y() - player->Y());
+	Audio::PlaySound3D(away, { "EnemyHit1", "EnemyHit2", "EnemyHit3", "EnemyHit4", "EnemyHit5", "EnemyHit6" });
+	Audio::PlaySound3D(away, "Break1", "Break2", "Break3");
+
+	/* BreakableObj.cs line 145: the OCD trait gives 1 mp per breakable. */
+	if (player->Stats()->hero.HasTrait(TraitType::OCD))
+	{
+		player->CurrentMana += 1;
+		m_levelScreen->AddPopup(std::string("1 ") + Text::Loc::Get("LOC_ID_SKILL_SCREEN_15"), player->X(),
+		                        (float) player->Bounds().Top() - 30,
+		                        0xFF4169E1u /* Color.RoyalBlue */);
+	}
+}
+
+void BreakableObj::DropSomething(PlayerObj *player)
+{
+	if (!DropItem) return;
 
 	/* BreakableObj.cs line 80: "Health"/"Mana" breakables force a drop. */
-	bool droppedItem = false;
 	if (Name == "Health")
 	{
 		m_levelScreen->DropItem(Position(), ItemDropType::Health,
 		                         GameEV::ITEM_HEALTHDROP_AMOUNT);
-		droppedItem = true;
+		return;
 	}
 	else if (Name == "Mana")
 	{
 		m_levelScreen->DropItem(Position(), ItemDropType::Mana,
 		                         GameEV::ITEM_MANADROP_AMOUNT);
-		droppedItem = true;
-	}
-
-	if (droppedItem)
-	{
-		Audio::PlaySound("EnemyHit1", "EnemyHit2", "EnemyHit3");
-		Audio::PlaySound("Break1", "Break2", "Break3");
 		return;
 	}
 
 	/* BreakableObj.cs line 111: the drop roll over
 	 * BREAKABLE_ITEMDROP_CHANCE {3,4,36,1,56} (health, mana, coin, bag,
-	 * nothing). Alektorophobia swaps the health potion for a chicken
-	 * (TODO C++: enemy spawning from a breakable). */
+	 * nothing). Alektorophobia swaps the drumstick for a live chicken. */
 	int dropRoll = rand() % 100 + 1;
 	int dropChance = 0;
 	for (int i = 0; i < 5; i++)
@@ -123,6 +147,12 @@ void BreakableObj::Break()
 				if (!player->Stats()->hero.HasTrait(TraitType::Alektorophobia))
 					m_levelScreen->DropItem(Position(), ItemDropType::Health,
 					                         GameEV::ITEM_HEALTHDROP_AMOUNT);
+				else if (EnemyObj *chicken = m_levelScreen->AddEnemyToCurrentRoom(EnemyType::Chicken, Position() - Vector2(0, 50)))
+				{
+					chicken->AccelerationY(-500);
+					((EnemyObj_Chicken *) chicken)->HarmlessFor(0.2f);
+					Audio::PlaySound3D(hypotf(X() - player->X(), Y() - player->Y()), "Chicken_Cluck_01", "Chicken_Cluck_02", "Chicken_Cluck_03");
+				}
 			}
 			else if (i == 1)
 				m_levelScreen->DropItem(Position(), ItemDropType::Mana,
@@ -137,17 +167,6 @@ void BreakableObj::Break()
 		}
 	}
 
-	Audio::PlaySound("EnemyHit1", "EnemyHit2", "EnemyHit3");
-	Audio::PlaySound("Break1", "Break2", "Break3");
-
-	/* BreakableObj.cs line 145: the OCD trait gives 1 mp per breakable. */
-	if (player->Stats()->hero.HasTrait(TraitType::OCD))
-	{
-		player->CurrentMana += 1;
-		m_levelScreen->AddPopup("1 mp", player->X(),
-		                        (float) player->Bounds().Top() - 30,
-		                        0xFF4169E1u /* Color.RoyalBlue */);
-	}
 }
 
 } // namespace RogueCastle

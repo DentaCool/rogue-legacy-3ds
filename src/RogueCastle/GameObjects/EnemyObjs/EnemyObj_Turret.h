@@ -18,19 +18,18 @@ public:
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
-	void UpdateEnemy(GameTime *gameTime) override;
-
-	/* fireProjectileLS loops forever (RunLogicBlock(false, ...)), so the
-	 * action never completes; UpdateEnemy re-arms the timer. */
-	bool ActionComplete() override { return false; }
 
 private:
-	float m_fireDelay = 2.0f;
-	float m_fireSpeed = 0;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalMiniBossLB;
 };
 
 } // namespace RogueCastle

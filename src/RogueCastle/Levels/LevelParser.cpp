@@ -1,3 +1,4 @@
+#include "../../platform.h"
 #include "LevelParser.h"
 
 #include <cstdio>
@@ -164,6 +165,7 @@ namespace Levels
 		char *fields[64];
 		std::string mapFile;
 		RoomTemplate *room = nullptr;
+		plat_file_text(f);
 		while (fgets(line, sizeof(line), f))
 		{
 			size_t len = strlen(line);

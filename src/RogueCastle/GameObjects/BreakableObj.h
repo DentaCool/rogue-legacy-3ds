@@ -22,6 +22,7 @@ public:
 	                       int collisionResponseType) override;
 
 	void Break();
+	void DropSomething(class PlayerObj *player);
 	bool Broken = false;
 	/* The pieces fly off and fade (Break's tweens, 0.3 s) */
 	void Draw(DS2DEngine::Camera2D *camera) override;

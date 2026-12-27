@@ -16,65 +16,45 @@ namespace RogueCastle
 class EnemyObj_Eyeball : public EnemyObj
 {
 public:
+	void ResetState() override;
 	EnemyObj_Eyeball(PlayerObj *target, EnemyDifficulty difficulty);
 
 	/* C# property PupilOffset (tweened by LockEyeball/UnlockEyeball). */
-	int PupilOffset() const { return m_pupilOffset; }
+	int PupilOffset() const { return (int) m_pupilOffset; }
 	void PupilOffset(int value) { m_pupilOffset = value; }
+	void ChangeToBossPupil();
 
 protected:
 	void InitializeEV() override;
+	void UpdateEnemy(GameTime *gameTime) override;
+
+private:
+	void InitializeOne(EnemyDifficulty difficulty);
+
+	DS2DEngine::SpriteObj *m_pupil = nullptr;
+	float FireballDelay = 0.5f;   /* EnemyObj_Eyeball.cs line 31 */
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void ThrowRandomProjectiles();
 	void RunBasicLogic() override;
 	void RunAdvancedLogic() override;
 	void RunExpertLogic() override;
 	void RunMinibossLogic() override;
-	void UpdateEnemy(GameTime *gameTime) override;
-
-private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_NOTHING,
-		ACTION_FIRE,
-		ACTION_CARDINAL_SPIN,
-		ACTION_SPRAY,
-		ACTION_RANDOM
-	};
-
-	void PickAction(const int *weights, int count, const Action *actions);
-	void StartAction(Action action);
-	void UpdateAction();
-	/* ProjectileManager.cs line 75: the heading aims at the target plus
-	 * the angle offset (mirrored when the source faces left). */
-	void FireAtTarget(float angleOffsetDeg);
-	void FireAtAngle(float angleDeg);
-	void ThrowFan(float angleOffsetDeg);   /* ThrowThreeProjectiles: 0, +45, -45 */
-	void ThrowSprayVolley(int startDeg);   /* ThrowSprayProjectiles: 13 shots, 30 deg apart */
-	void ThrowRandomShots();                /* ThrowRandomProjectiles: 1 per 45 deg sector */
-	void InitializeOne(EnemyDifficulty difficulty);
-
-	Action m_action = ACTION_NONE;
-	/* Counters of the multi-phase attacks. */
-	int m_endPhase = 0;           /* the phase that ends the action */
-	int m_shotsLeft = 0;          /* advanced/expert shots or volleys left */
-	int m_fanIndex = 0;            /* cardinal spin step */
-	int m_sprayVolley = 0;         /* spray volley number */
-	int m_randomShots = 0;         /* random attack shots left */
-	float m_fireInterval = 0.15f;  /* delay between the shots of a volley */
-	int m_flipper = 1;             /* cardinal spin direction */
-	/* LockEyeball/UnlockEyeball tween PupilOffset over 0.5 s. */
-	int m_pupilOffsetTarget = 4;
-
-	/* The multi-phase attacks only end on their last phase (see the
-	 * Knight): the timer alone would cut a phase short. */
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
-
-	DS2DEngine::SpriteObj *m_pupil = nullptr;
-	int m_pupilOffset = 4;
-	float FireballDelay = 0.5f;   /* EnemyObj_Eyeball.cs line 31 */
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalMiniBossLB;
+	LogicBlock m_generalCooldownLB;
+	LogicBlock m_generalNeoLB;
+	void ThrowThreeProjectiles(LogicSet &ls);
+	void ThrowCardinalProjectiles(int startProjIndex, bool randomizeFlipper, int flipper);
+	void ThrowSprayProjectiles(bool firstShot);
+	/* the calls to come (Tween.RunFunction) */
+	float m_cardinalTimer = 0, m_sprayTimer = 0;
+	int m_cardinalIndex = 0, m_cardinalFlipper = 1;
+	/* LockEyeball / UnlockEyeball: PupilOffset's way */
+	void MovePupil(float to);
+	float m_pupilOffset = 4, m_pupilFrom = 4, m_pupilTo = 4, m_pupilTime = 1;
 };
 
 } // namespace RogueCastle

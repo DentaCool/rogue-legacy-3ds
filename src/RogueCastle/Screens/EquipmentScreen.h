@@ -38,6 +38,9 @@ namespace RogueCastle
 		DS2DEngine::Camera2D m_camera;
 		std::vector<DS2DEngine::GameObj *> m_icons; // current category's items
 		DS2DEngine::GameObj *m_selection = nullptr, *m_equipped = nullptr, *m_new = nullptr;
+		// The 3DS: the shop's plate, the money, the categories, the chosen item
+		DS2DEngine::GameObj *m_plate = nullptr, *m_coin = nullptr, *m_big = nullptr, *m_tabs[5] = {};
+		DS2DEngine::Camera2D m_pixels;
 		Text::Font m_font, m_titleFont;
 		int m_category = 0, m_index = 0;
 		double m_flash = 0;  // refused action feedback
@@ -47,6 +50,12 @@ namespace RogueCastle
 		uint8_t State(int category, int index) const;
 		int Equipped(int category) const;
 		void BuildIcons();
+		DS2DEngine::GameObj *NewIcon(int index) const;
+		void DrawTop(uint32_t *frame);
+		void DrawBottom(uint32_t *frame);
+		float Width(const std::string &text) const;
+		void Line(uint32_t *frame, const std::string &text, float x, float y, float scale, float room, uint32_t colour,
+			Text::Align align = Text::Align::Left) const;
 		void ClearIcons();
 		void Select(int index);
 		void Confirm();

@@ -1,4 +1,5 @@
 #include "LineageScreen.h"
+#include "../GameObjects/Player/PlayerObj.h"
 
 #include <cstdlib>
 #include <cmath>
@@ -65,7 +66,7 @@ namespace RogueCastle
 		// "[Input:0]" -> the Miyoo button that does it
 		std::string WithButtons(std::string s)
 		{
-			const char *const tags[][2] = { { "[Input:0]", "B" }, { "[Input:9]", "X" }, { "[Input:24]", "Y" }, { "[Input:16]", Text::Loc::Get(Text::Loc::Port::UpDown) }, { "[Input:18]", Text::Loc::Get(Text::Loc::Port::LeftRight) }, { "[Button:LeftStick]", Text::Loc::Get(Text::Loc::Port::LeftRight) } };
+			const char *const tags[][2] = { { "[Input:0]", GFX_DUAL_SCREEN ? "A" : "B" }, { "[Input:9]", "X" }, { "[Input:24]", "Y" }, { "[Input:16]", Text::Loc::Get(Text::Loc::Port::UpDown) }, { "[Input:18]", Text::Loc::Get(Text::Loc::Port::LeftRight) }, { "[Button:LeftStick]", Text::Loc::Get(Text::Loc::Port::LeftRight) } };
 			for (const auto &t : tags)
 			{
 				size_t p = s.find(t[0]);
@@ -307,8 +308,8 @@ namespace RogueCastle
 			if (m_selected != before) Audio::PlaySound("frame_swap");
 		}
 		// Left/Right: back along the family tree, then forward again
-		if ((pressed & BTN_LEFT) && (int) m_firstHeir + m_xShift > 0) { m_xShift--; Audio::PlaySound("frame_swap"); }
-		if ((pressed & BTN_RIGHT) && m_xShift < 0) { m_xShift++; Audio::PlaySound("frame_swap"); }
+		if ((pressed & BTN_LEFT) && (int) m_firstHeir + m_xShift > 0) { m_xShift--; Audio::PlaySound("frame_swoosh_01"); }
+		if ((pressed & BTN_RIGHT) && m_xShift < 0) { m_xShift++; Audio::PlaySound("frame_swoosh_01"); }
 		const Entry &sel = m_entries[m_firstHeir + m_selected];
 		m_camX = sel.x + m_xShift * SPACING;
 		m_camY = sel.y;
@@ -321,6 +322,7 @@ namespace RogueCastle
 		{
 			// LineageScreen.RerollCurrentBranch
 			m_state->RerolledChildren = true;
+			Audio::PlaySound("frame_woosh_01", "frame_woosh_02");
 			m_state->currentBranches = m_generator->CreateBranches(m_state->skills.ClassUnlocks(m_state->ChallengeLastBossBeaten),
 				m_state->FamilyTreeNames());
 			m_selected = m_state->currentBranches.size() > 1 ? 1 : 0;
@@ -328,7 +330,7 @@ namespace RogueCastle
 		}
 		if (pressed & (BTN_B | BTN_A))
 		{
-			if (m_xShift != 0) { m_xShift = 0; return false; }   // back to the heirs first
+			if (m_xShift != 0) { m_xShift = 0; Audio::PlaySound("frame_woosh_01", "frame_woosh_02"); return false; }   // back to the heirs first
 			// LineageScreen.StartGame: the chosen heir becomes the hero
 			m_state->hero = m_state->currentBranches[m_selected];
 			m_state->HasProsopagnosia = false;
@@ -369,14 +371,21 @@ namespace RogueCastle
 		bool flip = e.heir.HasTrait(TraitType::Vertigo);
 		e.sprite->Position(Vector2(e.x + (flip ? 0 : 10), e.y - (flip ? 30 : 0)));
 		e.sprite->Draw(&m_camera);
+		switch (e.heir.classType)
+		{
+		case ClassType::Lich: case ClassType::Lich2: case ClassType::Assassin: case ClassType::Assassin2:
+			PlayerObj::DrawFace(&m_camera, e.sprite, e.heir);
+		}
 
+		// the 3DS shows this at 0.625: larger letters
+		const float nameScale = GFX_DUAL_SCREEN ? 0.42f : 0.32f, lineScale = GFX_DUAL_SCREEN ? 0.35f : 0.24f;
 		float plaqueTop = frameY + (m_frame != nullptr ? m_frame->Height() : 226) - 30;
 		if (m_plaque != nullptr)
 		{
 			// the plaque widens for a long class line
 			float w = 0, h = 0;
 			m_textFont.Measure(e.rank.c_str(), w, h);
-			float needed = w * 0.24f * 2 + 50, base = 145 * 1.8f;
+			float needed = w * lineScale * 2 + 50, base = 145 * 1.8f;
 			m_plaque->Scale(Vector2(needed > base ? 1.8f * needed / base : 1.8f, 2));
 			m_plaque->Position(Vector2(e.x + 5, plaqueTop));
 			m_plaque->Draw(&m_camera);
@@ -385,13 +394,13 @@ namespace RogueCastle
 		// the traits (the living) or the years (the dead)
 		float cx = sx(e.x + 5), y = sy(e.y + 140) - 10;
 		std::string name = FullName(e.heir);
-		m_textFont.DrawOutlined(frame, name.c_str(), cx, y, 0.32f, WHITE, OUTLINE, 1, Text::Align::Centre);
-		y += 16;
-		m_textFont.DrawOutlined(frame, e.rank.c_str(), cx, y, 0.24f, WHITE, OUTLINE, 1, Text::Align::Centre);
-		y += 14;
+		m_textFont.DrawOutlined(frame, name.c_str(), cx, y, nameScale, WHITE, OUTLINE, 1, Text::Align::Centre);
+		y += GFX_DUAL_SCREEN ? 21 : 16;
+		m_textFont.DrawOutlined(frame, e.rank.c_str(), cx, y, lineScale, WHITE, OUTLINE, 1, Text::Align::Centre);
+		y += GFX_DUAL_SCREEN ? 18 : 14;
 		std::string third;
 		if (e.dead) third = e.years;
-		else if (!m_state->HasProsopagnosia)
+		else if (!GFX_DUAL_SCREEN && !m_state->HasProsopagnosia)   // the 3DS lists them on the second screen
 		{
 			if (e.heir.trait1 == 0 && e.heir.trait2 == 0) third = Text::Loc::Get("LOC_ID_LINEAGE_OBJ_1");
 			else
@@ -401,36 +410,44 @@ namespace RogueCastle
 			}
 		}
 		if (!third.empty())
-			m_textFont.DrawOutlined(frame, third.c_str(), cx, y, 0.24f, WHITE, OUTLINE, 1, Text::Align::Centre);
+			m_textFont.DrawOutlined(frame, third.c_str(), cx, y, lineScale, WHITE, OUTLINE, 1, Text::Align::Centre);
 	}
 
 	// The description plate (LineageScreen.UpdateDescriptionPlate)
 	void LineageScreen::DrawPlate(uint32_t *frame, const Lineage::Heir &h)
 	{
 		if (m_plate == nullptr) return;
-		m_plate->Draw(&m_screen);
-		const float px = SX(1320 - 400 - 30), top = SY((720 - 500) / 2.0f), width = 400 * 0.5f;
+		const uint32_t outline = GFX_DUAL_SCREEN ? BLACK : OUTLINE;
+		if (GFX_DUAL_SCREEN)
+		{
+			gfx_view(GFX_BOTTOM_VIEW);
+			gfx_fill(0, 0, 320, 240, 0xFF2A1410u);
+			gfx_fill(0, 30, 320, 1, 0xFFB58E27u);
+		}
+		else m_plate->Draw(&m_screen);
+		const float px = GFX_DUAL_SCREEN ? 0 : SX(1320 - 400 - 30), top = GFX_DUAL_SCREEN ? -4 : SY((720 - 500) / 2.0f);
+		const float width = GFX_DUAL_SCREEN ? 320 : 400 * 0.5f, titleScale = GFX_DUAL_SCREEN ? 0.32f : 0.3f, textScale = GFX_DUAL_SCREEN ? 0.27f : 0.24f;
 		float y = top + 8;
 		std::string name = FullName(h);
-		m_textFont.DrawOutlined(frame, name.c_str(), px + width / 2, y, 0.38f, WHITE, OUTLINE, 1, Text::Align::Centre);
-		y += 22;
+		m_textFont.DrawOutlined(frame, name.c_str(), px + width / 2, y, GFX_DUAL_SCREEN ? 0.42f : 0.38f, WHITE, outline, 1, Text::Align::Centre);
+		y += GFX_DUAL_SCREEN ? 30 : 22;
 		const float left = px + 10, indent = px + 20, wrapW = width - 30;
 		auto section = [&](const std::string &title, const std::string &text)
 		{
-			m_textFont.DrawOutlined(frame, title.c_str(), left, y, 0.3f, WHITE, OUTLINE, 1);
+			m_textFont.DrawOutlined(frame, title.c_str(), left, y, titleScale, WHITE, outline, 1);
 			y += 16;
-			std::string w = m_textFont.Wrap(text, 0.24f, wrapW);
-			m_textFont.DrawOutlined(frame, w.c_str(), indent, y, 0.24f, WHITE, OUTLINE, 1);
+			std::string w = m_textFont.Wrap(text, textScale, wrapW);
+			m_textFont.DrawOutlined(frame, w.c_str(), indent, y, textScale, WHITE, outline, 1);
 			int lines = 1;
 			for (char c : w) lines += c == '\n';
-			y += lines * m_textFont.LineSpacing() * 0.24f + 6;
+			y += lines * m_textFont.LineSpacing() * textScale + (GFX_DUAL_SCREEN ? 3 : 6);
 		};
 		std::string sep = " - ";
 		section(Text::Loc::Get("LOC_ID_LINEAGE_SCREEN_5") + sep + Text::Loc::Get(LocIDs::ClassType_ToStringID(h.classType, h.isFemale)),
 			WithButtons(Text::Loc::Get(LocIDs::ClassType_DescriptionID(h.classType))));
 		if (h.trait1 == 0 && h.trait2 == 0)
 		{
-			m_textFont.DrawOutlined(frame, Text::Loc::Get("LOC_ID_LINEAGE_SCREEN_7"), left, y, 0.3f, WHITE, OUTLINE, 1);
+			m_textFont.DrawOutlined(frame, Text::Loc::Get("LOC_ID_LINEAGE_SCREEN_7"), left, y, titleScale, WHITE, outline, 1);
 			y += 22;
 		}
 		for (uint8_t t : { h.trait1, h.trait2 })
@@ -439,6 +456,7 @@ namespace RogueCastle
 					Text::Loc::Get(LocIDs::TraitType_DescriptionID(t, h.isFemale)));
 		section(Text::Loc::Get("LOC_ID_LINEAGE_SCREEN_8") + sep + Text::Loc::Get(LocIDs::SpellType_ToStringID(h.spell)),
 			WithButtons(Text::Loc::Get(LocIDs::SpellType_DescriptionID(h.spell))));
+		gfx_view(GFX_WORLD_VIEW);
 	}
 
 	void LineageScreen::Draw(uint32_t *frame)
@@ -448,6 +466,7 @@ namespace RogueCastle
 		if (m_state == nullptr || m_entries.empty()) return;
 
 		// The red damask wall, repeated and moving with the camera
+		gfx_depth(0.7f);
 		if (m_bg != nullptr)
 		{
 			float tw = m_bg->Width() - 2, th = m_bg->Height() - 2;   // overlap: no seams
@@ -462,6 +481,7 @@ namespace RogueCastle
 					m_bg->Draw(&m_camera);
 				}
 		}
+		gfx_depth(0);
 		for (const Entry &e : m_entries) DrawEntry(frame, e);
 
 		// The spotlight, the title, the hints and the plate on top

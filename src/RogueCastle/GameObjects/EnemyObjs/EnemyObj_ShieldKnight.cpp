@@ -1,5 +1,11 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_ShieldKnight.cs. */
 #include "EnemyObj_ShieldKnight.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../ProjectileObj.h"
+#include "../../Screens/ProceduralLevelScreen.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -11,15 +17,11 @@ namespace RogueCastle
 
 using namespace DS2DEngine;
 
-static float RandRange(float a, float b)
-{
-	return a + (b - a) * ((float) rand() / (float) RAND_MAX);
-}
-
 EnemyObj_ShieldKnight::EnemyObj_ShieldKnight(PlayerObj *target, EnemyDifficulty difficulty)
 	: EnemyObj("EnemyShieldKnightIdle_Character", target, difficulty)
 {
 	Type = EnemyType::ShieldKnight;
+	LockFlip = true;
 }
 
 /* The difficulty blocks of InitializeEV only differ by their EV names
@@ -152,131 +154,199 @@ void EnemyObj_ShieldKnight::InitializeEV()
 	InitializeOne(DifficultyType);
 }
 
-void EnemyObj_ShieldKnight::StartAction(Action action)
+void EnemyObj_ShieldKnight::UpdateEnemy(GameTime *)
 {
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-
-	switch (action)
+	if (SpriteName() == "EnemyShieldKnightWalk_Character")
 	{
-	case ACTION_STOP:
-		/* walkStopLS (line 147): facing locked, just stop. */
-		ChangeSprite("EnemyShieldKnightIdle_Character");
-		PlayAnimation(true);
-		CurrentSpeed(0);
-		m_actionTimer = RandRange(0.5f, 2.0f);
-		break;
-	case ACTION_WALK:
-		/* walkTowardsLS (line 153): walk along the locked facing. */
-		ChangeSprite("EnemyShieldKnightWalk_Character");
-		PlayAnimation(true);
-		CurrentSpeed(Speed);
-		m_actionTimer = RandRange(0.5f, 2.0f);
-		break;
-	case ACTION_TURN:
-		/* turnLS (line 159): the turn animation, flip, walk on. */
-		CurrentSpeed(0);
-		Audio::PlaySound("ShieldKnight_Turn");   /* EnemyObj_ShieldKnight.cs line 166 */
-		ChangeSprite("EnemyShieldKnightTurnIn_Character");
-		PlayAnimation(1, 2, false);
-		m_endPhase = 3;
-		break;
-	default:
-		break;
+		FrameSound(0, 1, "KnightWalk1", "KnightWalk2");
+		FrameSound(1, 6, "KnightWalk1", "KnightWalk2");
 	}
 }
 
-void EnemyObj_ShieldKnight::UpdateAction()
+bool EnemyObj_ShieldKnight::InitializeLogic()
 {
-	switch (m_action)
-	{
-	case ACTION_TURN:
-		if (m_actionPhase == 0 && !IsAnimating())
-		{
-			PlayAnimation(3, TotalFrames(), false);
-			HeadingX(-HeadingX());   /* the knight now faces the player */
-			m_actionPhase = 1;
-		}
-		else if (m_actionPhase == 1 && !IsAnimating())
-		{
-			ChangeSprite("EnemyShieldKnightTurnOut_Character");
-			PlayAnimation(true);
-			CurrentSpeed(Speed);
-			m_actionPhase = 2;
-		}
-		else if (m_actionPhase == 2)
-			m_actionPhase = 3;   /* walks on; the next walk cycle re-checks */
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_ShieldKnight::UpdateEnemy(GameTime *gameTime)
-{
-	(void) gameTime;
-	UpdateAction();
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(LockFaceDirectionLogicAction(true));
+	walkStopLS.AddAction(ChangeSpriteLogicAction("EnemyShieldKnightIdle_Character", true, true));
+	walkStopLS.AddAction(MoveDirectionLogicAction(0));
+	walkStopLS.AddAction(DelayLogicAction(0.5f, 2.0f));
+	LogicSet walkTowardsLS(this);
+	walkTowardsLS.AddAction(LockFaceDirectionLogicAction(true));
+	walkTowardsLS.AddAction(ChangeSpriteLogicAction("EnemyShieldKnightWalk_Character", true, true));
+	walkTowardsLS.AddAction(MoveDirectionLogicAction());
+	walkTowardsLS.AddAction(DelayLogicAction(0.5f, 2.0f));
+	LogicSet turnLS(this);
+	turnLS.AddAction(LockFaceDirectionLogicAction(true));
+	turnLS.AddAction(MoveDirectionLogicAction(0));
+	turnLS.AddAction(ChangeSpriteLogicAction("EnemyShieldKnightTurnIn_Character", false, false));
+	turnLS.AddAction(PlayAnimationLogicAction(1, 2));
+	turnLS.AddAction(Play3DSoundLogicAction({ "ShieldKnight_Turn" }));
+	turnLS.AddAction(PlayAnimationLogicAction(3, TotalFrames()));
+	turnLS.AddAction(LockFaceDirectionLogicAction(false));
+	turnLS.AddAction(MoveLogicAction(m_target, true, 0));
+	turnLS.AddAction(LockFaceDirectionLogicAction(true));
+	turnLS.AddAction(ChangeSpriteLogicAction("EnemyShieldKnightTurnOut_Character", true, false));
+	turnLS.AddAction(MoveDirectionLogicAction());
+	LogicSet turnExpertLS(this);
+	turnExpertLS.AddAction(LockFaceDirectionLogicAction(true));
+	turnExpertLS.AddAction(MoveDirectionLogicAction(0));
+	turnExpertLS.AddAction(ChangeSpriteLogicAction("EnemyShieldKnightTurnIn_Character", false, false));
+	turnExpertLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / 20.0f); }));
+	turnExpertLS.AddAction(PlayAnimationLogicAction(1, 2));
+	turnExpertLS.AddAction(Play3DSoundLogicAction({ "ShieldKnight_Turn" }));
+	turnExpertLS.AddAction(PlayAnimationLogicAction(3, TotalFrames()));
+	turnExpertLS.AddAction(LockFaceDirectionLogicAction(false));
+	turnExpertLS.AddAction(MoveLogicAction(m_target, true, 0));
+	turnExpertLS.AddAction(LockFaceDirectionLogicAction(true));
+	turnExpertLS.AddAction(ChangeSpriteLogicAction("EnemyShieldKnightTurnOut_Character", true, false));
+	turnExpertLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / EnemyEV::ShieldKnight_Expert_AnimationDelay); }));
+	turnExpertLS.AddAction(MoveDirectionLogicAction());
+	m_generalBasicLB.AddLogicSet(walkStopLS, walkTowardsLS, turnLS);
+	m_generalExpertLB.AddLogicSet(walkStopLS, walkTowardsLS, turnExpertLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalExpertLB });
+	SetCooldownLogicBlock(m_generalBasicLB, 100);
+	return true;
 }
 
 void EnemyObj_ShieldKnight::RunBasicLogic()
 {
-	/* EnemyObj_ShieldKnight.cs line 219: turn around when the player is
-	 * behind the locked facing, walk when engaged, stop otherwise. */
-	bool playerBehind = (m_target->X() > X() && HeadingX() < 0)
-	                 || (m_target->X() < X() && HeadingX() >= 0);
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
 	case STATE_ENGAGE:
-		if (playerBehind)
-			StartAction(ACTION_TURN);
+		if ((m_target->X() > X() && HeadingX() < 0) || (m_target->X() < X() && HeadingX() >= 0))
+			RunLogicBlock(true, m_generalBasicLB, 0, 0, 100);
 		else
-			StartAction(ACTION_WALK);
+			RunLogicBlock(true, m_generalBasicLB, 0, 100, 0);
 		break;
 	case STATE_WANDER:
-		if (playerBehind)
-			StartAction(ACTION_TURN);
+		if ((m_target->X() > X() && HeadingX() < 0) || (m_target->X() < X() && HeadingX() >= 0))
+			RunLogicBlock(true, m_generalBasicLB, 0, 0, 100);
 		else
-			StartAction(ACTION_STOP);
+			RunLogicBlock(true, m_generalBasicLB, 100, 0, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void EnemyObj_ShieldKnight::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)
+void EnemyObj_ShieldKnight::RunAdvancedLogic()
 {
-	/* EnemyObj_ShieldKnight.cs line 409: frontal sword hits are blocked
-	 * (reduced damage, the player bounces off the shield). */
-	if (isPlayer && !m_target->IsAirAttacking)
+	switch (State)
 	{
-		bool frontal = (Flip() == SpriteEffects::None && m_target->X() > X())
-		            || (Flip() == SpriteEffects::FlipHorizontally && m_target->X() < X());
-		if (frontal)
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		if ((m_target->X() > X() && HeadingX() < 0) || (m_target->X() < X() && HeadingX() >= 0))
+			RunLogicBlock(true, m_generalBasicLB, 0, 0, 100);
+		else
+			RunLogicBlock(true, m_generalBasicLB, 0, 100, 0);
+		break;
+	case STATE_WANDER:
+		if ((m_target->X() > X() && HeadingX() < 0) || (m_target->X() < X() && HeadingX() >= 0))
+			RunLogicBlock(true, m_generalBasicLB, 0, 0, 100);
+		else
+			RunLogicBlock(true, m_generalBasicLB, 100, 0, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_ShieldKnight::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		if ((m_target->X() > X() && HeadingX() < 0) || (m_target->X() < X() && HeadingX() >= 0))
+			RunLogicBlock(true, m_generalExpertLB, 0, 0, 100);
+		else
+			RunLogicBlock(true, m_generalExpertLB, 0, 100, 0);
+		break;
+	case STATE_WANDER:
+		if ((m_target->X() > X() && HeadingX() < 0) || (m_target->X() < X() && HeadingX() >= 0))
+			RunLogicBlock(true, m_generalExpertLB, 0, 0, 100);
+		else
+			RunLogicBlock(true, m_generalExpertLB, 100, 0, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_ShieldKnight::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		if ((m_target->X() > X() && HeadingX() < 0) || (m_target->X() < X() && HeadingX() >= 0))
+			RunLogicBlock(true, m_generalBasicLB, 100, 0, 0);
+		else
+			RunLogicBlock(true, m_generalBasicLB, 100, 0, 0);
+		break;
+	case STATE_WANDER:
+		if ((m_target->X() > X() && HeadingX() < 0) || (m_target->X() < X() && HeadingX() >= 0))
+			RunLogicBlock(true, m_generalBasicLB, 100, 0, 0);
+		else
+			RunLogicBlock(true, m_generalBasicLB, 100, 0, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_ShieldKnight::CollisionResponse(CollisionBox *thisBox, CollisionBox *otherBox, int collisionResponseType)
+{
+	/* EnemyObj_ShieldKnight.cs line 356: struck on its shield, it throws the
+	 * hero back (unless he was falling on it when the blow landed) */
+	IPhysicsObj *other = otherBox->PhysicsParent();
+	const bool facing = Flip() == SpriteEffects::None ? m_target != nullptr && m_target->X() > X() : m_target != nullptr && m_target->X() < X();
+	if (collisionResponseType == Consts::COLLISIONRESPONSE_FIRSTBOXHIT && other == (IPhysicsObj *) m_target && !Demented
+	    && m_invincibleCounter <= 0 && facing && m_target->SpriteName() != "PlayerAirAttack_Character")
+	{
+		if (CanBeKnockedBack)
 		{
-			damage = (int) (damage * (1 - m_blockDmgReduction));
-			/* ShieldKnockback (line 371): push the player away. */
+			CurrentSpeed(0);
+			StopLogic();
+			RunLogicBlock(true, m_generalBasicLB, 100, 0, 0);
+		}
+		if (m_target->IsAirAttacking)
+		{
+			m_target->IsAirAttacking = false;
+			m_target->AccelerationY(-m_target->AirAttackKnockBack);
+			m_target->NumAirBounces++;
+		}
+		else
+		{
 			if (m_target->Bounds().Left() + m_target->Bounds().Width / 2 < X())
 				m_target->AccelerationX(-ShieldKnockback.X);
 			else
 				m_target->AccelerationX(ShieldKnockback.X);
 			m_target->AccelerationY(-ShieldKnockback.Y);
 		}
+		const Vector2 impact = ImpactEffectPool::ImpactPoint(thisBox->AbsRect(), otherBox->AbsRect());
+		EnemyObj::CollisionResponse(thisBox, otherBox, collisionResponseType);
+		m_levelScreen->Effects().DisplayBlockImpactEffect(impact, Vector2(2, 2));
+		Sound({ "ShieldKnight_Block01", "ShieldKnight_Block02", "ShieldKnight_Block03" });
+		m_invincibleCounter = InvincibilityTime;
+		Blink(Color(173, 216, 230), 0.1f);
+		return;
 	}
-	EnemyObj::HitEnemy(damage, collisionPt, isPlayer);
+	EnemyObj::CollisionResponse(thisBox, otherBox, collisionResponseType);
 }
 
-void EnemyObj_ShieldKnight::ResetState()
+void EnemyObj_ShieldKnight::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)
 {
-	/* Keep the heading: the base resets it, the knight's facing is
-	 * whatever it was walking in. */
-	float headingX = HeadingX();
-	EnemyObj::ResetState();
-	HeadingX(headingX == 0 ? 1 : headingX);
-	m_action = ACTION_NONE;
+	if (m_target != nullptr && m_target->CurrentHealth > 0
+	    && ((Flip() == SpriteEffects::None && m_target->X() > X()) || (Flip() == SpriteEffects::FlipHorizontally && m_target->X() < X()))
+	    && m_target->SpriteName() != "PlayerAirAttack_Character")
+		damage = (int) (damage * (1 - m_blockDmgReduction));
+	EnemyObj::HitEnemy(damage, collisionPt, isPlayer);
 }
 
 } // namespace RogueCastle

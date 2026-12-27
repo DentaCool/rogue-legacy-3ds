@@ -18,7 +18,7 @@ namespace RogueCastle
 	namespace
 	{
 		const uint32_t WHITE = 0xFFFFFFFFu, BLACK = 0xFF000000u, GOLD = 0xFFF0C850u;
-		const float TEXT = 0.24f;
+		const float TEXT = GFX_DUAL_SCREEN ? 0.36f : 0.24f;   // the 3DS shows it at 0.625
 
 		const char *EnemyName(const std::string &name)
 		{
@@ -28,13 +28,9 @@ namespace RogueCastle
 		}
 
 		// The level screen at 40% (the original pause dims the game)
-		void Dim(uint32_t *frame)
+		void Dim(uint32_t *)
 		{
-			for (size_t i = 0; i < (size_t) SCREEN_W * SCREEN_H; i++)
-			{
-				uint32_t c = frame[i];
-				frame[i] = 0xFF000000u | (((c & 0xFF00FFu) * 102 >> 8) & 0xFF00FFu) | (((c & 0xFF00u) * 102 >> 8) & 0xFF00u);
-			}
+			gfx_dim(0, SCREEN_H, 102);
 		}
 
 		float TextWidth(const Text::Font &font, const std::string &s)
@@ -73,7 +69,7 @@ namespace RogueCastle
 	void PauseScreen::Plate(uint32_t *frame, float cx, float bottom, const std::string &name,
 		const std::vector<std::pair<std::string, std::string>> &items)
 	{
-		const float line = 13;
+		const float line = GFX_DUAL_SCREEN ? 20 : 13;
 		float titleW = 0, dataW = 0;
 		for (const auto &it : items)
 		{
@@ -106,6 +102,11 @@ namespace RogueCastle
 	{
 		gfx_begin(frame);
 		Dim(frame);
+		// Title art, centred at the top of the play area (anchor = centre),
+		// under the plates: they may need the room
+		m_title->Position(Vector2(SCREEN_W / 2, 60 + 40));
+		m_title->Scale(Vector2(0.75f, 0.75f));
+		m_title->Draw(&m_screen);
 		const float zoom = camera->Zoom();
 		const Vector2 cam = camera->Position();
 		auto sx = [&](float wx) { return (wx - cam.X) * zoom + SCREEN_W / 2; };
@@ -139,10 +140,6 @@ namespace RogueCastle
 
 		// The options key (PauseScreen: m_optionsKey under the options icon)
 		m_font.DrawOutlined(frame, "SELECT : Options", SCREEN_W - 12, 400, TEXT, WHITE, BLACK, 1, Text::Align::Right);
-
-		// Title art, centred at the top of the play area (anchor = centre)
-		m_title->Position(Vector2(SCREEN_W / 2, 60 + 40));
-		m_title->Scale(Vector2(0.75f, 0.75f));
-		m_title->Draw(&m_screen);
+		m_font.DrawOutlined(frame, "X : Cheats", 12, 400, TEXT, WHITE, BLACK, 1);
 	}
 }

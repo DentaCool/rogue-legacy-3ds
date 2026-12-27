@@ -18,34 +18,23 @@ public:
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
-	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_FIRE,
-		ACTION_NOTHING
-	};
-
-	void StartAction(Action action);
-	void UpdateAction();
 	void InitializeOne(EnemyDifficulty difficulty);
-
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
 
 	/* EnemyObj_Starburst.cs line 16. */
 	float FireballDelay = 0.5f;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalMiniBossLB;
+	void FireAnimation();
 };
 
 } // namespace RogueCastle

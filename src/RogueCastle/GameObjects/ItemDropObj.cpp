@@ -1,5 +1,6 @@
 /* Port of RogueCastle/src/Game Objects/ItemDropObj.cs. */
 #include "ItemDropObj.h"
+#include "../../Text/Loc.h"
 #include "../../DS2DEngine/Consts.h"
 #include "Player/PlayerObj.h"
 #include "../Save/SaveGame.h"
@@ -23,6 +24,7 @@ ItemDropObj::ItemDropObj()
 	IsWeightedFlag = true;
 	CollisionTypeTag(3);   /* GameTypes.CollisionType_ENEMY */
 	StopAnimation();
+	OutlineWidth(2);
 }
 
 void ItemDropObj::ConvertDrop(int dropType, float amount)
@@ -67,6 +69,12 @@ void ItemDropObj::ConvertDrop(int dropType, float amount)
 	 * known (after the first UpdateCollisionBoxes). */
 }
 
+/* TextManager.DisplayStringNumberText: "Attack Up 1" */
+static std::string StatText(const char *id, int amount)
+{
+	return std::string(Text::Loc::Get(id)) + " " + std::to_string(amount);
+}
+
 void ItemDropObj::GiveReward(PlayerObj *player)
 {
 	/* ItemDropObj.cs line 92 (GiveReward). */
@@ -89,8 +97,8 @@ void ItemDropObj::GiveReward(PlayerObj *player)
 		int goldAmount = (int) (m_amount * (1 + player->TotalGoldBonus()) * castleLockGoldModifier + 0.5f);
 		stats->Gold += goldAmount;
 		PopupColour = Color(255, 255, 0);   /* the yellow gold text */
-		char buf[32];
-		snprintf(buf, sizeof(buf), "%d", goldAmount);
+		char buf[64];
+		snprintf(buf, sizeof(buf), "%d %s", goldAmount, Text::Loc::Get("LOC_ID_ITEM_DROP_OBJ_1"));
 		PopupText = buf;
 		break;
 	}
@@ -100,8 +108,8 @@ void ItemDropObj::GiveReward(PlayerObj *player)
 		                         * (m_amount + stats->skills.ModifierAmount(Skills::SkillType::Potion_Up)));
 		player->CurrentHealth += healthAmount;
 		PopupColour = Color(124, 252, 0);
-		char buf[32];
-		snprintf(buf, sizeof(buf), "%d", healthAmount);
+		char buf[64];
+		snprintf(buf, sizeof(buf), "%d %s", healthAmount, Text::Loc::Get("LOC_ID_ITEM_DROP_OBJ_2"));
 		PopupText = buf;
 		Audio::PlaySound("Collect_Health");
 		break;
@@ -112,8 +120,8 @@ void ItemDropObj::GiveReward(PlayerObj *player)
 		                        * (m_amount + stats->skills.ModifierAmount(Skills::SkillType::Potion_Up)));
 		player->CurrentMana += manaAmount;
 		PopupColour = Color(124, 252, 0);
-		char buf[32];
-		snprintf(buf, sizeof(buf), "%d", manaAmount);
+		char buf[64];
+		snprintf(buf, sizeof(buf), "%d %s", manaAmount, Text::Loc::Get("LOC_ID_ITEM_DROP_OBJ_3"));
 		PopupText = buf;
 		Audio::PlaySound("Collect_Mana");
 		break;
@@ -121,33 +129,33 @@ void ItemDropObj::GiveReward(PlayerObj *player)
 	case ItemDropType::Stat_Defense:
 		stats->BonusDefense += 1 + stats->TimesCastleBeaten;
 		PopupColour = Color(176, 196, 222);
-		PopupText = "LOC_ID_ITEM_DROP_OBJ_4";   /* Armor Up */
+		PopupText = StatText("LOC_ID_ITEM_DROP_OBJ_4", GameEV::ITEM_STAT_ARMOR_AMOUNT * (1 + stats->TimesCastleBeaten));   /* Armor Up */
 		break;
 	case ItemDropType::Stat_MaxHealth:
 		stats->BonusHealth += 1 + stats->TimesCastleBeaten;
 		player->CurrentHealth += GameEV::ITEM_STAT_MAXHP_AMOUNT;
 		PopupColour = Color(176, 196, 222);
-		PopupText = "LOC_ID_ITEM_DROP_OBJ_5";   /* Max Health Up */
+		PopupText = StatText("LOC_ID_ITEM_DROP_OBJ_5", GameEV::ITEM_STAT_MAXHP_AMOUNT * (1 + stats->TimesCastleBeaten));   /* Max Health Up */
 		break;
 	case ItemDropType::Stat_MaxMana:
 		stats->BonusMana += 1 + stats->TimesCastleBeaten;
 		PopupColour = Color(176, 196, 222);
-		PopupText = "LOC_ID_ITEM_DROP_OBJ_6";   /* Max Mana Up */
+		PopupText = StatText("LOC_ID_ITEM_DROP_OBJ_6", GameEV::ITEM_STAT_MAXMP_AMOUNT * (1 + stats->TimesCastleBeaten));   /* Max Mana Up */
 		break;
 	case ItemDropType::Stat_Strength:
 		stats->BonusStrength += 1 + stats->TimesCastleBeaten;
 		PopupColour = Color(176, 196, 222);
-		PopupText = "LOC_ID_ITEM_DROP_OBJ_7";   /* Attack Up */
+		PopupText = StatText("LOC_ID_ITEM_DROP_OBJ_7", GameEV::ITEM_STAT_STRENGTH_AMOUNT * (1 + stats->TimesCastleBeaten));   /* Attack Up */
 		break;
 	case ItemDropType::Stat_Magic:
 		stats->BonusMagic += 1 + stats->TimesCastleBeaten;
 		PopupColour = Color(176, 196, 222);
-		PopupText = "LOC_ID_ITEM_DROP_OBJ_8";   /* Magic Up */
+		PopupText = StatText("LOC_ID_ITEM_DROP_OBJ_8", GameEV::ITEM_STAT_MAGIC_AMOUNT * (1 + stats->TimesCastleBeaten));   /* Magic Up */
 		break;
 	case ItemDropType::Stat_Weight:
 		stats->BonusWeight += 1 + stats->TimesCastleBeaten;
 		PopupColour = Color(176, 196, 222);
-		PopupText = "LOC_ID_ITEM_DROP_OBJ_9";   /* Max Weight Up */
+		PopupText = StatText("LOC_ID_ITEM_DROP_OBJ_9", GameEV::ITEM_STAT_WEIGHT_AMOUNT * (1 + stats->TimesCastleBeaten));   /* Max Weight Up */
 		break;
 	default:
 		break;
@@ -162,6 +170,26 @@ void ItemDropObj::CollisionResponse(DS2DEngine::CollisionBox *thisBox, DS2DEngin
 	PhysicsObjContainer::CollisionResponse(thisBox, otherBox, collisionResponseType);
 	if (AccelerationY() == 0)
 		AccelerationX(0);   /* it stops where it lands */
+}
+
+void ItemDropObj::LandOnSlopes(const std::vector<Slope> &slopes)
+{
+	/* The C# item is a PhysicsObj, whose CollisionResponse knows the rotated
+	 * walls (PhysicsObj.cs line 214). Here like EnemyObj's ground check. */
+	const Rectangle tb = TerrainBounds();
+	for (const Slope &slope : slopes)
+	{
+		const float k = 0.70710678f, x0 = slope.x - slope.height * k, x1 = slope.x + slope.width * k;
+		if (tb.Right() < x0 || tb.X > x1) continue;
+		const float x = fmaxf(x0, fminf(x1, fmaxf((float) tb.X, fminf((float) tb.Right(), slope.x))));
+		const float surface = slope.y + fabsf(x - slope.x), depth = (float) tb.Bottom() - surface;
+		if (depth < 0 || depth > 60) continue;
+		Y(Y() - depth);
+		AccelerationX(0);
+		if (AccelerationY() > 0) AccelerationY(0);
+		UpdateCollisionBoxes();
+		return;
+	}
 }
 
 } // namespace RogueCastle

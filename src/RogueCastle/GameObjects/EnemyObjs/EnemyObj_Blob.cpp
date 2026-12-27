@@ -1,5 +1,10 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Blob.cs. */
 #include "EnemyObj_Blob.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -11,11 +16,6 @@ namespace RogueCastle
 {
 
 using namespace DS2DEngine;
-
-static float RandRange(float a, float b)
-{
-	return a + (b - a) * ((float) rand() / (float) RAND_MAX);
-}
 
 EnemyObj_Blob::EnemyObj_Blob(PlayerObj *target, EnemyDifficulty difficulty)
 	: EnemyObj("EnemyBlobIdle_Character", target, difficulty)
@@ -49,8 +49,6 @@ void EnemyObj_Blob::InitializeOne(EnemyDifficulty difficulty)
 		IsWeightedFlag = EnemyEV::Blob_Miniboss_IsWeighted;
 		Scale(Vector2(EnemyEV::Blob_Miniboss_Scale.X, EnemyEV::Blob_Miniboss_Scale.Y));
 		ProjectileScale = Vector2(EnemyEV::Blob_Miniboss_ProjectileScale.X, EnemyEV::Blob_Miniboss_ProjectileScale.Y);
-		if (NumChildren() > 0)
-			GetChildAt(0)->TextureColor(Color(EnemyEV::Blob_Miniboss_Tint.R, EnemyEV::Blob_Miniboss_Tint.G, EnemyEV::Blob_Miniboss_Tint.B));
 		MeleeRadius = EnemyEV::Blob_Miniboss_MeleeRadius;
 		ProjectileRadius = EnemyEV::Blob_Miniboss_ProjectileRadius;
 		EngageRadius = EnemyEV::Blob_Miniboss_EngageRadius;
@@ -78,8 +76,6 @@ void EnemyObj_Blob::InitializeOne(EnemyDifficulty difficulty)
 		IsWeightedFlag = EnemyEV::Blob_Expert_IsWeighted;
 		Scale(Vector2(EnemyEV::Blob_Expert_Scale.X, EnemyEV::Blob_Expert_Scale.Y));
 		ProjectileScale = Vector2(EnemyEV::Blob_Expert_ProjectileScale.X, EnemyEV::Blob_Expert_ProjectileScale.Y);
-		if (NumChildren() > 0)
-			GetChildAt(0)->TextureColor(Color(EnemyEV::Blob_Expert_Tint.R, EnemyEV::Blob_Expert_Tint.G, EnemyEV::Blob_Expert_Tint.B));
 		MeleeRadius = EnemyEV::Blob_Expert_MeleeRadius;
 		ProjectileRadius = EnemyEV::Blob_Expert_ProjectileRadius;
 		EngageRadius = EnemyEV::Blob_Expert_EngageRadius;
@@ -106,8 +102,6 @@ void EnemyObj_Blob::InitializeOne(EnemyDifficulty difficulty)
 		IsWeightedFlag = EnemyEV::Blob_Advanced_IsWeighted;
 		Scale(Vector2(EnemyEV::Blob_Advanced_Scale.X, EnemyEV::Blob_Advanced_Scale.Y));
 		ProjectileScale = Vector2(EnemyEV::Blob_Advanced_ProjectileScale.X, EnemyEV::Blob_Advanced_ProjectileScale.Y);
-		if (NumChildren() > 0)
-			GetChildAt(0)->TextureColor(Color(EnemyEV::Blob_Advanced_Tint.R, EnemyEV::Blob_Advanced_Tint.G, EnemyEV::Blob_Advanced_Tint.B));
 		MeleeRadius = EnemyEV::Blob_Advanced_MeleeRadius;
 		ProjectileRadius = EnemyEV::Blob_Advanced_ProjectileRadius;
 		EngageRadius = EnemyEV::Blob_Advanced_EngageRadius;
@@ -134,8 +128,6 @@ void EnemyObj_Blob::InitializeOne(EnemyDifficulty difficulty)
 		IsWeightedFlag = EnemyEV::Blob_Basic_IsWeighted;
 		Scale(Vector2(EnemyEV::Blob_Basic_Scale.X, EnemyEV::Blob_Basic_Scale.Y));
 		ProjectileScale = Vector2(EnemyEV::Blob_Basic_ProjectileScale.X, EnemyEV::Blob_Basic_ProjectileScale.Y);
-		if (NumChildren() > 0)
-			GetChildAt(0)->TextureColor(Color(EnemyEV::Blob_Basic_Tint.R, EnemyEV::Blob_Basic_Tint.G, EnemyEV::Blob_Basic_Tint.B));
 		MeleeRadius = EnemyEV::Blob_Basic_MeleeRadius;
 		ProjectileRadius = EnemyEV::Blob_Basic_ProjectileRadius;
 		EngageRadius = EnemyEV::Blob_Basic_EngageRadius;
@@ -147,7 +139,6 @@ void EnemyObj_Blob::InitializeOne(EnemyDifficulty difficulty)
 
 void EnemyObj_Blob::InitializeEV()
 {
-	m_cooldownWeights[0] = 40; m_cooldownWeights[1] = 40; m_cooldownWeights[2] = 20;
 	InitializeOne(DifficultyType);
 	/* the splitting numbers per difficulty (lines 50-185, 900-920) */
 	switch (DifficultyType)
@@ -157,11 +148,28 @@ void EnemyObj_Blob::InitializeEV()
 	case MINIBOSS: NumHits = 6; BlobSizeChange = 0.6f; BlobSpeedChange = 2.0f; break;
 	default: NumHits = 2; BlobSizeChange = 0.725f; BlobSpeedChange = 2.0f; break;
 	}
+	/* EnemyObj_Blob.cs lines 228-262: body, eyes, shine. The king keeps the
+	 * colours of its own sprite. */
+	if (DifficultyType == MINIBOSS || NumChildren() < 3)
+	{
+		m_resetSpriteName = "EnemyBlobBossIdle_Character";
+		return;
+	}
+	Color body(0, 128, 0), eyes(255, 0, 0), shine(144, 238, 144);
+	if (DifficultyType == ADVANCED)
+		body = Color(255, 255, 0), eyes = Color(255, 192, 203), shine = Color(255, 255, 224);
+	else if (DifficultyType == EXPERT)
+		body = Color(255, 0, 0), eyes = Color(255, 255, 0), shine = Color(255, 192, 203);
+	GetChildAt(0)->TextureColor(body);
+	GetChildAt(1)->TextureColor(eyes);
+	GetChildAt(1)->OutlineColour(eyes);
+	GetChildAt(2)->TextureColor(shine);
+	GetChildAt(2)->Opacity(0.8f);
 }
 
 void EnemyObj_Blob::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)
 {
-	if (m_target == nullptr || m_target->CurrentHealth <= 0)
+	if (m_target == nullptr || m_target->CurrentHealth <= 0 || Dying())
 		return;
 	EnemyObj::HitEnemy(damage, collisionPt, isPlayer);
 	if (CurrentHealth > 0 || IsKilled)
@@ -181,10 +189,34 @@ void EnemyObj_Blob::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)
 			blob->Scale(Vector2(ScaleX() * BlobSizeChange, ScaleY() * BlobSizeChange));
 			blob->NumHits = NumHits;
 			blob->Speed *= BlobSpeedChange;
-			float kx = (float) (rand() % 201 - 500), ky = (float) (rand() % 401 + 300);
-			blob->AccelerationX(blob->X() < m_target->X() ? -(m_target->CurrentEnemyKnockBack().X + kx) : m_target->CurrentEnemyKnockBack().X + kx);
-			blob->AccelerationY(-(m_target->CurrentEnemyKnockBack().Y + ky));
+			blob->IsNeo = IsNeo;
+			if (IsNeo)
+			{
+				blob->Name = Name;
+				blob->IsWeightedFlag = false;
+				blob->TurnSpeed = TurnSpeed;
+				blob->Speed = Speed * BlobSpeedChange;
+				blob->Level = Level;
+				blob->MaxHealth = blob->CurrentHealth = MaxHealth;
+				blob->Damage = Damage;
+				blob->ChangeNeoStats(BlobSizeChange, BlobSpeedChange, NumHits);
+			}
+			if (DifficultyType == MINIBOSS)
+				for (int i = 0; i < NumChildren() && i < blob->NumChildren(); i++)
+				{
+					blob->GetChildAt(i)->TextureColor(GetChildAt(i)->TextureColor());
+					blob->GetChildAt(i)->Opacity(GetChildAt(i)->Opacity());
+				}
+			blob->ChangeSprite(DifficultyType == MINIBOSS ? "EnemyBlobBossAir_Character" : "EnemyBlobAir_Character");
+			FlingAway(blob);
 		}
+		/* Herodotus also spits a wizard (CreateWizard, line 613) */
+		if (DifficultyType == MINIBOSS && !IsNeo)
+			if (EnemyObj *wizard = m_levelScreen->AddEnemyToCurrentRoom(EnemyType::EarthWizard, Position(), "ADVANCED"))
+			{
+				wizard->ApplyLevelGains(Level - 12);   /* m_bossEarthWizardLevelReduction */
+				FlingAway(wizard);
+			}
 		Scale(Vector2(ScaleX() * BlobSizeChange, ScaleY() * BlobSizeChange));
 		Speed *= BlobSpeedChange;
 	}
@@ -192,189 +224,302 @@ void EnemyObj_Blob::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)
 		Kill(true);
 }
 
-void EnemyObj_Blob::PickAction(const int *weights, int count, const Action *actions)
+bool EnemyObj_Blob::InitializeLogic()
 {
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
+	LogicSet walkTowardsLS(this);
+	walkTowardsLS.AddAction(MoveLogicAction(m_target, true));
+	walkTowardsLS.AddAction(Play3DSoundLogicAction({ "Blob_Move01", "Blob_Move02", "Blob_Move03", "Blank", "Blank", "Blank", "Blank", "Blank" }));
+	walkTowardsLS.AddAction(DelayLogicAction(1.10f, 1.9f));
+	LogicSet walkAwayLS(this);
+	walkAwayLS.AddAction(MoveLogicAction(m_target, false));
+	walkAwayLS.AddAction(Play3DSoundLogicAction({ "Blob_Move01", "Blob_Move02", "Blob_Move03", "Blank", "Blank", "Blank", "Blank", "Blank" }));
+	walkAwayLS.AddAction(DelayLogicAction(1.0f, 1.5f));
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(0.5f,0.9f));
+	LogicSet jumpLS(this);
+	jumpLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpLS.AddAction(GroundCheckLogicAction());
+	jumpLS.AddAction(MoveLogicAction(m_target, true, 0));
+	jumpLS.AddAction(ChangeSpriteLogicAction("EnemyBlobJump_Character", false, false));
+	jumpLS.AddAction(PlayAnimationLogicAction("Start", "BeforeJump", false));
+	jumpLS.AddAction(DelayLogicAction(JumpDelay));
+	jumpLS.AddAction(MoveLogicAction(m_target, true, Speed * 6.75f));
+	jumpLS.AddAction(Play3DSoundLogicAction({ "Blob_Jump" }));
+	jumpLS.AddAction(JumpLogicAction());
+	jumpLS.AddAction(LockFaceDirectionLogicAction(true));
+	jumpLS.AddAction(ChangeSpriteLogicAction("EnemyBlobAir_Character", true, true));
+	jumpLS.AddAction(DelayLogicAction(0.2f));
+	jumpLS.AddAction(GroundCheckLogicAction());
+	jumpLS.AddAction(Play3DSoundLogicAction({ "Blob_Land" }));
+	jumpLS.AddAction(MoveLogicAction(m_target, true, Speed));
+	jumpLS.AddAction(ChangeSpriteLogicAction("EnemyBlobJump_Character", false, false));
+	jumpLS.AddAction(PlayAnimationLogicAction("Start", "Jump", false));
+	jumpLS.AddAction(ChangeSpriteLogicAction("EnemyBlobIdle_Character", true, true));
+	jumpLS.AddAction(DelayLogicAction(0.2f));
+	jumpLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpLS.Tag = LogicSetType_ATTACK;
+	ProjectileData projData(this);
+	projData.SpriteName = "SpellDamageShield_Sprite";
+	projData.SourceAnchor = Vector2(0, 10);
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = (int) Damage;
+	projData.Angle = Vector2(0, 0);
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
+	projData.Lifespan = ExpertBlobProjectileDuration;
+	projData.LockPosition = true;
+	LogicSet jumpAdvancedLS(this);
+	jumpAdvancedLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpAdvancedLS.AddAction(GroundCheckLogicAction());
+	jumpAdvancedLS.AddAction(MoveLogicAction(m_target, true, 0));
+	jumpAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemyBlobJump_Character", false, false));
+	jumpAdvancedLS.AddAction(PlayAnimationLogicAction("Start", "BeforeJump", false));
+	jumpAdvancedLS.AddAction(DelayLogicAction(JumpDelay));
+	jumpAdvancedLS.AddAction(MoveLogicAction(m_target, true, Speed * 6.75f));
+	jumpAdvancedLS.AddAction(Play3DSoundLogicAction({ "Blob_Jump" }));
+	jumpAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	jumpAdvancedLS.AddAction(JumpLogicAction());
+	jumpAdvancedLS.AddAction(LockFaceDirectionLogicAction(true));
+	jumpAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemyBlobAir_Character", true, true));
+	jumpAdvancedLS.AddAction(DelayLogicAction(0.2f));
+	jumpAdvancedLS.AddAction(GroundCheckLogicAction());
+	jumpAdvancedLS.AddAction(Play3DSoundLogicAction({ "Blob_Land" }));
+	jumpAdvancedLS.AddAction(MoveLogicAction(m_target, true, Speed));
+	jumpAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemyBlobJump_Character", false, false));
+	jumpAdvancedLS.AddAction(PlayAnimationLogicAction("Start", "Jump", false));
+	jumpAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemyBlobIdle_Character", true, true));
+	jumpAdvancedLS.AddAction(DelayLogicAction(0.2f));
+	jumpAdvancedLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpAdvancedLS.Tag = LogicSetType_ATTACK;
+	LogicSet jumpExpertLS(this);
+	jumpExpertLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpExpertLS.AddAction(GroundCheckLogicAction());
+	jumpExpertLS.AddAction(MoveLogicAction(m_target, true, 0));
+	jumpExpertLS.AddAction(ChangeSpriteLogicAction("EnemyBlobJump_Character", false, false));
+	jumpExpertLS.AddAction(PlayAnimationLogicAction("Start", "BeforeJump", false));
+	jumpExpertLS.AddAction(DelayLogicAction(JumpDelay));
+	jumpExpertLS.AddAction(MoveLogicAction(m_target, true, Speed * 6.75f));
+	jumpExpertLS.AddAction(Play3DSoundLogicAction({ "Blob_Jump" }));
+	jumpExpertLS.AddAction(FireProjectileLogicAction(projData));
+	jumpExpertLS.AddAction(JumpLogicAction());
+	jumpExpertLS.AddAction(LockFaceDirectionLogicAction(true));
+	jumpExpertLS.AddAction(ChangeSpriteLogicAction("EnemyBlobAir_Character", true, true));
+	jumpExpertLS.AddAction(DelayLogicAction(0.2f));
+	jumpExpertLS.AddAction(FireProjectileLogicAction(projData));
+	jumpExpertLS.AddAction(DelayLogicAction(0.2f));
+	jumpExpertLS.AddAction(FireProjectileLogicAction(projData));
+	jumpExpertLS.AddAction(DelayLogicAction(0.2f));
+	jumpExpertLS.AddAction(GroundCheckLogicAction());
+	jumpExpertLS.AddAction(Play3DSoundLogicAction({ "Blob_Land" }));
+	jumpExpertLS.AddAction(MoveLogicAction(m_target, true, Speed));
+	jumpExpertLS.AddAction(ChangeSpriteLogicAction("EnemyBlobJump_Character", false, false));
+	jumpExpertLS.AddAction(PlayAnimationLogicAction("Start", "Jump", false));
+	jumpExpertLS.AddAction(ChangeSpriteLogicAction("EnemyBlobIdle_Character", true, true));
+	jumpExpertLS.AddAction(DelayLogicAction(0.2f));
+	jumpExpertLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpExpertLS.Tag = LogicSetType_ATTACK;
+	LogicSet walkTowardsBossLS(this);
+	walkTowardsBossLS.AddAction(MoveLogicAction(m_target, true));
+	walkTowardsBossLS.AddAction(Play3DSoundLogicAction({ "Blob_Move01", "Blob_Move02", "Blob_Move03", "Blank", "Blank", "Blank", "Blank", "Blank" }));
+	walkTowardsBossLS.AddAction(DelayLogicAction(1.10f, 1.9f));
+	LogicSet walkAwayBossLS(this);
+	walkAwayBossLS.AddAction(MoveLogicAction(m_target, false));
+	walkAwayBossLS.AddAction(Play3DSoundLogicAction({ "Blob_Move01", "Blob_Move02", "Blob_Move03", "Blank", "Blank", "Blank", "Blank", "Blank" }));
+	walkAwayBossLS.AddAction(DelayLogicAction(1.0f, 1.5f));
+	LogicSet walkStopBossLS(this);
+	walkStopBossLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopBossLS.AddAction(DelayLogicAction(0.5f, 0.9f));
+	LogicSet jumpBossLS(this);
+	jumpBossLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpBossLS.AddAction(GroundCheckLogicAction());
+	jumpBossLS.AddAction(MoveLogicAction(m_target, true, 0));
+	jumpBossLS.AddAction(ChangeSpriteLogicAction("EnemyBlobBossJump_Character", false, false));
+	jumpBossLS.AddAction(PlayAnimationLogicAction("Start", "BeforeJump", false));
+	jumpBossLS.AddAction(DelayLogicAction(JumpDelay));
+	jumpBossLS.AddAction(MoveLogicAction(m_target, true, Speed * 6.75f));
+	jumpBossLS.AddAction(Play3DSoundLogicAction({ "Blob_Jump" }));
+	jumpBossLS.AddAction(JumpLogicAction());
+	jumpBossLS.AddAction(LockFaceDirectionLogicAction(true));
+	jumpBossLS.AddAction(ChangeSpriteLogicAction("EnemyBlobBossAir_Character", true, true));
+	jumpBossLS.AddAction(DelayLogicAction(0.2f));
+	jumpBossLS.AddAction(GroundCheckLogicAction());
+	jumpBossLS.AddAction(Play3DSoundLogicAction({ "Blob_Land" }));
+	jumpBossLS.AddAction(MoveLogicAction(m_target, true, Speed));
+	jumpBossLS.AddAction(ChangeSpriteLogicAction("EnemyBlobBossJump_Character", false, false));
+	jumpBossLS.AddAction(PlayAnimationLogicAction("Start", "Jump", false));
+	jumpBossLS.AddAction(ChangeSpriteLogicAction("EnemyBlobBossIdle_Character", true, true));
+	jumpBossLS.AddAction(DelayLogicAction(0.2f));
+	jumpBossLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpBossLS.Tag = LogicSetType_ATTACK;
+	LogicSet neoChaseLB(this);
+	neoChaseLB.AddAction(ChangeSpriteLogicAction("EnemyBlobBossAir_Character", true, true));
+	neoChaseLB.AddAction(Play3DSoundLogicAction({ "FairyMove1", "FairyMove2", "FairyMove3" }));
+	neoChaseLB.AddAction(ChaseLogicAction(m_target, true, 1.0f));
+	m_generalBasicLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, jumpLS);
+	m_generalAdvancedLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, jumpAdvancedLS);
+	m_generalExpertLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, jumpExpertLS);
+	m_generalCooldownLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS);
+	m_generalMiniBossLB.AddLogicSet(walkTowardsBossLS, walkAwayBossLS, walkStopBossLS, jumpBossLS);
+	m_generalNeoLB.AddLogicSet(neoChaseLB);
+	m_generalBossCooldownLB.AddLogicSet(walkTowardsBossLS, walkAwayBossLS, walkStopBossLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalCooldownLB, &m_generalNeoLB, &m_generalMiniBossLB, &m_generalBossCooldownLB });
+	if (DifficultyType == MINIBOSS)
 	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
+		SetCooldownLogicBlock(m_generalBossCooldownLB, 40, 40, 20);
+		ChangeSprite("EnemyBlobBossIdle_Character");
 	}
-	StartAction(actions[count - 1]);
-}
-
-void EnemyObj_Blob::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_WALK_TOWARDS:
-		/* walkTowardsLS (line 263). */
-		HeadingX(m_target->X() >= X() ? 1 : -1);
-		CurrentSpeed(Speed);
-		m_actionTimer = RandRange(1.1f, 1.9f);
-		break;
-	case ACTION_WALK_AWAY:
-		/* walkAwayLS (line 268). */
-		HeadingX(m_target->X() >= X() ? -1 : 1);
-		CurrentSpeed(Speed);
-		m_actionTimer = RandRange(1.0f, 1.5f);
-		break;
-	case ACTION_WALK_STOP:
-		/* walkStopLS (line 273). */
-		CurrentSpeed(0);
-		m_actionTimer = RandRange(0.5f, 0.9f);
-		break;
-	case ACTION_JUMP:
-		/* jumpLS/jumpAdvancedLS/jumpExpertLS (lines 277, 317, 341): the
-		 * crouch, then the hop towards the player, then land. */
-		CurrentSpeed(0);
-		HeadingX(m_target->X() >= X() ? 1 : -1);
-		ChangeSprite(DifficultyType == MINIBOSS ? "EnemyBlobBossJump_Character"
-		                                       : "EnemyBlobJump_Character");
-		PlayAnimation("Start", "BeforeJump", false);
-		m_actionTimer = JumpDelay;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 4;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Blob::UpdateAction()
-{
-	bool boss = DifficultyType == MINIBOSS;
-	const char *air = boss ? "EnemyBlobBossAir_Character" : "EnemyBlobAir_Character";
-	const char *jump = boss ? "EnemyBlobBossJump_Character" : "EnemyBlobJump_Character";
-	const char *idle = boss ? "EnemyBlobBossIdle_Character" : "EnemyBlobIdle_Character";
-
-	switch (m_action)
-	{
-	case ACTION_JUMP:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			/* Launch: 6.75x speed towards the player (line 284), the jump
-			 * impulse, and for Advanced+ the damage shield (line 326). */
-			CurrentSpeed(Speed * 6.75f);
-			if (DifficultyType == ADVANCED || DifficultyType == EXPERT)
-				m_levelScreen->FireProjectile("SpellDamageShield_Sprite",
-				                              Position() + Vector2(0, 10), Vector2(1, 0),
-				                              ProjectileSpeed, (int) ProjectileDamage,
-				                              ProjectileScale, false, this,
-				                              5.0f);   /* ExpertBlobProjectileDuration (line 30) */
-			Audio::PlaySound("Blob_Jump");   /* EnemyObj_Blob.cs line 287 */
-			AccelerationY(-JumpHeight);
-			ChangeSprite(air);
-			PlayAnimation(true);
-			m_actionPhase = 1;
-			/* Line 289: a delay before the ground check, or the blob
-			 * would be flagged as landed on its first air frame. */
-			m_actionTimer = 0.2f;
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0 && m_isTouchingGround)
-		{
-			/* GroundCheckLogicAction: wait until the blob lands. */
-			Audio::PlaySound("Blob_Land");   /* EnemyObj_Blob.cs line 291 */
-			CurrentSpeed(Speed);
-			ChangeSprite(jump);
-			PlayAnimation("Start", "Jump", false);
-			m_actionPhase = 2;
-		}
-		else if (m_actionPhase == 2 && !IsAnimating())
-		{
-			ChangeSprite(idle);
-			PlayAnimation(true);
-			m_actionPhase = 3;
-			m_actionTimer = 0.2f;
-		}
-		else if (m_actionPhase == 3 && m_actionTimer <= 0)
-			m_actionPhase = 4;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Blob::UpdateEnemy(GameTime *gameTime)
-{
-	(void) gameTime;
-	/* EnemyObj_Blob.cs line 677: keep the air speed when the physics
-	 * landing zeroes it, and go back to idle when landing between
-	 * actions. */
-	const char *air = DifficultyType == MINIBOSS ? "EnemyBlobBossAir_Character" : "EnemyBlobAir_Character";
-	const char *idle = DifficultyType == MINIBOSS ? "EnemyBlobBossIdle_Character" : "EnemyBlobIdle_Character";
-	if (!m_isTouchingGround && CurrentSpeed() == 0 && SpriteName() == air)
-		CurrentSpeed(Speed);
-	if (!m_actionActive && m_isTouchingGround && SpriteName() != idle)
-	{
-		ChangeSprite(idle);
-		PlayAnimation(true);
-	}
-	UpdateAction();
+	else
+		SetCooldownLogicBlock(m_generalCooldownLB, 40, 40, 20);
+	return true;
 }
 
 void EnemyObj_Blob::RunBasicLogic()
 {
-	/* EnemyObj_Blob.cs line 444: only act when grounded.
-	 * walkTowardsLS, walkAwayLS, walkStopLS, jumpLS. */
-	if (!m_isTouchingGround)
-		return;
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP, ACTION_JUMP };
-	switch (State)
+	if (m_isTouchingGround)
 	{
-	case STATE_MELEE_ENGAGE:
-	case STATE_PROJECTILE_ENGAGE:
-	case STATE_ENGAGE:
-	{
-		static const int w[] = { 45, 0, 0, 55 };
-		PickAction(w, 4, acts);
-		break;
-	}
-	default: /* WANDER */
-	{
-		static const int w[] = { 10, 10, 75, 5 };
-		PickAction(w, 4, acts);
-		break;
-	}
+		switch (State)
+		{
+		case STATE_MELEE_ENGAGE:
+		case STATE_PROJECTILE_ENGAGE:
+		case STATE_ENGAGE:
+			RunLogicBlock(true, m_generalBasicLB, 45, 0, 0, 55);
+			break;
+		case STATE_WANDER:
+			RunLogicBlock(true, m_generalBasicLB, 10, 10, 75, 5);
+			break;
+		default:
+			break;
+		}
 	}
 }
 
 void EnemyObj_Blob::RunAdvancedLogic()
 {
-	/* Line 464: the same sets; the Advanced jump also drops the shield. */
-	RunBasicLogic();
+	if (m_isTouchingGround)
+	{
+		switch (State)
+		{
+		case STATE_MELEE_ENGAGE:
+		case STATE_PROJECTILE_ENGAGE:
+		case STATE_ENGAGE:
+			RunLogicBlock(true, m_generalAdvancedLB, 45, 0, 0, 55);
+			break;
+		case STATE_WANDER:
+			RunLogicBlock(true, m_generalAdvancedLB, 10, 10, 75, 5);
+			break;
+		default:
+			break;
+		}
+	}
 }
 
 void EnemyObj_Blob::RunExpertLogic()
 {
-	/* Line 484: the same sets; the Expert jump also drops the shield. */
-	RunBasicLogic();
+	if (m_isTouchingGround)
+	{
+		switch (State)
+		{
+		case STATE_MELEE_ENGAGE:
+		case STATE_PROJECTILE_ENGAGE:
+		case STATE_ENGAGE:
+			RunLogicBlock(true, m_generalExpertLB, 45, 0, 0, 55);
+			break;
+		case STATE_WANDER:
+			RunLogicBlock(true, m_generalExpertLB, 10, 10, 75, 5);
+			break;
+		default:
+			break;
+		}
+	}
 }
 
 void EnemyObj_Blob::RunMinibossLogic()
 {
-	/* Line 504: Alexander hops the same way (the boss sprites); the
-	 * splitting is not ported yet. */
-	RunBasicLogic();
+	if (m_isTouchingGround)
+	{
+		switch (State)
+		{
+		case STATE_MELEE_ENGAGE:
+		case STATE_PROJECTILE_ENGAGE:
+		case STATE_ENGAGE:
+		case STATE_WANDER:
+			if (!IsNeo)
+				RunLogicBlock(true, m_generalMiniBossLB, 45, 0, 0, 55);
+			break;
+		default:
+			break;
+		}
+	}
+	else
+	{
+		if (IsNeo)
+		{
+			AnimationDelay(1 / 10.0f);
+			RunLogicBlock(true, m_generalNeoLB, 100);
+		}
+	}
+}
+
+void EnemyObj_Blob::UpdateEnemy(GameTime *)
+{
+	/* EnemyObj_Blob.cs line 677: keep the air speed when the physics
+	 * landing zeroes it, and go back to idle when landing between
+	 * actions. */
+	const char *air = DifficultyType == MINIBOSS ? "EnemyBlobBossAir_Character" : "EnemyBlobAir_Character";
+	const char *idle = DifficultyType == MINIBOSS ? "EnemyBlobBossIdle_Character" : "EnemyBlobIdle_Character";
+	if (!m_isTouchingGround && IsWeightedFlag && CurrentSpeed() == 0 && SpriteName() == air)
+		CurrentSpeed(Speed);
+	if (!LogicActive() && m_isTouchingGround && SpriteName() != idle)
+	{
+		ChangeSprite(idle);
+		PlayAnimation(true);
+	}
+	if (!IsNeo) return;
+	/* The flying ones of the rematch keep apart */
+	for (EnemyObj *enemy : m_levelScreen->CurrentRoom()->EnemyList())
+		if (enemy != nullptr && enemy != this && enemy->Type == Type && CDGMath::DistanceBetweenPts(Position(), enemy->Position()) < 150)
+		{
+			const Vector2 seek = 2.0f * Position() - enemy->Position();
+			const float turn = CDGMath::WrapAngle(atan2f(seek.Y - Y(), seek.X - X()) - Orientation);
+			Orientation = CDGMath::WrapAngle(Orientation + fmaxf(-TurnSpeed, fminf(TurnSpeed, turn)));
+			Heading(Vector2(cosf(Orientation), sinf(Orientation)));
+		}
+}
+
+void EnemyObj_Blob::ChangeNeoStats(float blobSizeChange, float blobSpeedChange, int numHits)
+{
+	NumHits = numHits;
+	BlobSizeChange = blobSizeChange;
+	BlobSpeedChange = blobSpeedChange;
+}
+
+void EnemyObj_Blob::FlingAway(EnemyObj *enemy) const
+{
+	/* CreateBlob / CreateWizard: thrown away from the hero */
+	const float kx = (float) CDGMath::RandomInt(-500, -300), ky = (float) CDGMath::RandomInt(300, 700);
+	const Vector2 back = m_target->CurrentEnemyKnockBack();
+	enemy->Orientation = m_target->X() < X() ? 0 : (float) M_PI;
+	enemy->AccelerationX(enemy->AccelerationX() + (X() < m_target->X() ? -(back.X + kx) : back.X + kx));
+	enemy->AccelerationY(enemy->AccelerationY() - (back.Y + ky));
+	enemy->PlayAnimation(true);
+	enemy->GivesLichHealth = false;
+}
+
+void EnemyObj_Blob::Kill(bool giveXP)
+{
+	/* Part2 (line 846): with the last blob of the boss, its wizards */
+	if (DifficultyType == MINIBOSS && m_levelScreen != nullptr && m_levelScreen->CurrentRoom() != nullptr)
+	{
+		bool last = true;
+		for (EnemyObj *enemy : m_levelScreen->CurrentRoom()->EnemyList())
+			if (enemy != this && enemy->Type == Type && !enemy->IsKilled) last = false;
+		if (last)
+			for (EnemyObj *enemy : m_levelScreen->CurrentRoom()->EnemyList())
+				if (enemy != this && !enemy->NonKillable && !enemy->IsKilled && enemy->Type != Type) enemy->Kill(true);
+	}
+	EnemyObj::Kill(giveXP);
 }
 
 } // namespace RogueCastle
-
-void RogueCastle::EnemyObj_Blob::StartCooldownMove(int move)
-{
-	static const Action moves[3] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP };
-	StartAction(moves[move]);
-}

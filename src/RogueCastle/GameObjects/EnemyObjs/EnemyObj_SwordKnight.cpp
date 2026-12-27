@@ -1,5 +1,10 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_SwordKnight.cs. */
 #include "EnemyObj_SwordKnight.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -140,253 +145,213 @@ void EnemyObj_SwordKnight::InitializeOne(EnemyDifficulty difficulty)
 
 void EnemyObj_SwordKnight::InitializeEV()
 {
-	/* 14/11/75 basic, 40/30/30 advanced and expert, 100/0/0 miniboss */
-	{
-		static const int cd[4][3] = { {14, 11, 75}, {40, 30, 30}, {40, 30, 30}, {100, 0, 0} };
-		for (int i = 0; i < 3; i++) m_cooldownWeights[i] = cd[DifficultyType][i];
-	}
 	InitializeOne(DifficultyType);
 }
 
-void EnemyObj_SwordKnight::PickAction(const int *weights, int count, const Action *actions)
+void EnemyObj_SwordKnight::UpdateEnemy(GameTime *)
 {
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
+	if (SpriteName() == "EnemySwordKnightWalk_Character")
 	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
+		FrameSound(0, 1, "KnightWalk1", "KnightWalk2");
+		FrameSound(1, 6, "KnightWalk1", "KnightWalk2");
 	}
-	StartAction(actions[count - 1]);
 }
 
-void EnemyObj_SwordKnight::FireWave()
+bool EnemyObj_SwordKnight::InitializeLogic()
 {
-	/* The attackLS FireProjectileLogicAction: a wave from the sword
-	 * (SourceAnchor (60, 0)) in the facing direction. */
-	float facing = Flip() == SpriteEffects::FlipHorizontally ? -1.0f : 1.0f;
-	Vector2 heading(facing, 0);
-	m_levelScreen->FireProjectile("EnemySpearKnightWave_Sprite",
-	                              Position() + Vector2(60.0f * facing, 0), heading,
-	                              ProjectileSpeed, (int) ProjectileDamage,
-	                              ProjectileScale, false, this, 0, true);   /* CollidesWithTerrain (the C# ProjectileData) */
-}
-
-void EnemyObj_SwordKnight::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-	m_attackFiresWave = false;
-
-	switch (action)
+	LogicSet walkTowardsLS(this);
+	walkTowardsLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightWalk_Character", true, true));
+	walkTowardsLS.AddAction(MoveLogicAction(m_target, true));
+	walkTowardsLS.AddAction(DelayLogicAction(1));
+	LogicSet walkAwayLS(this);
+	walkAwayLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightWalk_Character", true, true));
+	walkAwayLS.AddAction(MoveLogicAction(m_target, false));
+	walkAwayLS.AddAction(DelayLogicAction(1));
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightIdle_Character", true, true));
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(0.5f));
+	LogicSet attackLS(this);
+	attackLS.AddAction(MoveLogicAction(m_target, true, 0));
+	attackLS.AddAction(LockFaceDirectionLogicAction(true));
+	attackLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightAttack_Character", false, false));
+	attackLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	attackLS.AddAction(DelayLogicAction(SlashDelay));
+	attackLS.AddAction(Play3DSoundLogicAction({ "SwordKnight_Attack_v02" }));
+	attackLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	attackLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightIdle_Character", false, false));
+	attackLS.AddAction(LockFaceDirectionLogicAction(false));
+	attackLS.Tag = LogicSetType_ATTACK;
+	LogicSet attackTripleLS(this);
+	attackTripleLS.AddAction(MoveLogicAction(m_target, true, 0));
+	attackTripleLS.AddAction(LockFaceDirectionLogicAction(true));
+	attackTripleLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightAttack_Character", false, false));
+	attackTripleLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	attackTripleLS.AddAction(DelayLogicAction(SlashTripleDelay));
+	attackTripleLS.AddAction(MoveDirectionLogicAction(TripleAttackSpeed));
+	attackTripleLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / 60.0f); }));
+	attackTripleLS.AddAction(Play3DSoundLogicAction({ "SwordKnight_Attack_v02" }));
+	attackTripleLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	attackTripleLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	attackTripleLS.AddAction(Play3DSoundLogicAction({ "SwordKnight_Attack_v02" }));
+	attackTripleLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	attackTripleLS.AddAction(MoveLogicAction(nullptr, true, 0));
+	attackTripleLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / EnemyEV::SwordKnight_Advanced_AnimationDelay); }));
+	attackTripleLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightIdle_Character", false, false));
+	attackTripleLS.AddAction(LockFaceDirectionLogicAction(false));
+	attackTripleLS.Tag = LogicSetType_ATTACK;
+	ProjectileData projData(this);
+	projData.SpriteName = "EnemySpearKnightWave_Sprite";
+	projData.SourceAnchor = Vector2(60, 0);
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = Damage;
+	projData.Angle = Vector2(0, 0);
+	projData.CollidesWithTerrain = true;
+	projData.Scale = ProjectileScale;
+	LogicSet attackAdvancedLS(this);
+	attackAdvancedLS.AddAction(MoveLogicAction(m_target, true, 0));
+	attackAdvancedLS.AddAction(LockFaceDirectionLogicAction(true));
+	attackAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightAttack_Character", false, false));
+	attackAdvancedLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	attackAdvancedLS.AddAction(DelayLogicAction(SlashDelay));
+	attackAdvancedLS.AddAction(Play3DSoundLogicAction({ "SpearKnightAttack1" }));
+	attackAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	attackAdvancedLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	attackAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightIdle_Character", false, false));
+	attackAdvancedLS.AddAction(LockFaceDirectionLogicAction(false));
+	attackAdvancedLS.Tag = LogicSetType_ATTACK;
+	LogicSet attackTripleExpertLS(this);
+	attackTripleExpertLS.AddAction(MoveLogicAction(m_target, true, 0));
+	attackTripleExpertLS.AddAction(LockFaceDirectionLogicAction(true));
+	attackTripleExpertLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightAttack_Character", false, false));
+	attackTripleExpertLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	attackTripleExpertLS.AddAction(DelayLogicAction(SlashTripleDelay));
+	attackTripleExpertLS.AddAction(MoveDirectionLogicAction(TripleAttackSpeed));
+	attackTripleExpertLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / 120.0f); }));
+	attackTripleExpertLS.AddAction(Play3DSoundLogicAction({ "SwordKnight_Attack_v02" }));
+	attackTripleExpertLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	attackTripleExpertLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightAttack_Character", false, false));
+	attackTripleExpertLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	attackTripleExpertLS.AddAction(Play3DSoundLogicAction({ "SwordKnight_Attack_v02" }));
+	attackTripleExpertLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	attackTripleExpertLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightAttack_Character", false, false));
+	attackTripleExpertLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	attackTripleExpertLS.AddAction(Play3DSoundLogicAction({ "SwordKnight_Attack_v02" }));
+	attackTripleExpertLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	attackTripleExpertLS.AddAction(MoveLogicAction(nullptr, true, 0));
+	attackTripleExpertLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / EnemyEV::SwordKnight_Advanced_AnimationDelay); }));
+	attackTripleExpertLS.AddAction(Play3DSoundLogicAction({ "SpearKnightAttack1" }));
+	attackTripleExpertLS.AddAction(FireProjectileLogicAction(projData));
+	attackTripleExpertLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	attackTripleExpertLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightIdle_Character", false, false));
+	attackTripleExpertLS.AddAction(LockFaceDirectionLogicAction(false));
+	attackTripleExpertLS.Tag = LogicSetType_ATTACK;
+	LogicSet attackExpertLS(this);
+	attackExpertLS.AddAction(MoveLogicAction(m_target, true, 0));
+	attackExpertLS.AddAction(LockFaceDirectionLogicAction(true));
+	attackExpertLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightAttack_Character", false, false));
+	attackExpertLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	attackExpertLS.AddAction(DelayLogicAction(SlashDelay));
+	attackExpertLS.AddAction(Play3DSoundLogicAction({ "SpearKnightAttack1" }));
+	attackExpertLS.AddAction(FireProjectileLogicAction(projData));
+	attackExpertLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	attackExpertLS.AddAction(ChangeSpriteLogicAction("EnemySwordKnightIdle_Character", false, false));
+	attackExpertLS.AddAction(LockFaceDirectionLogicAction(false));
+	attackExpertLS.Tag = LogicSetType_ATTACK;
+	m_generalBasicLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, attackLS);
+	m_generalAdvancedLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, attackLS, attackTripleLS);
+	m_generalExpertLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, attackLS, attackTripleExpertLS);
+	m_generalCooldownLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalCooldownLB });
+	switch (DifficultyType)
 	{
-	case ACTION_WALK_TOWARDS:
-	case ACTION_WALK_AWAY:
-		/* walkTowardsLS/walkAwayLS (lines 155, 161). */
-		ChangeSprite("EnemySwordKnightWalk_Character");
-		PlayAnimation(true);
-		HeadingX(m_target->X() >= X() ? (action == ACTION_WALK_TOWARDS ? 1 : -1)
-		                               : (action == ACTION_WALK_TOWARDS ? -1 : 1));
-		CurrentSpeed(Speed);
-		m_actionTimer = 1.0f;
+	case BASIC:
+		SetCooldownLogicBlock(m_generalCooldownLB, 14, 11, 75);
 		break;
-	case ACTION_WALK_STOP:
-		/* walkStopLS (line 165). */
-		ChangeSprite("EnemySwordKnightIdle_Character");
-		PlayAnimation(true);
-		CurrentSpeed(0);
-		m_actionTimer = 0.5f;
+	case ADVANCED:
+	case EXPERT:
+		SetCooldownLogicBlock(m_generalCooldownLB, 40, 30, 30);
 		break;
-	case ACTION_ATTACK:
-	case ACTION_ATTACK_TRIPLE:
-		/* attackLS (line 169) / attackTripleLS (line 177): face the
-		 * player and wind up. */
-		CurrentSpeed(0);
-		HeadingX(m_target->X() >= X() ? 1 : -1);
-		ChangeSprite("EnemySwordKnightAttack_Character");
-		PlayAnimation("Start", "Windup", false);
-		m_actionTimer = action == ACTION_ATTACK ? SlashDelay : SlashTripleDelay;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		/* Advanced/Expert slashes send the wave (lines 223, 254); the
-		 * Expert triple fires it after the dash (line 245). */
-		if (action == ACTION_ATTACK)
-			m_attackFiresWave = DifficultyType == ADVANCED || DifficultyType == EXPERT;
-		else
-			m_attackFiresWave = DifficultyType == EXPERT;
-		m_endPhase = action == ACTION_ATTACK ? 2 : 5;
+	case MINIBOSS:
+		SetCooldownLogicBlock(m_generalCooldownLB, 100, 0, 0);
 		break;
 	default:
 		break;
 	}
-}
-
-void EnemyObj_SwordKnight::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_ATTACK:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			if (m_attackFiresWave)
-				FireWave();
-			Audio::PlaySound("SwordKnight_Attack_v02");   /* EnemyObj_SwordKnight.cs line 250 */
-			PlayAnimation("Attack", "End", false);
-			m_actionPhase = 1;
-		}
-		else if (m_actionPhase == 1 && !IsAnimating())
-		{
-			ChangeSprite("EnemySwordKnightIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 2;
-		}
-		break;
-	case ACTION_ATTACK_TRIPLE:
-		/* attackTripleLS (line 177): wind up, dash with three fast
-		 * slashes, then the wave for the Expert (line 245). */
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			CurrentSpeed(TripleAttackSpeed);
-			AnimationDelay(1 / 60.0f);
-			PlayAnimation("Attack", "End", false);
-			m_actionPhase = 1;
-		}
-		else if (m_actionPhase >= 1 && m_actionPhase < 4 && !IsAnimating())
-		{
-			PlayAnimation(m_actionPhase % 2 == 1 ? "Start" : "Attack", "End", false);
-			m_actionPhase++;
-		}
-		else if (m_actionPhase == 4 && !IsAnimating())
-		{
-			CurrentSpeed(0);
-			AnimationDelay(1 / EnemyEV::SwordKnight_Advanced_AnimationDelay);
-			if (m_attackFiresWave)
-				FireWave();
-			ChangeSprite("EnemySwordKnightIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 5;
-		}
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_SwordKnight::UpdateEnemy(GameTime *gameTime)
-{
-	(void) gameTime;
-	UpdateAction();
+	return true;
 }
 
 void EnemyObj_SwordKnight::RunBasicLogic()
 {
-	/* EnemyObj_SwordKnight.cs line 300.
-	 * walkTowardsLS, walkAwayLS, walkStopLS, attackLS. */
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP, ACTION_ATTACK };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
-	{
-		static const int w[] = { 0, 0, 0, 100 };
-		PickAction(w, 4, acts);
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 0, 100);
 		break;
-	}
 	case STATE_PROJECTILE_ENGAGE:
 	case STATE_ENGAGE:
-	{
-		static const int w[] = { 15, 15, 70, 0 };
-		PickAction(w, 4, acts);
+		RunLogicBlock(true, m_generalBasicLB, 15, 15, 70, 0);
 		break;
-	}
-	default: /* WANDER */
-	{
-		static const int w[] = { 0, 0, 100, 0 };
-		PickAction(w, 4, acts);
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100, 0);
 		break;
-	}
+	default:
+		break;
 	}
 }
 
 void EnemyObj_SwordKnight::RunAdvancedLogic()
 {
-	/* Line 322: the Advanced slash sends the wave; MELEE mixes in the
-	 * triple attack (65/35, line 328). */
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP,
-	                               ACTION_ATTACK, ACTION_ATTACK_TRIPLE };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
-	{
-		static const int w[] = { 0, 0, 0, 65, 35 };
-		PickAction(w, 5, acts);
+		RunLogicBlock(true, m_generalAdvancedLB, 0, 0, 0, 65, 35);
 		break;
-	}
 	case STATE_PROJECTILE_ENGAGE:
 	case STATE_ENGAGE:
-	{
-		static const int w[] = { 60, 20, 20, 0, 0 };
-		PickAction(w, 5, acts);
+		RunLogicBlock(true, m_generalAdvancedLB, 60, 20, 20, 0, 0);
 		break;
-	}
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalAdvancedLB, 0, 0, 100, 0, 0);
+		break;
 	default:
-	{
-		static const int w[] = { 0, 0, 100, 0, 0 };
-		PickAction(w, 5, acts);
 		break;
-	}
 	}
 }
 
 void EnemyObj_SwordKnight::RunExpertLogic()
 {
-	/* Line 343: the Expert triple dashes and then fires the wave
-	 * (62/38, line 348). */
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP,
-	                               ACTION_ATTACK, ACTION_ATTACK_TRIPLE };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
-	{
-		static const int w[] = { 0, 0, 0, 62, 38 };
-		PickAction(w, 5, acts);
+		RunLogicBlock(true, m_generalExpertLB, 0, 0, 0, 62, 38);
 		break;
-	}
 	case STATE_PROJECTILE_ENGAGE:
 	case STATE_ENGAGE:
-	{
-		static const int w[] = { 60, 20, 20, 0, 0 };
-		PickAction(w, 5, acts);
+		RunLogicBlock(true, m_generalBasicLB, 60, 20, 20, 0);
 		break;
-	}
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100, 0);
+		break;
 	default:
-	{
-		static const int w[] = { 0, 0, 100, 0, 0 };
-		PickAction(w, 5, acts);
 		break;
-	}
 	}
 }
 
 void EnemyObj_SwordKnight::RunMinibossLogic()
 {
-	/* Line 365: the miniboss only walks towards the player. */
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP, ACTION_ATTACK };
-	static const int w[] = { 100, 0, 0, 0 };
-	PickAction(w, 4, acts);
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 100, 0, 0, 0);
+		break;
+	default:
+		break;
+	}
 }
 
 } // namespace RogueCastle
-
-void RogueCastle::EnemyObj_SwordKnight::StartCooldownMove(int move)
-{
-	static const Action moves[3] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP };
-	StartAction(moves[move]);
-}

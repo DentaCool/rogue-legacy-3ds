@@ -1,5 +1,11 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Chicken.cs. */
 #include "EnemyObj_Chicken.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../../Screens/ProceduralLevelScreen.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -10,15 +16,11 @@ namespace RogueCastle
 
 using namespace DS2DEngine;
 
-static float RandRange(float a, float b)
-{
-	return a + (b - a) * ((float) rand() / (float) RAND_MAX);
-}
-
 EnemyObj_Chicken::EnemyObj_Chicken(PlayerObj *target, EnemyDifficulty difficulty)
 	: EnemyObj("EnemyChickenRun_Character", target, difficulty)
 {
 	Type = EnemyType::Chicken;
+	LockFlip = true;
 }
 
 /* The difficulty blocks of InitializeEV only differ by their EV names
@@ -145,57 +147,80 @@ void EnemyObj_Chicken::InitializeOne(EnemyDifficulty difficulty)
 void EnemyObj_Chicken::InitializeEV()
 {
 	InitializeOne(DifficultyType);
+	IsWeightedFlag = true;   /* EnemyObj_Chicken.cs line 176 */
 }
 
-void EnemyObj_Chicken::PickAction(const int *weights, int count, const Action *actions)
+bool EnemyObj_Chicken::InitializeLogic()
 {
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
-	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
-	}
-	StartAction(actions[count - 1]);
-}
-
-void EnemyObj_Chicken::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-
-	/* walkLeftLS/walkRightLS (lines 182, 187): run in the flipped
-	 * direction for half a second to a second. */
-	ChangeSprite("EnemyChickenRun_Character");
-	PlayAnimation(true);
-	if (action == ACTION_RUN_LEFT)
-	{
-		Flip(SpriteEffects::FlipHorizontally);
-		Heading(Vector2(-1, 0));
-	}
-	else
-	{
-		Flip(SpriteEffects::None);
-		Heading(Vector2(1, 0));
-	}
-	CurrentSpeed(Speed);
-	m_actionTimer = RandRange(0.5f, 1.0f);
+	LogicSet walkLeftLS(this);
+	walkLeftLS.AddAction(ChangeSpriteLogicAction("EnemyChickenRun_Character", true, true));
+	walkLeftLS.AddAction(RunFunctionLogicAction([this] { Flip(SpriteEffects::FlipHorizontally); }));
+	walkLeftLS.AddAction(MoveDirectionLogicAction());
+	walkLeftLS.AddAction(DelayLogicAction(0.5f, 1.0f));
+	LogicSet walkRightLS(this);
+	walkRightLS.AddAction(ChangeSpriteLogicAction("EnemyChickenRun_Character", true, true));
+	walkRightLS.AddAction(RunFunctionLogicAction([this] { Flip(SpriteEffects::None); }));
+	walkRightLS.AddAction(MoveDirectionLogicAction());
+	walkRightLS.AddAction(DelayLogicAction(0.5f, 1.0f));
+	m_generalBasicLB.AddLogicSet(walkLeftLS, walkRightLS);
+	AddLogicBlocks({ &m_generalBasicLB });
+	return true;
 }
 
 void EnemyObj_Chicken::RunBasicLogic()
 {
-	/* EnemyObj_Chicken.cs line 167: 50/50 left or right, whatever the
-	 * state. */
-	static const Action acts[] = { ACTION_RUN_LEFT, ACTION_RUN_RIGHT };
-	static const int w[] = { 50, 50 };
-	PickAction(w, 2, acts);
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		RunLogicBlock(true, m_generalBasicLB, 50, 50);
+		break;
+	}
+}
+
+void EnemyObj_Chicken::RunAdvancedLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		RunLogicBlock(true, m_generalBasicLB, 50, 50);
+		break;
+	}
+}
+
+void EnemyObj_Chicken::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		RunLogicBlock(true, m_generalBasicLB, 50, 50);
+		break;
+	}
+}
+
+void EnemyObj_Chicken::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		RunLogicBlock(true, m_generalBasicLB, 50, 50);
+		break;
+	}
 }
 
 } // namespace RogueCastle

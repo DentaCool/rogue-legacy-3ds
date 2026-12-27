@@ -30,6 +30,7 @@ FairyChestObj::FairyChestObj()
 	m_lockSprite = new SpriteObj("Chest4Unlock_Sprite");
 	m_errorSprite = new SpriteObj("CancelIcon_Sprite");
 	m_errorSprite->Visible(false);
+	m_lockSprite->StopAnimation();   /* closed until the condition is met */
 	SetChestType(CT::Fairy);
 }
 
@@ -53,8 +54,9 @@ void FairyChestObj::SetChestUnlocked()
 	    && m_conditionType != ChestConditionType::InvisibleChest)
 		m_levelScreen->ObjectiveComplete();
 	State = STATE_FREE;
-	m_lockSprite->Visible(false);
-	m_lockSprite->Opacity(0);
+	m_lockSprite->AnimationDelay(1 / 30.0f);
+	m_lockSprite->PlayAnimation(false);   /* the lock springs open, then fades */
+	m_unlockTime = 0;
 }
 
 void FairyChestObj::SetChestFailed()
@@ -66,7 +68,8 @@ void FairyChestObj::SetChestFailed()
 	State = STATE_FAILED;
 	Audio::PlaySound("FairyChest_Fail");
 	m_errorSprite->Visible(true);
-	m_errorSprite->Opacity(1);
+	m_errorSprite->Opacity(0);
+	m_failTime = 0;   /* shrinks from 1 to 0.5 as it shows */
 	m_errorSprite->X(X());
 	m_errorSprite->Y(Y() - Bounds().Height * 0.5f);
 }
@@ -84,6 +87,32 @@ void FairyChestObj::ForceOpen()
 void FairyChestObj::Update(GameTime *gameTime)
 {
 	ChestObj::Update(gameTime);
+	const float elapsed = (float) gameTime->ElapsedGameTime;
+	if (m_unlockTime >= 0 && m_lockSprite->Visible())
+	{
+		m_unlockTime += elapsed;
+		m_lockSprite->Opacity(m_unlockTime < 0.1f ? 1 : 1 - (m_unlockTime - 0.1f) / 0.2f);
+		if (m_unlockTime >= 0.3f) m_lockSprite->Visible(false);
+	}
+	if (m_failTime >= 0 && m_failTime < 0.5f)
+	{
+		m_failTime += elapsed;
+		float t = m_failTime < 0.5f ? m_failTime / 0.5f : 1;
+		t *= t;   /* Quad.EaseIn */
+		m_errorSprite->Opacity(t);
+		m_errorSprite->Scale(Vector2(1 - 0.5f * t, 1 - 0.5f * t));
+	}
+	/* FairyChestObj.cs line 144: a closed one sparkles, seen or not */
+	if (!IsOpen() && m_levelScreen != nullptr)
+	{
+		m_sparkleCounter -= elapsed;
+		if (m_sparkleCounter <= 0)
+		{
+			m_sparkleCounter = 1;
+			for (int i = 0; i < 2; i++)
+				m_levelScreen->Effects().DisplayChestSparkleEffect(Vector2(X(), Y() - Bounds().Height * 0.5f), i * 0.5f);
+		}
+	}
 	/* The C# checks the conditions from Draw; the port checks them from
 	 * the level update (same frame rule, see FairyChestObj.cs line 140). */
 	if (State == STATE_LOCKED && m_levelScreen != nullptr)
@@ -103,7 +132,7 @@ void FairyChestObj::Update(GameTime *gameTime)
 			for (const Dialogue::Entry &e : Dialogue::ENTRIES)
 				if (strcmp(e.name, key) == 0 && e.count > 0)
 				{
-					desc = Text::Loc::Get(e.pages[0].speaker);
+					desc = Text::Loc::Get(e.pages[0].text);
 					break;
 				}
 			m_levelScreen->UpdateObjectiveProgress(
@@ -152,8 +181,14 @@ void FairyChestObj::OpenChest(ProceduralLevelScreen *level, PlayerObj *player)
 
 void FairyChestObj::Draw(Camera2D *camera)
 {
-	/* FairyChestObj.cs line 138 (Draw). The sparkle effect and the
-	 * countdown text (ReachIn5Seconds) are TODOs; the timer still runs. */
+	/* FairyChestObj.cs line 138 (Draw) */
+	if (!IsOpen() && State == STATE_LOCKED && m_conditionType == ChestConditionType::ReachIn5Seconds && m_levelScreen != nullptr
+	    && Bounds().Intersects(camera->Bounds()))
+	{
+		char seconds[16];
+		snprintf(seconds, sizeof(seconds), "%d", (int) Timer + 1);
+		m_levelScreen->DrawWorldText(camera, seconds, X(), Y() - 110);
+	}
 	if (m_conditionType != ChestConditionType::InvisibleChest || IsOpen())
 	{
 		ChestObj::Draw(camera);

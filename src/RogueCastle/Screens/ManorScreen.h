@@ -33,9 +33,11 @@ namespace RogueCastle
 	private:
 		Save::GameState *m_state = nullptr;
 		DS2DEngine::Camera2D m_camera;
+		DS2DEngine::Camera2D m_screen;   // the title does not follow the camera
 		DS2DEngine::ObjContainer *m_manor = nullptr;
 		std::vector<DS2DEngine::SpriteObj *> m_icons; // one per Skills::SKILLS entry
 		DS2DEngine::SpriteObj *m_halo = nullptr;
+		DS2DEngine::SpriteObj *m_sky = nullptr, *m_title = nullptr, *m_clouds[5] = {};
 		Text::Font m_font, m_titleFont;
 		int m_x = 0, m_y = 0;          // selected grid cell (column, row)
 		double m_flash = 0;            // "not enough gold" feedback

@@ -28,7 +28,7 @@ namespace Text
 		// e.g. Load("assets", "Junicode")
 		bool Load(const char *assetsDir, const char *name);
 		void Free();
-		bool Loaded() const { return sheet.px != nullptr; }
+		bool Loaded() const { return sheet != nullptr; }
 
 		int LineSpacing() const { return lineSpacing; }
 		// Size of a UTF-8 string at scale 1, in font pixels (MeasureString)
@@ -40,20 +40,21 @@ namespace Text
 		// Draws a UTF-8 string with its top-left (or top-centre/right) at
 		// screen position (x, y). colour is 0xAARRGGBB (alpha = opacity).
 		void Draw(uint32_t *frame, const char *utf8, float x, float y, float scale = 1.0f,
-			uint32_t colour = 0xFFFFFFFFu, Align align = Align::Left) const;
+			uint32_t colour = 0xFFFFFFFFu, Align align = Align::Left, bool outline = false) const;
 		// Draws with an outline (TextObj.OutlineWidth): the text in
 		// outlineColour at the 8 surrounding offsets, then the text itself
 		void DrawOutlined(uint32_t *frame, const char *utf8, float x, float y, float scale, uint32_t colour,
 			uint32_t outlineColour, int outlineWidth = 1, Align align = Align::Left) const;
 
 	private:
-		Texture sheet = {};
+		const Texture *sheet = nullptr;    // pixels shared between the fonts of one sheet
+		std::string sheetPath;
 		int lineSpacing = 0;
 		float spacing = 0;
 		uint32_t defaultChar = 0;
 		std::vector<Glyph> glyphs;         // sorted by code
 		const Glyph *Find(uint32_t code) const;
-		void DrawLine(uint32_t *frame, const char *s, const char *end, float x, float y, float scale, uint32_t colour) const;
+		void DrawLine(uint32_t *frame, const char *s, const char *end, float x, float y, float scale, uint32_t colour, bool outline) const;
 		float LineWidth(const char *s, const char *end) const;
 	};
 

@@ -1,5 +1,10 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Fairy.cs. */
 #include "EnemyObj_Fairy.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -13,11 +18,6 @@ namespace RogueCastle
 using namespace DS2DEngine;
 
 static const float PI = 3.14159265358979323846f;
-
-static float RandRange(float a, float b)
-{
-	return a + (b - a) * ((float) rand() / (float) RAND_MAX);
-}
 
 EnemyObj_Fairy::EnemyObj_Fairy(PlayerObj *target, EnemyDifficulty difficulty)
 	: EnemyObj("EnemyFairyGhostIdle_Character", target, difficulty)
@@ -49,10 +49,8 @@ void EnemyObj_Fairy::InitializeOne(EnemyDifficulty difficulty)
 		CanFallOffLedges = EnemyEV::Fairy_Miniboss_CanFallOffLedges;
 		CanBeKnockedBack = EnemyEV::Fairy_Miniboss_CanBeKnockedBack;
 		IsWeightedFlag = EnemyEV::Fairy_Miniboss_IsWeighted;
-		Scale(Vector2(EnemyEV::Fairy_Miniboss_Scale.X, EnemyEV::Fairy_Miniboss_Scale.Y));
-		ProjectileScale = Vector2(EnemyEV::Fairy_Miniboss_ProjectileScale.X, EnemyEV::Fairy_Miniboss_ProjectileScale.Y);
-		if (NumChildren() > 0)
-			GetChildAt(0)->TextureColor(Color(EnemyEV::Fairy_Miniboss_Tint.R, EnemyEV::Fairy_Miniboss_Tint.G, EnemyEV::Fairy_Miniboss_Tint.B));
+		Scale(Vector2(2.5f, 2.5f));   /* line 115: not the EV ones, nor the tint */
+		ProjectileScale = Vector2(2, 2);
 		MeleeRadius = EnemyEV::Fairy_Miniboss_MeleeRadius;
 		ProjectileRadius = EnemyEV::Fairy_Miniboss_ProjectileRadius;
 		EngageRadius = EnemyEV::Fairy_Miniboss_EngageRadius;
@@ -149,126 +147,7 @@ void EnemyObj_Fairy::InitializeOne(EnemyDifficulty difficulty)
 
 void EnemyObj_Fairy::InitializeEV()
 {
-	m_cooldownWeights[0] = 70; m_cooldownWeights[1] = 30; m_cooldownWeights[2] = 0;
 	InitializeOne(DifficultyType);
-}
-
-void EnemyObj_Fairy::PickAction(const int *weights, int count, const Action *actions)
-{
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
-	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
-	}
-	StartAction(actions[count - 1]);
-}
-
-void EnemyObj_Fairy::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_CHASE:
-		/* walkTowardsLS (line 174): fly at the player. */
-		ChangeSprite("EnemyFairyGhostMove_Character");
-		PlayAnimation(true);
-		CurrentSpeed(Speed);
-		m_actionTimer = 1.0f;
-		break;
-	case ACTION_AWAY:
-		/* walkAwayLS (line 178): fly away from the player. */
-		ChangeSprite("EnemyFairyGhostIdle_Character");
-		PlayAnimation(true);
-		{
-			float dx = X() - m_target->X();
-			float dy = Y() - m_target->Y();
-			float len = sqrtf(dx * dx + dy * dy);
-			if (len > 1)
-				Heading(Vector2(dx / len, dy / len));
-		}
-		CurrentSpeed(Speed);
-		m_actionTimer = 0.5f;
-		break;
-	case ACTION_STOP:
-		/* walkStopLS (line 181). */
-		ChangeSprite("EnemyFairyGhostIdle_Character");
-		PlayAnimation(true);
-		CurrentSpeed(0);
-		m_actionTimer = RandRange(0.5f, 0.75f);
-		break;
-	case ACTION_FIRE:
-		/* fireProjectilesLS (line 184): the windup, the four-way
-		 * spread, the recovery. */
-		CurrentSpeed(0);
-		ChangeSprite("EnemyFairyGhostShoot_Character");
-		PlayAnimation("Start", "Windup", false);
-		m_actionTimer = AttackDelay;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Fairy::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_CHASE:
-		/* Re-aim at the player (ChaseLogicAction). */
-		if (m_actionTimer <= 0)
-			CurrentSpeed(0);
-		else
-		{
-			float dx = m_target->X() - X();
-			float dy = m_target->Y() - Y();
-			float len = sqrtf(dx * dx + dy * dy);
-			if (len > 1)
-				Heading(Vector2(dx / len, dy / len));
-		}
-		break;
-	case ACTION_FIRE:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			/* ThrowFourProjectiles (line 349): the four directions. */
-			static const float angles[4] = { 0, 90, 180, -90 };
-			const char *sprite = "GhostProjectile_Sprite";
-			for (int i = 0; i < 4; i++)
-			{
-				float rad = angles[i] * PI / 180.0f;
-				m_levelScreen->FireProjectile(sprite, Position(),
-				                              Vector2(cosf(rad), sinf(rad)),
-				                              ProjectileSpeed, (int) ProjectileDamage,
-				                              ProjectileScale, false, this);
-			}
-			PlayAnimation("Attack", "End", false);
-			m_actionPhase = 1;
-		}
-		else if (m_actionPhase == 1 && !IsAnimating())
-		{
-			ChangeSprite("EnemyFairyGhostIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 2;
-			m_actionTimer = 0.25f;
-		}
-		break;
-	default:
-		break;
-	}
 }
 
 void EnemyObj_Fairy::CreateFairy(EnemyDifficulty difficulty)
@@ -286,7 +165,8 @@ void EnemyObj_Fairy::CreateFairy(EnemyDifficulty difficulty)
 	fairy->GivesLichHealth = false;
 	/* CreateFairy: it flies away from the hero (Orientation 0/180) */
 	if (m_target != nullptr)
-		fairy->Heading(Vector2(m_target->X() < fairy->X() ? 1.0f : -1.0f, 0.0f));
+		fairy->Orientation = m_target->X() < fairy->X() ? 0 : (float) M_PI;
+	fairy->PlayAnimation(true);
 }
 
 void EnemyObj_Fairy::UpdateEnemy(GameTime *gameTime)
@@ -303,6 +183,7 @@ void EnemyObj_Fairy::UpdateEnemy(GameTime *gameTime)
 			m_summonCounter -= elapsed;
 			if (m_summonCounter <= 0)
 			{
+				if (IsNeo) m_summonTimer = m_summonTimerNeo;
 				m_summonCounter = m_summonTimer;
 				m_numHits--;
 				int active = m_numSummons + 2;   /* summon blocked while it reads over */
@@ -312,7 +193,7 @@ void EnemyObj_Fairy::UpdateEnemy(GameTime *gameTime)
 				{
 					/* New Game+ (TimesCastleBeaten > 0): advanced fairies */
 					EnemyDifficulty diff = m_levelScreen != nullptr
-					    && m_levelScreen->TimesCastleBeaten() > 0 ? ADVANCED : BASIC;
+					    && m_levelScreen->TimesCastleBeaten() > 0 && !IsNeo ? ADVANCED : BASIC;
 					CreateFairy(diff);
 					CreateFairy(diff);
 					m_numHits = 1;
@@ -331,37 +212,271 @@ void EnemyObj_Fairy::UpdateEnemy(GameTime *gameTime)
 		}
 	}
 
-	UpdateAction();
-	(void) elapsed;
+}
+
+bool EnemyObj_Fairy::InitializeLogic()
+{
+	LogicSet walkTowardsLS(this);
+	walkTowardsLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostMove_Character", true, true));
+	walkTowardsLS.AddAction(Play3DSoundLogicAction({ "FairyMove1", "FairyMove2", "FairyMove3" }));
+	walkTowardsLS.AddAction(ChaseLogicAction(m_target, true, 1.0f));
+	LogicSet walkAwayLS(this);
+	walkAwayLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostIdle_Character", true, true));
+	walkAwayLS.AddAction(ChaseLogicAction(m_target, false, 0.5f));
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(0.5f, 0.75f));
+	LogicSet fireProjectilesLS(this);
+	fireProjectilesLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostIdle_Character", true, true));
+	fireProjectilesLS.AddAction(MoveLogicAction(m_target, true, 0));
+	fireProjectilesLS.AddAction(LockFaceDirectionLogicAction(true));
+	fireProjectilesLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostShoot_Character", false, false));
+	fireProjectilesLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	fireProjectilesLS.AddAction(DelayLogicAction(AttackDelay));
+	fireProjectilesLS.AddAction(RunFunctionLogicAction([this] { ThrowFourProjectiles(false); }));
+	fireProjectilesLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	fireProjectilesLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostIdle_Character", true, true));
+	fireProjectilesLS.AddAction(DelayLogicAction(0.25f));
+	fireProjectilesLS.AddAction(LockFaceDirectionLogicAction(false));
+	fireProjectilesLS.Tag = LogicSetType_ATTACK;
+	LogicSet fireProjectilesAdvancedLS(this);
+	fireProjectilesAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostIdle_Character", true, true));
+	fireProjectilesAdvancedLS.AddAction(MoveLogicAction(m_target, true, 0));
+	fireProjectilesAdvancedLS.AddAction(LockFaceDirectionLogicAction(true));
+	fireProjectilesAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostShoot_Character", false, false));
+	fireProjectilesAdvancedLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	fireProjectilesAdvancedLS.AddAction(DelayLogicAction(AttackDelay));
+	fireProjectilesAdvancedLS.AddAction(RunFunctionLogicAction([this] { ThrowFourProjectiles(false); }));
+	fireProjectilesAdvancedLS.AddAction(DelayLogicAction(0.15f));
+	fireProjectilesAdvancedLS.AddAction(RunFunctionLogicAction([this] { ThrowFourProjectiles(false); }));
+	fireProjectilesAdvancedLS.AddAction(DelayLogicAction(0.15f));
+	fireProjectilesAdvancedLS.AddAction(RunFunctionLogicAction([this] { ThrowFourProjectiles(false); }));
+	fireProjectilesAdvancedLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	fireProjectilesAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostIdle_Character", true, true));
+	fireProjectilesAdvancedLS.AddAction(DelayLogicAction(0.25f));
+	fireProjectilesAdvancedLS.AddAction(LockFaceDirectionLogicAction(false));
+	fireProjectilesAdvancedLS.Tag = LogicSetType_ATTACK;
+	LogicSet fireProjectilesExpertLS(this);
+	fireProjectilesExpertLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostIdle_Character", true, true));
+	fireProjectilesExpertLS.AddAction(MoveLogicAction(m_target, true, 0));
+	fireProjectilesExpertLS.AddAction(LockFaceDirectionLogicAction(true));
+	fireProjectilesExpertLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostShoot_Character", false, false));
+	fireProjectilesExpertLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	fireProjectilesExpertLS.AddAction(DelayLogicAction(AttackDelay));
+	ThrowEightProjectiles(fireProjectilesExpertLS);
+	fireProjectilesExpertLS.AddAction(DelayLogicAction(0.25f));
+	ThrowEightProjectiles(fireProjectilesExpertLS);
+	fireProjectilesExpertLS.AddAction(DelayLogicAction(0.25f));
+	ThrowEightProjectiles(fireProjectilesExpertLS);
+	fireProjectilesExpertLS.AddAction(DelayLogicAction(0.25f));
+	ThrowEightProjectiles(fireProjectilesExpertLS);
+	fireProjectilesExpertLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	fireProjectilesExpertLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostIdle_Character", true, true));
+	fireProjectilesExpertLS.AddAction(DelayLogicAction(0.25f));
+	fireProjectilesExpertLS.AddAction(LockFaceDirectionLogicAction(false));
+	fireProjectilesExpertLS.Tag = LogicSetType_ATTACK;
+	LogicSet walkTowardsMinibossLS(this);
+	walkTowardsMinibossLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostBossMove_Character", true, true));
+	walkTowardsMinibossLS.AddAction(Play3DSoundLogicAction({ "FairyMove1", "FairyMove2", "FairyMove3" }));
+	walkTowardsMinibossLS.AddAction(ChaseLogicAction(m_target, true, 1.0f));
+	LogicSet walkAwayMinibossLS(this);
+	walkAwayMinibossLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostBossIdle_Character", true, true));
+	walkAwayMinibossLS.AddAction(ChaseLogicAction(m_target, false, 0.5f));
+	LogicSet walkStopMinibossLS(this);
+	walkStopMinibossLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopMinibossLS.AddAction(DelayLogicAction(0.5f, 0.75f));
+	LogicSet fireProjectilesMinibossLS(this);
+	fireProjectilesMinibossLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostBossIdle_Character", true, true));
+	fireProjectilesMinibossLS.AddAction(MoveLogicAction(m_target, true, 0));
+	fireProjectilesMinibossLS.AddAction(LockFaceDirectionLogicAction(true));
+	fireProjectilesMinibossLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostBossShoot_Character", false, false));
+	fireProjectilesMinibossLS.AddAction(PlayAnimationLogicAction("Start", "Windup", false));
+	fireProjectilesMinibossLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostBossIdle_Character", true, true));
+	fireProjectilesMinibossLS.AddAction(DelayLogicAction(AttackDelay));
+	fireProjectilesMinibossLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostBossShoot_Character", false, false));
+	fireProjectilesMinibossLS.AddAction(PlayAnimationLogicAction("Attack", "End", false));
+	fireProjectilesMinibossLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostBossMove_Character", true, true));
+	fireProjectilesMinibossLS.AddAction(RunFunctionLogicAction([this] { ThrowFourProjectiles(true); }));
+	fireProjectilesMinibossLS.AddAction(DelayLogicAction(0.25f));
+	fireProjectilesMinibossLS.AddAction(RunFunctionLogicAction([this] { ThrowFourProjectiles(true); }));
+	fireProjectilesMinibossLS.AddAction(DelayLogicAction(0.25f));
+	fireProjectilesMinibossLS.AddAction(RunFunctionLogicAction([this] { ThrowFourProjectiles(true); }));
+	fireProjectilesMinibossLS.AddAction(DelayLogicAction(0.25f));
+	fireProjectilesMinibossLS.AddAction(RunFunctionLogicAction([this] { ThrowFourProjectiles(true); }));
+	fireProjectilesMinibossLS.AddAction(DelayLogicAction(0.25f));
+	fireProjectilesMinibossLS.AddAction(RunFunctionLogicAction([this] { ThrowFourProjectiles(true); }));
+	fireProjectilesMinibossLS.AddAction(DelayLogicAction(0.25f));
+	fireProjectilesMinibossLS.AddAction(RunFunctionLogicAction([this] { ThrowFourProjectiles(true); }));
+	fireProjectilesMinibossLS.AddAction(ChangeSpriteLogicAction("EnemyFairyGhostBossIdle_Character", true, true));
+	fireProjectilesMinibossLS.AddAction(DelayLogicAction(0.25f));
+	fireProjectilesMinibossLS.AddAction(LockFaceDirectionLogicAction(false));
+	fireProjectilesMinibossLS.Tag = LogicSetType_ATTACK;
+	m_generalBasicLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, fireProjectilesLS);
+	m_generalAdvancedLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, fireProjectilesAdvancedLS);
+	m_generalExpertLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, fireProjectilesExpertLS);
+	m_generalMiniBossLB.AddLogicSet(walkTowardsMinibossLS, walkAwayMinibossLS, walkStopMinibossLS, fireProjectilesMinibossLS);
+	m_generalNeoLB.AddLogicSet(walkTowardsMinibossLS, walkAwayMinibossLS, walkStopMinibossLS, fireProjectilesMinibossLS);
+	if (DifficultyType == MINIBOSS)
+		m_generalCooldownLB.AddLogicSet(walkTowardsMinibossLS, walkAwayMinibossLS, walkStopMinibossLS);
+	else
+		m_generalCooldownLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalMiniBossLB, &m_generalCooldownLB, &m_generalNeoLB });
+	SetCooldownLogicBlock(m_generalCooldownLB, 70, 30, 0);
+	return true;
+}
+
+void EnemyObj_Fairy::ThrowFourProjectiles(bool useBossProjectile)
+{
+	ProjectileData projData(this);
+	projData.SpriteName = "GhostProjectile_Sprite";
+	projData.SourceAnchor = Vector2();
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = Damage;
+	projData.Angle = Vector2(0, 0);
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
+	if (useBossProjectile)
+		projData.SpriteName = "GhostProjectileBoss_Sprite";
+	if (DifficultyType == MINIBOSS)
+		Sound({ "Boss_Flameskull_Roar_01", "Boss_Flameskull_Roar_02", "Boss_Flameskull_Roar_03" });
+	else
+		Sound({ "FairyAttack1" });
+	m_levelScreen->FireProjectile(projData);
+	projData.Angle = Vector2(90, 90);
+	m_levelScreen->FireProjectile(projData);
+	projData.Angle = Vector2(180, 180);
+	m_levelScreen->FireProjectile(projData);
+	projData.Angle = Vector2(-90, -90);
+	m_levelScreen->FireProjectile(projData);
+}
+
+void EnemyObj_Fairy::ThrowEightProjectiles(LogicSet &ls)
+{
+	ProjectileData projData(this);
+	projData.SpriteName = "GhostProjectile_Sprite";
+	projData.SourceAnchor = Vector2();
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = Damage;
+	projData.Angle = Vector2(0, 0);
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
+	ls.AddAction(Play3DSoundLogicAction({ "FairyAttack1" }));
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(90, 90);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(180, 180);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-90, -90);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	ls.AddAction(DelayLogicAction(0.125f));
+	ls.AddAction(Play3DSoundLogicAction({ "FairyAttack1" }));
+	projData.Angle = Vector2(135, 135);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(45, 45);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-45, -45);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-135, -135);
+	ls.AddAction(FireProjectileLogicAction(projData));
 }
 
 void EnemyObj_Fairy::RunBasicLogic()
 {
-	/* EnemyObj_Fairy.cs line 468.
-	 * walkTowardsLS, walkAwayLS, walkStopLS, fireProjectilesLS. */
-	static const Action acts[] = { ACTION_CHASE, ACTION_AWAY, ACTION_STOP, ACTION_FIRE };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
-	{
-		static const int w[] = { 50, 10, 0, 40 };
-		PickAction(w, 4, acts);
+		RunLogicBlock(true, m_generalBasicLB, 50, 10, 0, 40);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 100, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100, 0);
+		break;
+	default:
 		break;
 	}
+}
+
+void EnemyObj_Fairy::RunAdvancedLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalAdvancedLB, 50, 10, 0, 40);
+		break;
 	case STATE_ENGAGE:
-		StartAction(ACTION_CHASE);
+		RunLogicBlock(true, m_generalAdvancedLB, 100, 0, 0, 0);
 		break;
-	default: /* WANDER */
-		StartAction(ACTION_STOP);
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalAdvancedLB, 0, 0, 100, 0);
 		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Fairy::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalExpertLB, 50, 10, 0, 40);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalExpertLB, 100, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalExpertLB, 0, 0, 100, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Fairy::RunMinibossLogic()
+{
+	if (!IsNeo)
+	{
+		switch (State)
+		{
+		case STATE_MELEE_ENGAGE:
+		case STATE_PROJECTILE_ENGAGE:
+			RunLogicBlock(true, m_generalMiniBossLB, 50, 10, 0, 40);
+			break;
+		case STATE_ENGAGE:
+			RunLogicBlock(true, m_generalMiniBossLB, 100, 0, 0, 0);
+			break;
+		case STATE_WANDER:
+			RunLogicBlock(true, m_generalMiniBossLB, 80, 20, 0, 0);
+			break;
+		default:
+			break;
+		}
+	}
+	else
+	{
+		switch (State)
+		{
+		case STATE_MELEE_ENGAGE:
+		case STATE_PROJECTILE_ENGAGE:
+			RunLogicBlock(true, m_generalNeoLB, 50, 10, 0, 40);
+			break;
+		case STATE_ENGAGE:
+			RunLogicBlock(true, m_generalNeoLB, 100, 0, 0, 0);
+			break;
+		case STATE_WANDER:
+			RunLogicBlock(true, m_generalNeoLB, 80, 20, 0, 0);
+			break;
+		default:
+			break;
+		}
 	}
 }
 
 } // namespace RogueCastle
-
-void RogueCastle::EnemyObj_Fairy::StartCooldownMove(int move)
-{
-	static const Action moves[3] = { ACTION_CHASE, ACTION_AWAY, ACTION_STOP };
-	StartAction(moves[move]);
-}

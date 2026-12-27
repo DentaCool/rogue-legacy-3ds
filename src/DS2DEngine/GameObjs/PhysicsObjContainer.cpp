@@ -53,6 +53,8 @@ void PhysicsObjContainer::UpdateCollisionBoxes()
 		{
 			physObj->UpdateCollisionBoxes();
 			Rectangle tb = physObj->TerrainBounds();
+			if (tb.Width == 0)
+				continue;   /* a part without a terrain box (PhysicsObj::UpdateCollisionBoxes) */
 			if (tb.Left() < leftBound)
 				leftBound = tb.Left();
 			if (tb.Right() > rightBound)
@@ -64,14 +66,12 @@ void PhysicsObjContainer::UpdateCollisionBoxes()
 		}
 	}
 
-	bounds.X = leftBound;
-	bounds.Y = topBound;
-	bounds.Width = rightBound - leftBound;
-	bounds.Height = bottomBound - topBound;
 	/* No terrain box in any part (the flying portraits): the overall
 	 * bounds, so the object still sits where it is (active area culling) */
 	if (leftBound == INT_MAX || topBound == INT_MAX)
 		bounds = Bounds();
+	else
+		bounds = Rectangle(leftBound, topBound, rightBound - leftBound, bottomBound - topBound);
 	m_terrainBounds = bounds;
 }
 
@@ -105,6 +105,13 @@ void PhysicsObjContainer::UpdateTerrainBox()
 	if (leftBound == INT_MAX)
 		return;
 	m_terrainBounds = Rectangle(leftBound, topBound, rightBound - leftBound, bottomBound - topBound);
+}
+
+bool PhysicsObjContainer::HasTerrainHitBox() const
+{
+	for (const CollisionBox *box : m_collisionBoxes)
+		if (box->Type() == Consts::TERRAIN_HITBOX) return true;
+	return false;
 }
 
 void PhysicsObjContainer::AddCollisionBox(int xPos, int yPos, int width, int height, int hitboxType)

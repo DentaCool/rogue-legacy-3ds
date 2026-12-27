@@ -1,4 +1,7 @@
 #include "GameFlow.h"
+#include "Cheats/Cheats.h"
+#include "GameObjects/EnemyObjs/EnemyObj.h"
+#include "EVs/SpellEVFuncs.h"
 #include "Types/SpecialItemType.h"
 #include "../debugflags.h"
 #include "../perf.h"
@@ -27,11 +30,12 @@ namespace RogueCastle
 		Text::Loc::Load(assetsDir, OptionsScreen::ConfigLanguage("config.txt").c_str());   // English by default
 		Audio::Init(assetsDir);
 		m_options.LoadContent(assetsDir, "config.txt");
+		if (GFX_DUAL_SCREEN) m_font2.Load(assetsDir, "Junicode");
 		m_generator = Lineage::Generator((uint32_t) time(nullptr));
 		std::string names = m_assets + "/HeroNames.txt", female = m_assets + "/HeroineNames.txt";
 		m_generator.LoadNames(names.c_str(), female.c_str());
 		bool ok = m_lineage.LoadContent(assetsDir) && m_manor.LoadContent(assetsDir) && m_hud.LoadContent(assetsDir)
-			&& m_map.LoadContent(assetsDir) && m_pause.LoadContent(assetsDir) && m_getItem.LoadContent(assetsDir) && m_bossRoom.LoadContent(assetsDir) && m_credits.LoadContent(assetsDir)
+			&& m_map.LoadContent(assetsDir) && m_pause.LoadContent(assetsDir) && m_cheats.LoadContent(assetsDir) && m_getItem.LoadContent(assetsDir) && m_bossRoom.LoadContent(assetsDir) && m_credits.LoadContent(assetsDir) && m_journal.LoadContent(assetsDir)
 			&& m_court.LoadContent(assetsDir) && m_dialogue.LoadContent(assetsDir) && m_smith.LoadContent(assetsDir) && m_enchant.LoadContent(assetsDir)
 			&& m_ending.LoadContent(assetsDir);
 		Save::Read(m_save, savePath);
@@ -48,6 +52,24 @@ namespace RogueCastle
 			return ok;
 		}
 		LeaveTitle();
+		// Dev/test: RL_DEBUG_DIALOGUE=<key>, RL_DEBUG_SHOP=1 (blacksmith) or 2, with things to buy
+		if (const char *key = getenv("RL_DEBUG_DIALOGUE"))
+			m_dialogue.Open(key, m_save.hero.isFemale, getenv("RL_DEBUG_CHOICE") != nullptr ? "ConfirmTest1" : nullptr);
+		if (const char *shop = getenv("RL_DEBUG_SHOP"))
+		{
+			m_save.Gold = 2600;
+			for (int c = 0; c < Equipment::CATEGORIES; c++)
+				for (int i = 0; i < Equipment::ABILITIES; i++)
+				{
+					const uint8_t state = i % 4 == 3 ? EquipmentState::NotFound : i < 3 ? EquipmentState::Purchased
+						: i % 4 == 0 ? EquipmentState::FoundButNotSeen : EquipmentState::FoundAndSeen;
+					m_save.equipment.blueprint[c][i] = m_save.equipment.rune[c][i] = state;
+				}
+			m_save.equipment.equipped[0] = m_save.equipment.equippedRune[0] = 1;
+			m_shop = atoi(shop) == 2 ? &m_enchant : &m_smith;
+			m_shop->Open(m_save, MaxWeight());
+			m_state = State::Shop;
+		}
 		return ok;
 	}
 
@@ -64,7 +86,11 @@ namespace RogueCastle
 	{
 		m_title.Close();
 		// A saved hero still alive goes straight back to the castle
-		if (!m_save.hero.name.empty() && !m_save.IsDead) StartCastle();
+		if (!m_save.hero.name.empty() && !m_save.IsDead)
+		{
+			StartCastle();
+			if (InCourtyard()) m_court.Enter(m_level);
+		}
 		else if (getenv("RL_DEBUG_LEVEL") != nullptr)
 		{
 			// Dev/test: skip the heir choice and jump into a fresh castle.
@@ -84,7 +110,9 @@ namespace RogueCastle
 	{
 		/* The hero's vitals persist between runs (PlayerStats); not once
 		 * the hero is gone (AddFamilyNode reset them for the next heir) */
-		if (vitals && m_level != nullptr && m_level->Player() != nullptr && m_state == State::Castle)
+		/* Never the rematch's preset hero: the real one, as he went in */
+		const bool challenge = m_bossRoom.ChallengeActive();
+		if (vitals && !challenge && m_level != nullptr && m_level->Player() != nullptr && m_state == State::Castle)
 		{
 			m_save.CurrentHealth = (int) m_level->Player()->CurrentHealth;
 			m_save.CurrentMana = (int) m_level->Player()->CurrentMana;
@@ -94,11 +122,97 @@ namespace RogueCastle
 		if (m_state == State::Castle && m_level != nullptr
 		    && m_map.VisitedSize() == m_level->Castle().rooms.size())
 			m_map.GetVisited(m_save.roomsVisited);
-		Save::Write(m_save, m_savePath.c_str());
+		// A copy, written while the game goes on
+		struct Pending { Save::GameState state; std::string path; };
+		plat_background([](void *arg)
+		{
+			Pending *p = (Pending *) arg;
+			if (!Save::Write(p->state, p->path.c_str())) fprintf(stderr, "the save could not be written\n");
+			delete p;
+		}, new Pending{ challenge ? m_bossRoom.RealState() : m_save, m_savePath });
+	}
+
+	/* The trait scale and speed (ProceduralLevelScreen.cs OnEnter,
+	 * lines 2953-2975). */
+	void GameFlow::ApplyTraitBody(PlayerObj *player)
+	{
+		Vector2 scale(2, 2);
+		m_level->SetTheOne(m_save.hero.HasTrait(TraitType::TheOne));
+		if (m_save.hero.HasTrait(TraitType::Gigantism))
+			scale = Vector2(GameEV::TRAIT_GIGANTISM, GameEV::TRAIT_GIGANTISM);
+		else if (m_save.hero.HasTrait(TraitType::Dwarfism))
+			scale = Vector2(GameEV::TRAIT_DWARFISM, GameEV::TRAIT_DWARFISM);
+		if (m_save.hero.HasTrait(TraitType::Ectomorph))
+		{
+			scale.X *= 0.825f;
+			scale.Y *= 1.15f;
+		}
+		else if (m_save.hero.HasTrait(TraitType::Endomorph))
+		{
+			scale.X *= 1.25f;
+			scale.Y *= 1.175f;
+		}
+		player->Scale(scale);
+		const float BASE_SPEED = 500;   // PlayerObj.InitializeEV
+		player->Speed = BASE_SPEED;
+		if (m_save.hero.HasTrait(TraitType::Hyperactive))
+			player->Speed = BASE_SPEED * (1 + GameEV::TRAIT_MOVESPEED_AMOUNT);
+	}
+
+	// Before the first cheat that lasts: the save as it was, kept once
+	bool GameFlow::BackupSave()
+	{
+		const size_t slash = m_savePath.rfind('/');
+		const std::string copy = (slash == std::string::npos ? "" : m_savePath.substr(0, slash + 1)) + "save-before-cheats.txt";
+		if (FILE *f = fopen(copy.c_str(), "rb")) { fclose(f); return true; }
+		Save();
+		plat_background_wait();
+		return Save::Write(m_save, copy.c_str());
+	}
+
+	// The cheat menu's counter, over any screen: the top screen's corner on the
+	// 3DS (the HUD is below), under the play area elsewhere
+	void GameFlow::DrawFps(uint32_t *frame)
+	{
+		if (Cheats::FpsCounter == 0) return;
+		const PerfNumbers n = perf_numbers();
+		char text[80];
+		int used = snprintf(text, sizeof(text), "%.0f FPS", n.fps);
+		if (Cheats::FpsCounter == 2)
+		{
+			used += snprintf(text + used, sizeof(text) - used, "   max %.0f ms   CPU %.1f", n.longest, n.cpu);
+			if (GFX_DUAL_SCREEN) snprintf(text + used, sizeof(text) - used, "   GPU %.1f", n.gpu);
+		}
+		gfx_begin(frame);
+		gfx_view(GFX_TOP_SCREEN, 1, 0, 0);
+		gfx_depth(0);
+		const float x = 4, y = GFX_DUAL_SCREEN ? 1 : SCREEN_H - 24;
+		const uint32_t colour = n.fps >= 55 ? 0xFF80F080u : n.fps >= 40 ? 0xFFF0D850u : 0xFFFF6050u;
+		m_font2.DrawOutlined(frame, text, x, y, GFX_DUAL_SCREEN ? 0.3f : 0.4f, colour, 0xFF000000u, 1);
+		gfx_view(GFX_WORLD_VIEW);
+	}
+
+	void GameFlow::UpdateCheats(uint32_t buttons, uint32_t pressed, double dt)
+	{
+		CheatScreen::Context context{ m_save, m_level, m_map, m_bossRoom.ChallengeActive(),
+			[this] { return BackupSave(); },
+			[this]
+			{
+				PlayerObj *player = m_level->Player();
+				const int feet = player->TerrainBounds().Bottom();
+				ApplyTraitBody(player);
+				player->SetPlayerStats(&m_save);
+				player->Y(player->Y() + feet - player->TerrainBounds().Bottom());   // a bigger hero stays on the floor
+			} };
+		m_cheatsOpen = m_cheats.Update(buttons, pressed, dt, context);
+		if (!m_cheatsOpen && m_cheats.Changed()) Save();
 	}
 
 	void GameFlow::StartCastle()
 	{
+		/* StartingRoomObj.cs line 250. Without it nothing hurts the hero
+		 * (HitPlayer): the original's opening corridor, not in the port. */
+		m_save.TutorialComplete = true;
 		delete m_level;
 		m_court.ResetToll(m_save.TimesDead > 0);   // TollCollectorAvailable
 		if (!m_save.castleExists)
@@ -114,29 +228,7 @@ namespace RogueCastle
 		                                     &m_save.DiaryEntry);
 		/* The hero's real stats (Game.PlayerStats) drive the player. */
 		m_level->Player()->SetPlayerStats(&m_save);
-		/* The trait scale and speed (ProceduralLevelScreen.cs OnEnter,
-		 * lines 2953-2975). */
-		{
-			PlayerObj *player = m_level->Player();
-			Vector2 scale(2, 2);
-			if (m_save.hero.HasTrait(TraitType::Gigantism))
-				scale = Vector2(GameEV::TRAIT_GIGANTISM, GameEV::TRAIT_GIGANTISM);
-			else if (m_save.hero.HasTrait(TraitType::Dwarfism))
-				scale = Vector2(GameEV::TRAIT_DWARFISM, GameEV::TRAIT_DWARFISM);
-			if (m_save.hero.HasTrait(TraitType::Ectomorph))
-			{
-				scale.X *= 0.825f;
-				scale.Y *= 1.15f;
-			}
-			else if (m_save.hero.HasTrait(TraitType::Endomorph))
-			{
-				scale.X *= 1.25f;
-				scale.Y *= 1.175f;
-			}
-			player->Scale(scale);
-			if (m_save.hero.HasTrait(TraitType::Hyperactive))
-				player->Speed *= 1 + GameEV::TRAIT_MOVESPEED_AMOUNT;
-		}
+		ApplyTraitBody(m_level->Player());
 		if (rl_trace())
 			fprintf(stderr, "hero-stats: hp=%.0f/%.0f mp=%.0f dmg=%d magic=%d armor=%.0f weight=%d\n",
 			        m_level->Player()->MaxHealth(), m_level->Player()->MaxHealth(),
@@ -159,6 +251,8 @@ namespace RogueCastle
 			const char *comma = strchr(debugTrait, ',');
 			m_save.hero.trait2 = comma != nullptr ? (uint8_t) atoi(comma + 1) : 0;
 		}
+		if (m_save.hero.HasTrait(TraitType::NoFurniture))
+			for (RoomObj *room : m_level->RoomList()) room->BreakOnTouch();
 		/* Dev/test: RL_DEBUG_CHEST opens a chest (index, optional p/s). */
 		{ GetItem::Reward r; while (GetItem::Pop(r)) {} }
 		const char *debugChest = getenv("RL_DEBUG_CHEST");
@@ -166,7 +260,7 @@ namespace RogueCastle
 			m_level->DebugOpenChest(debugChest);
 		m_state = State::Castle;
 		m_mapOpen = false;
-		m_paused = false;
+		m_paused = m_cheatsOpen = false;
 		m_getItemOpen = false;
 		m_bossRoom.Reset();
 		m_map.Reset(m_level->Castle().rooms.size());
@@ -249,6 +343,74 @@ namespace RogueCastle
 		m_state = State::Ending;
 	}
 
+	/* EnemyObj_LastBoss.Part4: GameOverBossScreen over the castle */
+	void GameFlow::OpenBossSlain(EnemyObj *boss)
+	{
+		GameOverScreen::HeroLook look;
+		look.flip = boss->Flip() == SpriteEffects::FlipHorizontally;
+		look.scale = boss->ScaleX();
+		look.x = boss->X() - m_level->Camera()->X() + 660;
+		look.y = boss->Y() - m_level->Camera()->Y() + 360;
+		look.feet = boss->Bounds().Bottom() - boss->Y();
+		look.top = look.y + boss->Bounds().Top() - boss->Y();
+		boss->Visible(false);
+#ifdef __3DS__
+		gfx_snapshot_begin();
+		DrawState(plat_frame(), 0);
+		gfx_snapshot_end();
+#else
+		m_lastFrame.assign((size_t) SCREEN_W * SCREEN_H, 0xFF000000u);
+		DrawState(m_lastFrame.data(), 0);
+#endif
+		m_gameOver.OpenBoss(m_assets.c_str(), m_lastFrame, m_save.hero, look);
+		m_lastFrame.clear();
+		m_state = State::GameOver;
+	}
+
+	/* How the hero looks and where he is on the screen, for the screens
+	 * which draw him over the dark */
+	GameOverScreen::HeroLook GameFlow::LookOf(PlayerObj *p)
+	{
+		GameOverScreen::HeroLook look;
+		for (int i = 0; i < p->NumChildren(); i++)
+		{
+			look.colours.push_back(p->GetChildAt(i)->TextureColor());
+			look.visible.push_back(p->GetChildAt(i)->Visible());
+		}
+		const int EXTRA = 15;
+		std::string base = p->SpriteName(), extra = p->NumChildren() > EXTRA ? p->GetChildAt(EXTRA)->SpriteName() : "";
+		base = base.substr(0, base.find("_Character"));
+		if (p->NumChildren() > EXTRA && p->GetChildAt(EXTRA)->Visible() && extra.compare(0, base.size(), base) == 0)
+			look.extraSuffix = extra.substr(base.size());
+		look.flip = p->Flip() == SpriteEffects::FlipHorizontally;
+		look.scale = p->ScaleX();
+		look.x = p->X() - m_level->Camera()->X() + 660;
+		look.y = p->Y() - m_level->Camera()->Y() + 360;
+		look.feet = p->Bounds().Bottom() - p->Y();
+		look.top = look.y + p->Bounds().Top() - p->Y();
+		return look;
+	}
+
+	/* DisplayScreen(ScreenType.DeathDefy) */
+	void GameFlow::OpenDeathDefied()
+	{
+		PlayerObj *p = m_level->Player();
+		const GameOverScreen::HeroLook look = LookOf(p);
+		p->Visible(false);
+#ifdef __3DS__
+		gfx_snapshot_begin();
+		DrawState(plat_frame(), 0);
+		gfx_snapshot_end();
+#else
+		m_lastFrame.assign((size_t) SCREEN_W * SCREEN_H, 0xFF000000u);
+		DrawState(m_lastFrame.data(), 0);
+#endif
+		p->Visible(true);
+		m_gameOver.OpenDefied(m_assets.c_str(), m_lastFrame, m_save.hero, look);
+		m_lastFrame.clear();
+		m_state = State::GameOver;
+	}
+
 	void GameFlow::OnPlayerDeath()
 	{
 		/* The killed enemies of the run (EnemiesKilledInRun): the death
@@ -269,6 +431,14 @@ namespace RogueCastle
 		m_save.TimesDead++;
 		m_save.NumEnemiesBeaten = 0;
 		m_save.NewBossBeaten = false;
+		/* GameOverScreen.cs line 185: only the obol and the boss tokens
+		 * pass on to the heir */
+		switch (m_save.SpecialItem)
+		{
+		case SpecialItemType::FreeEntrance: case SpecialItemType::EyeballToken: case SpecialItemType::SkullToken:
+		case SpecialItemType::FireballToken: case SpecialItemType::BlobToken: case SpecialItemType::LastBossToken: break;
+		default: m_save.SpecialItem = SpecialItemType::None;
+		}
 		/* A new castle for the next heir; the architect may bring this one
 		 * back from the courtyard (StartingRoomObj.ActivateArchitect) */
 		m_save.lastCastleSeed = m_save.castleSeed;
@@ -287,40 +457,115 @@ namespace RogueCastle
 		{
 			killerKind = p->KillerKind;
 			killerName = p->KillerName;
-			for (int i = 0; i < p->NumChildren(); i++)
-			{
-				look.colours.push_back(p->GetChildAt(i)->TextureColor());
-				look.visible.push_back(p->GetChildAt(i)->Visible());
-			}
-			const int EXTRA = 15;
-			std::string base = p->SpriteName(), extra = p->NumChildren() > EXTRA ? p->GetChildAt(EXTRA)->SpriteName() : "";
-			base = base.substr(0, base.find("_Character"));
-			if (p->NumChildren() > EXTRA && p->GetChildAt(EXTRA)->Visible() && extra.compare(0, base.size(), base) == 0)
-				look.extraSuffix = extra.substr(base.size());
-			look.flip = p->Flip() == SpriteEffects::FlipHorizontally;
-			look.scale = p->ScaleX();
-			look.x = p->X() - m_level->Camera()->X() + 660;
-			look.y = p->Y() - m_level->Camera()->Y() + 360;
-			look.feet = p->Bounds().Bottom() - p->Y();
+			look = LookOf(p);
 			p->Visible(false);
 			p->Opacity(1);
+#ifdef __3DS__
+			gfx_snapshot_begin();
+			DrawState(plat_frame(), 0);
+			gfx_snapshot_end();
+#else
 			m_lastFrame.assign((size_t) SCREEN_W * SCREEN_H, 0xFF000000u);
 			DrawState(m_lastFrame.data(), 0);
+#endif
 		}
 		delete m_level;
 		m_level = nullptr;
-		m_deathTimer = 0;
 		m_gameOver.Open(m_assets.c_str(), m_lastFrame, h, look, kills, killerKind, killerName);
 		m_lastFrame.clear();
 		m_state = State::GameOver;
 	}
 
+	/* StartingRoomObj.StopArchitectActivation: the work is done */
+	void GameFlow::CompleteArchitect()
+	{
+		/* Console diagnosis (log.txt): the rebuild marks */
+		fprintf(stderr, "architect lock: rebuilding the castle\n");
+		/* The rebuild (and the first room cache) takes seconds
+		 * on the console: show a black screen instead of the
+		 * frozen confirmation frame - the C# shows its
+		 * loading screen during ActivateArchitect
+		 * (LoadingScreen.cs line 234). */
+		gfx_begin(plat_frame());
+		gfx_clear(0xFF000000u);
+		plat_present();
+		/* ActivateArchitect / StopArchitectActivation: this castle
+		 * stays for the next heir; the gold fee applies until then */
+		/* the castle the last heir died in, rebuilt around the
+		 * hero, who stays where he is in the courtyard; this run
+		 * pays the fee (LoadingScreen.cs line 234) */
+		m_save.LockCastle = true;
+		m_save.HasArchitectFee = true;
+		m_save.castleSeed = m_save.lastCastleSeed;
+		m_save.chestsOpened = m_save.lastChestsOpened;
+		m_save.castleExists = true;
+		Vector2 at = m_level->Player()->Position();
+		bool tollVisible = m_court.TollVisible();
+		StartCastle();
+		m_court.ResetToll(tollVisible);
+		m_level->Player()->Position(at);
+		/* The world's update is paused while the completion
+		 * dialogue is open: without this the fresh level's
+		 * camera stays at (0,0) and the dialogue floats over
+		 * an empty sky until it is dismissed. */
+		m_level->UpdateCamera();
+		Save();
+		m_dialogue.Open("Castle Lock Complete Architect", m_save.hero.isFemale);
+	}
+
+	/* StartingRoomObj.TollPaid */
+	void GameFlow::PayToll()
+	{
+		PlayerObj *player = m_level->Player();
+		const bool obol = m_save.SpecialItem == SpecialItemType::FreeEntrance;
+		if (!obol)
+		{
+			/* GATEKEEPER_TOLL_COST (all the gold) minus Haggle */
+			const int cost = (int) (m_save.Gold * (GameEV::GATEKEEPER_TOLL_COST - m_save.skills.ModifierAmount(Skills::SkillType::Prices_Down)));
+			m_save.Gold -= cost;
+			if (cost > 0)
+			{
+				char text[48];
+				snprintf(text, sizeof(text), "-%d %s", cost, Text::Loc::Get("LOC_ID_PLAYER_OBJ_1"));
+				m_level->AddPopup(text, player->X(), (float) player->Bounds().Top(), 0xFFFFFF00u);
+			}
+		}
+		/* StartingRoomObj.cs line 676: a boss token given to Charon unlocks
+		 * that boss's rematch */
+		bool token = true;
+		switch (m_save.SpecialItem)
+		{
+		case SpecialItemType::EyeballToken: m_save.ChallengeEyeballUnlocked = true; break;
+		case SpecialItemType::SkullToken: m_save.ChallengeSkullUnlocked = true; break;
+		case SpecialItemType::FireballToken: m_save.ChallengeFireballUnlocked = true; break;
+		case SpecialItemType::BlobToken: m_save.ChallengeBlobUnlocked = true; break;
+		case SpecialItemType::LastBossToken: m_save.ChallengeLastBossUnlocked = true; break;
+		default: token = false; break;
+		}
+		/* He laughs for a second the first time, and at an obol or a token */
+		m_court.TollPaid(m_level, !m_save.SpokeToTollCollector || obol || token);
+		m_save.SpokeToTollCollector = true;
+		if (obol || token) m_save.SpecialItem = 0;
+	}
+
+	void GameFlow::OpenShop(EquipmentScreen *shop)
+	{
+		m_shop = shop;
+		m_shop->Open(m_save, MaxWeight());
+		Audio::PlaySound("ShopMenuOpen");
+		m_state = State::Shop;
+	}
+
 	void GameFlow::Update(uint32_t buttons, double dt)
 	{
+#if RL_DEV_SCRIPT
+		RunScript(buttons, dt);
+#endif
 		uint32_t pressed = buttons & ~m_previous;
 		m_previous = buttons;
 		if (rl_trace() && (pressed & BTN_A)) fprintf(stderr, "flow: A pressed (state %d, dialogue %d, getitem %d, paused %d)\n", (int) m_state, (int) m_dialogue.IsOpen(), (int) m_getItemOpen, (int) m_paused);
 		UpdateMusic();
+		if (m_level == nullptr) ProceduralLevelScreen::Preload(m_assets.c_str());
 		if (m_optionsOpen)
 		{
 			switch (m_options.Update(pressed, dt))
@@ -408,7 +653,19 @@ namespace RogueCastle
 		case State::GameOver:
 			if (m_gameOver.Update(pressed, dt))
 			{
+				const bool boss = m_gameOver.IsBoss(), defied = m_gameOver.IsDefied();
 				m_gameOver.Close();
+				if (defied)
+				{
+					m_state = State::Castle;
+					break;
+				}
+				if (boss)
+				{
+					m_bossRoom.LastBossCleanup(m_level, m_save);
+					m_state = State::Castle;
+					break;
+				}
 				m_state = State::Lineage;
 				m_lineage.Open(m_save, m_generator);
 			}
@@ -426,7 +683,7 @@ namespace RogueCastle
 					p->CurrentHealth = p->MaxHealth();
 					p->CurrentMana = p->MaxMana();
 					p->SetPlayerStats(&m_save);   // the class pieces, colours and runes
-					StartingRoom::PlaceAtLeftEdge(p);
+					m_court.Enter(m_level);
 					m_state = State::Castle;
 				}
 				else StartCastle();
@@ -434,6 +691,12 @@ namespace RogueCastle
 			break;
 		case State::Castle:
 		{
+			if (m_journal.IsOpen() && !m_dialogue.IsOpen())
+			{
+				if (m_journal.Update(pressed, dt) == DiaryEntryScreen::Result::Read)
+					m_dialogue.Open(("DiaryEntry" + std::to_string(m_journal.Entry())).c_str(), m_save.hero.isFemale);
+				break;
+			}
 			if (m_dialogue.IsOpen())
 			{
 				DialogueScreen::Result r = m_dialogue.Update(pressed, dt);
@@ -442,24 +705,17 @@ namespace RogueCastle
 					m_tollAsking = false;
 					if (r == DialogueScreen::Result::Confirmed)
 					{
-						/* TollPaid: GATEKEEPER_TOLL_COST (all the gold) minus Haggle */
-						float cost = 1.0f - m_save.skills.ModifierAmount(Skills::SkillType::Prices_Down);
-						m_save.Gold -= (int) (m_save.Gold * cost);
-						m_save.SpokeToTollCollector = true;
-						/* StartingRoomObj.cs line 676: a boss token given to
-						 * Charon unlocks that boss's rematch */
-						switch (m_save.SpecialItem)
-						{
-						case SpecialItemType::EyeballToken: m_save.ChallengeEyeballUnlocked = true; m_save.SpecialItem = 0; break;
-						case SpecialItemType::SkullToken: m_save.ChallengeSkullUnlocked = true; m_save.SpecialItem = 0; break;
-						case SpecialItemType::FireballToken: m_save.ChallengeFireballUnlocked = true; m_save.SpecialItem = 0; break;
-						case SpecialItemType::BlobToken: m_save.ChallengeBlobUnlocked = true; m_save.SpecialItem = 0; break;
-						default: break;
-						}
-						m_court.HideToll();
-						Audio::PlaySound("Charon_LaughPoof");
+						PayToll();
 						Save();
 					}
+				}
+				if (m_shopAfterTalk != nullptr && r != DialogueScreen::Result::Open)
+				{
+					/* The first talk with the blacksmith or the enchantress
+					 * ends in the shop (MovePlayerComplete) */
+					OpenShop(m_shopAfterTalk);
+					m_shopAfterTalk = nullptr;
+					break;
 				}
 				if (m_donationAsking && r != DialogueScreen::Result::Open)
 				{
@@ -526,41 +782,8 @@ namespace RogueCastle
 					m_architectAsking = false;
 					if (r == DialogueScreen::Result::Confirmed)
 					{
-						/* Console diagnosis (log.txt): the rebuild marks */
-						fprintf(stderr, "architect lock: confirmed, rebuilding the castle\n");
-						/* The rebuild (and the first room cache) takes seconds
-						 * on the console: show a black screen instead of the
-						 * frozen confirmation frame - the C# shows its
-						 * loading screen during ActivateArchitect
-						 * (LoadingScreen.cs line 234). */
-						gfx_begin(plat_frame());
-						gfx_clear(0xFF000000u);
-						plat_present();
-						/* ActivateArchitect / StopArchitectActivation: this castle
-						 * stays for the next heir; the gold fee applies until then */
-						/* the castle the last heir died in, rebuilt around the
-						 * hero, who stays where he is in the courtyard; this run
-						 * pays the fee (LoadingScreen.cs line 234) */
-						m_save.LockCastle = true;
-						m_save.HasArchitectFee = true;
 						m_save.ArchitectUsed = true;
-						m_save.castleSeed = m_save.lastCastleSeed;
-						m_save.chestsOpened = m_save.lastChestsOpened;
-						m_save.castleExists = true;
-						Vector2 at = m_level->Player()->Position();
-						bool tollVisible = m_court.TollVisible();
-						StartCastle();
-						m_court.ResetToll(tollVisible);
-						m_level->Player()->Position(at);
-						/* The world's update is paused while the completion
-						 * dialogue is open: without this the fresh level's
-						 * camera stays at (0,0) and the dialogue floats over
-						 * an empty sky until it is dismissed. */
-						m_level->UpdateCamera();
-						Save();
-						Audio::PlaySound("Architect_Lever");
-						m_dialogue.Open("Castle Lock Complete Architect", m_save.hero.isFemale);
-						fprintf(stderr, "architect lock: new castle up, dialogue opened\n");
+						m_court.ActivateArchitect();
 					}
 				}
 				break;
@@ -581,10 +804,21 @@ namespace RogueCastle
 			}
 			if (m_paused)
 			{
-				if (pressed & BTN_SELECT)
+				if ((pressed & BTN_SELECT) && !m_cheatsOpen)
 				{
 					m_options.Open(true);
 					m_optionsOpen = true;
+					break;
+				}
+				if (m_cheatsOpen)
+				{
+					UpdateCheats(buttons, pressed, dt);
+					break;
+				}
+				if (pressed & BTN_X)
+				{
+					m_cheats.Open();
+					m_cheatsOpen = true;
 					break;
 				}
 				m_paused = m_pause.Update(pressed);
@@ -634,20 +868,48 @@ namespace RogueCastle
 						if (TerrainObj *t = start->TerrainNamed(b.first))
 							static_cast<DS2DEngine::GameObj *>(t)->Visible(m_save.skills.Level(b.second) > 0);
 				}
-				StartingRoom::Action action = m_court.Update(player, m_save.skills, pressed, dt);
+				StartingRoom::Action action = m_court.Update(m_level, m_save, pressed, dt);
 				if (action == StartingRoom::Action::Blacksmith || action == StartingRoom::Action::Enchantress)
 				{
-					m_shop = action == StartingRoom::Action::Blacksmith ? &m_smith : &m_enchant;
-					m_shop->Open(m_save, MaxWeight());
-					Audio::PlaySound("ShopMenuOpen");
-					m_state = State::Shop;
+					const bool smith = action == StartingRoom::Action::Blacksmith;
+					bool &spoken = smith ? m_save.SpokeToBlacksmith : m_save.SpokeToEnchantress;
+					if (spoken) OpenShop(smith ? &m_smith : &m_enchant);
+					else
+					{
+						m_dialogue.Open(smith ? "Meet Blacksmith" : "Meet Enchantress", m_save.hero.isFemale);
+						m_shopAfterTalk = smith ? &m_smith : &m_enchant;
+						spoken = true;
+					}
+					break;
+				}
+				if (action == StartingRoom::Action::ArchitectDone)
+				{
+					CompleteArchitect();
 					break;
 				}
 				if (action == StartingRoom::Action::Toll)
 				{
 					// "Meet Toll Collector 1", then "...Skip<Haggle %>"
 					char name[48];
-					if (!m_save.SpokeToTollCollector) snprintf(name, sizeof(name), "Meet Toll Collector 1");
+					const char *token = nullptr;
+					switch (m_save.SpecialItem)
+					{
+					case SpecialItemType::EyeballToken: token = "Eyeball"; break;
+					case SpecialItemType::SkullToken: token = "Skull"; break;
+					case SpecialItemType::FireballToken: token = "Fireball"; break;
+					case SpecialItemType::BlobToken: token = "Blob"; break;
+					case SpecialItemType::LastBossToken: token = "Last Boss"; break;
+					default: break;
+					}
+					if (m_save.SpecialItem == SpecialItemType::FreeEntrance)
+					{
+						/* the obol is taken without a question */
+						m_dialogue.Open("Toll Collector Obol", m_save.hero.isFemale);
+						PayToll();
+						break;
+					}
+					if (token != nullptr) snprintf(name, sizeof(name), "Challenge Icon %s", token);
+					else if (!m_save.SpokeToTollCollector) snprintf(name, sizeof(name), "Meet Toll Collector 1");
 					else snprintf(name, sizeof(name), "Meet Toll Collector Skip%d",
 						(int) (m_save.skills.ModifierAmount(Skills::SkillType::Prices_Down) * 100 + 0.5f));
 					m_dialogue.Open(name, m_save.hero.isFemale, "ConfirmTest1");
@@ -677,7 +939,9 @@ namespace RogueCastle
 					break;
 				}
 			}
+			const bool rematch = m_bossRoom.ChallengeActive();
 			bool blocked = m_bossRoom.Update(m_level, m_save, pressed, dt, m_getItemOpen);
+			if (rematch != m_bossRoom.ChallengeActive()) ApplyTraitBody(m_level->Player());   /* the other hero's body */
 			if (const char *talk = m_bossRoom.TakeDialogue())
 				m_dialogue.Open(talk, m_save.hero.isFemale);
 			int donation = 0;
@@ -696,14 +960,31 @@ namespace RogueCastle
 					m_donationAsking = true;
 				}
 			}
+			if (EnemyObj *slain = m_bossRoom.TakeSlainBoss())
+			{
+				OpenBossSlain(slain);
+				break;
+			}
 			if (m_bossRoom.LastBossBeaten())
 			{
 				OnCastleBeaten();
 				break;
 			}
 			GameTime gameTime(dt);
-			Game::GlobalInput.Update(blocked ? 0 : buttons);
-			if (!m_bossRoom.Cutscene()) m_level->Update(&gameTime);
+			Game::GlobalInput.Update(blocked ? m_bossRoom.Walk() : InCourtyard() && m_court.Locked() ? m_court.LockedButtons() : buttons);
+			if (!m_bossRoom.Cutscene())
+			{
+				const RoomObj *before = m_level->CurrentRoom();
+				m_level->Update(&gameTime);
+				/* A new room: its boss is hidden or shrunk before the first
+				 * picture (the C#'s OnEnter), not one step later */
+				if (m_level->CurrentRoom() != before)
+				{
+					const bool active = m_bossRoom.ChallengeActive();
+					m_bossRoom.Update(m_level, m_save, 0, 0, false);
+					if (active != m_bossRoom.ChallengeActive()) ApplyTraitBody(m_level->Player());
+				}
+			}
 			/* Up on a teleporter pad: the selection map over the level
 			 * (PlayerObj.cs line 1904, RCScreenManager.ActivateMapScreenTeleporter). */
 			if (m_level->TakeTeleporterRequest() && m_level->Player() != nullptr && !m_bossRoom.Cutscene())
@@ -719,6 +1000,11 @@ namespace RogueCastle
 			std::string specialTalk;
 			if (m_level->TakeSpecialDialogue(specialTalk))
 			{
+				if (specialTalk == "Journal")   // a diary with nothing new to tell
+				{
+					m_journal.Open(m_save.DiaryEntry);
+					break;
+				}
 				m_dialogue.Open(specialTalk.c_str(), m_save.hero.isFemale);
 				Save();
 			}
@@ -860,12 +1146,12 @@ namespace RogueCastle
 			bool dying = debugDie != nullptr && alive >= atof(debugDie);
 			if (m_level->Player() != nullptr && (m_level->Player()->IsKilled || dying))
 			{
-				m_deathTimer += dt;
-				if (m_deathTimer >= 1.0)
-				{
-					m_deathTimer = 0;
-					OnPlayerDeath();
-				}
+				OnPlayerDeath();   /* RunGameOver: at once */
+			}
+			else if (m_level->Player() != nullptr && m_level->Player()->DeathDefied)
+			{
+				m_level->Player()->DeathDefied = false;
+				OpenDeathDefied();
 			}
 			break;
 		}
@@ -876,11 +1162,18 @@ namespace RogueCastle
 	{
 		DrawState(frame, drawElapsed);
 		if (m_optionsOpen) m_options.Draw(frame);
+#if RL_DEV_SCRIPT
+		ScriptShot(frame);
+#endif
 	}
 
 	void GameFlow::DrawState(uint32_t *frame, double drawElapsed)
 	{
 		if (m_state != State::Castle) perf_label("menu");
+		const bool covered = m_optionsOpen || m_paused || m_mapOpen || m_getItemOpen || m_cheatsOpen || m_dialogue.IsOpen() || m_journal.IsOpen();
+		m_front3D += (float) (covered ? -drawElapsed : drawElapsed) * 5;
+		m_front3D = m_front3D < 0 ? 0 : m_front3D > 1 ? 1 : m_front3D;
+		gfx_3d_front(m_front3D);
 		switch (m_state)
 		{
 		case State::Title:
@@ -914,23 +1207,46 @@ namespace RogueCastle
 			const Vector2 exactCamera = m_level->Camera()->Position();
 			const float zoom = m_level->Camera()->Zoom();
 			m_level->Camera()->Position(Vector2(roundf(exactCamera.X * zoom) / zoom, roundf(exactCamera.Y * zoom) / zoom));
-			m_level->Camera()->ElapsedTotalSeconds(drawElapsed);
+			m_level->Camera()->ElapsedTotalSeconds(m_level->Frozen() ? 0 : drawElapsed);
+#ifdef __3DS__
+			/* A touch switches between the whole room and whole pixels
+			 * around the hero (sharp, but 400x240 of the 640x360) */
+			static bool close = getenv("RL_CLOSE") != nullptr;
+			if (plat_tapped()) close = !close;
+			if (close && !m_paused && !m_mapOpen && m_level->Player() != nullptr)
+			{
+				const float hx = (m_level->Player()->X() - m_level->Camera()->X()) * zoom + SCREEN_W / 2;
+				const float hy = (m_level->Player()->Y() - m_level->Camera()->Y()) * zoom + SCREEN_H / 2;
+				gfx_view(GFX_TOP_SCREEN, 1, roundf(fminf(fmaxf(hx - 200, 0), SCREEN_W - 400)), roundf(fminf(fmaxf(hy - 130, 60), 420 - 240)));
+			}
+#endif
+			/* RoomObj.Draw comes before the hero's: he walks in front of the NPCs */
+			if (InCourtyard()) m_level->DrawBehindHero = [this](DS2DEngine::Camera2D *camera) { m_court.Draw(camera, m_save); };
+			else m_level->DrawBehindHero = [this](DS2DEngine::Camera2D *camera) { m_bossRoom.DrawBehindHero(camera); };
 			m_level->Draw(m_level->Camera());
-			if (InCourtyard()) m_court.Draw(m_level->Camera(), m_save.skills);
+			if (InCourtyard()) m_court.DrawArrow(m_level->Camera());
+			gfx_depth(-0.6f);
 			m_bossRoom.DrawWorld(m_level->Camera());
+			gfx_depth(0);
 			perf_mark(PERF_WORLD);
 			if (m_level->CurrentRoom() != nullptr)
 			{
 				static const char *const AREAS[] = { "cour", "chateau", "jardin", "donjon", "tour" };
-				perf_label(InCourtyard() ? "cour" : AREAS[(int) m_level->CurrentRoom()->LevelType() % 5]);
+				const int area = InCourtyard() ? 0 : (int) m_level->CurrentRoom()->LevelType() % 5;
+				const bool dark = m_level->Player() != nullptr && !m_level->Player()->LightOn()
+					&& (area == (int) Levels::LevelType::DUNGEON || m_save.hero.HasTrait(TraitType::Glaucoma));
+				perf_label((std::string(AREAS[area]) + (dark ? " dark" : "")).c_str());
 			}
 			const bool glasses = m_save.SpecialItem == 8;   // SpecialItemType.Glasses
 			if (m_level->Player() != nullptr)
 			{
 				DS2DEngine::Camera2D *cam = m_level->Camera();
 				bool dungeon = m_level->CurrentRoom() != nullptr && m_level->CurrentRoom()->LevelType() == Levels::LevelType::DUNGEON;
-				m_traitEffects.World(frame, m_save.hero, glasses, dungeon,
+				m_traitEffects.World(frame, m_save.hero, glasses, dungeon, m_level->Player()->LightOn(),
 					(m_level->Player()->X() - cam->X()) * 0.5f + SCREEN_W / 2, (m_level->Player()->Y() - cam->Y()) * 0.5f + SCREEN_H / 2);
+				if (m_level->Player()->ShoutMagnitude < 2)   // ShoutMagnitude: 0 to 3 in a second
+					gfx_effect_ripple((m_level->Player()->X() - cam->X()) * 0.5f + SCREEN_W / 2, (m_level->Player()->Y() - cam->Y()) * 0.5f + SCREEN_H / 2, m_level->Player()->ShoutMagnitude);
+				m_level->DrawObjective();
 			}
 			perf_mark(PERF_EFFECTS);
 			HUDValues v;
@@ -944,10 +1260,16 @@ namespace RogueCastle
 			}
 			v.gold = m_save.Gold;
 			v.cip = m_save.hero.HasTrait(TraitType::CIP);
-			v.level = m_save.skills.PlayerLevel();
+			v.level = m_bossRoom.ChallengeActive() ? m_bossRoom.ChallengeTimes() : m_save.skills.PlayerLevel();
+			if (m_save.hero.spell != 0)
+			{
+				v.spellIcon = LocIDs::SpellType_Icon(m_save.hero.spell);
+				v.spellCost = (int) (SpellEV::GetManaCost(m_save.hero.spell)
+					* (1 - m_save.skills.ModifierAmount(Skills::SkillType::Mana_Cost_Down)));
+			}
 			v.heroName = Text::Loc::Format(m_save.hero.isFemale ? "LOC_ID_LINEAGE_OBJ_14_NEW" : "LOC_ID_LINEAGE_OBJ_12_NEW",
 				m_save.hero.name, m_save.hero.romanNumeral);
-			m_hud.Draw(frame, v);
+			if (!GFX_DUAL_SCREEN) m_hud.Draw(frame, v);
 			if (m_level->Player() != nullptr)
 				m_map.Visit(m_level->Castle(), m_level->Player()->X(), m_level->Player()->Y());
 			/* The map's chest icons (MapObj.AddRoom), refreshed every
@@ -969,9 +1291,30 @@ namespace RogueCastle
 				}
 				m_map.SetChests(chests);
 			}
-			if (InCourtyard()) m_court.DrawRain(frame, m_level->Camera());
+			if (GFX_DUAL_SCREEN)
+			{
+				/* The view is 1320x720: nothing shows above and below it */
+				gfx_fill(0, 0, SCREEN_W, 60, 0xFF000000u);
+				gfx_fill(0, 420, SCREEN_W, 60, 0xFF000000u);
+			}
+			gfx_view(GFX_WORLD_VIEW);
+			if (GFX_DUAL_SCREEN && m_level->Player() != nullptr)
+			{
+				/* The second screen: the map around the hero, the HUD over it */
+				gfx_view(GFX_BOTTOM_VIEW);
+				gfx_clear(0xFF101018u);
+				if (InCourtyard())
+					m_font2.DrawOutlined(frame, v.heroName.c_str(), 160, 130, 0.45f, 0xFFF0C850u, 0xFF000000u, 1, Text::Align::Centre);
+				else
+					m_map.DrawBottom(m_level->Castle(), m_level->Player()->X(), m_level->Player()->Y(), 1 / 60.0,
+						m_save.hero.HasTrait(TraitType::Alzheimers));
+				gfx_fill(0, 0, 320, 62, 0xFF000000u);
+				gfx_fill(0, 62, 320, 1, 0xFF6A5A3Au);
+				m_hud.Draw(frame, v);
+				gfx_view(GFX_WORLD_VIEW);
+			}
 			/* The minimap (not in the courtyard nor the boss rooms) */
-			if (m_level->Player() != nullptr && !InCourtyard() && !m_mapOpen)
+			if (!GFX_DUAL_SCREEN && m_level->Player() != nullptr && !InCourtyard() && !m_mapOpen)
 			{
 				const Levels::PlacedRoom *room = nullptr;
 				float px = m_level->Player()->X(), py = m_level->Player()->Y();
@@ -984,10 +1327,12 @@ namespace RogueCastle
 			m_traitEffects.Screen(frame, m_save.hero, glasses, m_level->Camera(), drawElapsed);
 			perf_mark(PERF_EFFECTS);
 			m_dialogue.Dyslexia = m_save.hero.HasTrait(TraitType::Dyslexia);
-			if (m_dialogue.IsOpen()) m_dialogue.Draw(frame);
 			m_bossRoom.Draw(frame);
+			if (m_journal.IsOpen()) m_journal.Draw(frame);
+			if (m_dialogue.IsOpen()) m_dialogue.Draw(frame);
 			if (m_getItemOpen) m_getItem.Draw(frame);
 			if (m_mapOpen) m_map.Draw(frame, m_level->Castle(), m_save.hero.HasTrait(TraitType::Alzheimers));
+			else if (m_paused && m_cheatsOpen) m_cheats.Draw(frame, m_save);
 			else if (m_paused)
 				m_pause.Draw(frame, m_level->Camera(), m_level->Player(), m_level->CurrentRoom(), v.heroName,
 					Text::Loc::Get(LocIDs::ClassType_ToStringID(m_save.hero.classType, m_save.hero.isFemale)));
@@ -1051,6 +1396,9 @@ namespace RogueCastle
 	// plays its own stinger.
 	void GameFlow::UpdateMusic()
 	{
+		if (m_state == State::Shop)   // BlacksmithScreen/EnchantressScreen.OnEnter: the rain from inside
+			Audio::PlayLoop(StartingRoom::Snowing() ? "snowloop_filtered" : "Rain1_Filtered");
+		else if (m_state != State::Castle || !InCourtyard()) Audio::PlayLoop(nullptr);   // the rain
 		switch (m_state)
 		{
 		case State::Title: Audio::PlayMusic("TitleScreenSong"); break;
@@ -1074,10 +1422,15 @@ namespace RogueCastle
 			for (const Levels::PlacedRoom &r : m_level->Castle().rooms)
 			{
 				if (x < r.x || x >= r.Right() || y < r.y || y >= r.Bottom()) continue;
+				if (r.name == "Start" || r.name == "Compass")   // StartingRoomObj.OnEnter: only the rain; CompassRoomObj: silence
+				{
+					Audio::StopMusic();
+					break;
+				}
 				if (r.name == "Boss")
 				{
 					const char *song = m_bossRoom.Music();
-					if (*song) Audio::PlayMusic(song); else Audio::StopMusic();
+					if (*song) Audio::PlayMusic(song, strstr(song, "BossIntro") == nullptr); else Audio::StopMusic();
 					break;
 				}
 				switch (r.levelType)

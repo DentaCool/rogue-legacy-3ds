@@ -1,3 +1,4 @@
+#include "../../Audio/Audio.h"
 #include "ManorScreen.h"
 #include "../Types/ClassType.h"
 #include <utility>
@@ -9,6 +10,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -67,7 +69,7 @@ namespace RogueCastle
 
 		std::string WithButtons(std::string s)
 		{
-			static const char *const tags[][2] = { { "[Input:0]", "B" }, { "[Input:2]", "START" } };
+			static const char *const tags[][2] = { { "[Input:0]", GFX_DUAL_SCREEN ? "A" : "B" }, { "[Input:2]", "START" } };
 			for (const auto &t : tags)
 			{
 				size_t p = s.find(t[0]);
@@ -81,6 +83,8 @@ namespace RogueCastle
 	{
 		m_camera.Position(Vector2(660, 360));
 		m_camera.Zoom(0.5f);
+		m_screen.Position(Vector2(660, 360));
+		m_screen.Zoom(0.5f);
 	}
 
 	ManorScreen::~ManorScreen()
@@ -96,6 +100,14 @@ namespace RogueCastle
 		m_icons.clear();
 		delete m_halo;
 		m_halo = nullptr;
+		delete m_sky;
+		delete m_title;
+		m_sky = m_title = nullptr;
+		for (SpriteObj *&cloud : m_clouds)
+		{
+			delete cloud;
+			cloud = nullptr;
+		}
 	}
 
 	bool ManorScreen::LoadContent(const char *assetsDir)
@@ -103,6 +115,8 @@ namespace RogueCastle
 		bool ok = true;
 		if (!SpriteSystem::SpriteLibrary::ContainsCharacter("TraitsCastle_Character"))
 			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "traitsCastleSpritesheet") && ok;
+		if (!SpriteSystem::SpriteLibrary::ContainsSprite("TraitsBG_Sprite"))
+			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "manorExtraSpritesheet") && ok;
 		ok = m_font.Load(assetsDir, "Junicode") && ok;
 		ok = m_titleFont.Load(assetsDir, "JunicodeLarge") && ok;
 		return ok;
@@ -128,6 +142,22 @@ namespace RogueCastle
 		m_halo = new SpriteObj("IconHalo_Sprite");
 		m_halo->Scale(Vector2(1.1f, 1.1f));
 		m_halo->PlayAnimation(true);
+		// The sky, the clouds and the title (SkillScreen.LoadContent)
+		if (SpriteSystem::SpriteLibrary::ContainsSprite("TraitsBG_Sprite"))
+		{
+			m_sky = new SpriteObj("TraitsBG_Sprite");
+			// a little wider on the 3DS, for the 3D effect
+			const float skyWidth = GFX_DUAL_SCREEN ? 1360 : 1320, skyScale = skyWidth / m_sky->Width();
+			m_sky->Scale(Vector2(skyScale, skyScale));
+			m_sky->X(m_sky->X() - (skyWidth - 1320) / 2);
+			for (int i = 0; i < 5; i++)
+			{
+				m_clouds[i] = new SpriteObj("TraitsCloud" + std::to_string(i + 1) + "_Sprite");
+				m_clouds[i]->Position(Vector2((float) (rand() % 1521), (float) (rand() % 361)));
+			}
+			m_title = new SpriteObj("ManorTitleText_Sprite");
+			m_title->Position(Vector2(m_title->Width() / 2.0f + 20, 720 * 0.09f));
+		}
 		Refresh();
 		// Start on the cheapest visible skill: the smithy on a new game
 		for (int r = 0; r < Skills::GRID_ROWS; r++)
@@ -173,6 +203,14 @@ namespace RogueCastle
 		(void) buttons;
 		m_camera.ElapsedTotalSeconds(elapsedSeconds);
 		if (m_flash > 0) m_flash -= elapsedSeconds;
+		// SkillScreen.Update: the clouds drift left and come back on the right
+		static const float SPEEDS[5] = { 20, 16, 15, 5, 10 };
+		for (int i = 0; i < 5; i++)
+			if (m_clouds[i] != nullptr)
+			{
+				m_clouds[i]->X(m_clouds[i]->X() - SPEEDS[i] * (float) elapsedSeconds);
+				if (m_clouds[i]->X() + m_clouds[i]->Width() < 0) m_clouds[i]->X(1320 + 200);
+			}
 		if (m_state == nullptr) return false;
 
 		// Moves follow SkillBuilder.GetSkillLinker; only to skills already shown
@@ -185,7 +223,11 @@ namespace RogueCastle
 			else if (pressed & BTN_DOWN) { nx = l.downX; ny = l.downY; }
 			else if (pressed & BTN_LEFT) { nx = l.leftX; ny = l.leftY; }
 			else if (pressed & BTN_RIGHT) { nx = l.rightX; ny = l.rightY; }
-			if (nx >= 0 && ny >= 0 && m_state->skills.Visible(Skills::SKILL_GRID[ny][nx])) Select(nx, ny);
+			if (nx >= 0 && ny >= 0 && m_state->skills.Visible(Skills::SKILL_GRID[ny][nx]))
+			{
+				Select(nx, ny);
+				Audio::PlaySound("ShopMenuMove");
+			}
 			break;
 		}
 
@@ -204,8 +246,11 @@ namespace RogueCastle
 					if (Selected() == u.first && m_state->hero.classType == u.second)
 						m_state->hero.classType = (uint8_t) (u.second + 8);   // the "2" class
 				Refresh();
+				Audio::PlaySound("TraitUpgrade");
+				if (m_state->skills.IsMaxed(Selected())) Audio::PlaySound("TraitMaxxed");
 			}
-			else m_flash = 0.6; // too expensive or maxed
+			else if (m_state->skills.IsMaxed(Selected())) m_flash = 0.6;
+			else Audio::PlaySound("TraitPurchaseFail"), m_flash = 0.6; // too expensive or maxed
 		}
 		return (pressed & BTN_START) != 0;
 	}
@@ -213,25 +258,37 @@ namespace RogueCastle
 	void ManorScreen::Draw(uint32_t *frame)
 	{
 		gfx_begin(frame);
-		// Night sky (TraitsBG would need a 16 MB sheet: plain colours instead)
 		gfx_clear(0xFF1A2440u);
 		gfx_fill(0, 340, SCREEN_W, 140, 0xFF2A3A2Cu);
 		if (m_state == nullptr || m_manor == nullptr) return;
 
+		if (m_sky != nullptr)
+		{
+			gfx_depth(1);
+			m_sky->Draw(&m_camera);
+			gfx_depth(0.6f);
+			for (SpriteObj *cloud : m_clouds) cloud->Draw(&m_camera);
+			gfx_depth(0);
+		}
 		m_manor->Draw(&m_camera);
 		m_halo->Draw(&m_camera);
 		for (SpriteObj *icon : m_icons)
 			if (icon->Visible()) icon->Draw(&m_camera);
 
-		// Details panel
-		gfx_fill(PANEL_X - 4, 0, SCREEN_W - PANEL_X + 4, SCREEN_H, 0xE0101018u);
-		gfx_fill(PANEL_X - 4, 0, 2, SCREEN_H, GOLD);
+		if (m_title != nullptr) m_title->Draw(&m_screen);
+
+		// Details panel: on the right, or on the second screen
+		const int PANEL_X = GFX_DUAL_SCREEN ? 10 : ::RogueCastle::PANEL_X;
+		const int PANEL_RIGHT = GFX_DUAL_SCREEN ? 320 : SCREEN_W, PANEL_BOTTOM = GFX_DUAL_SCREEN ? 240 : SCREEN_H;
+		gfx_view(GFX_BOTTOM_VIEW);
+		gfx_fill(PANEL_X - 4, 0, PANEL_RIGHT - PANEL_X + 4, PANEL_BOTTOM, 0xE0101018u);
+		gfx_fill(PANEL_X - 4, 0, 2, PANEL_BOTTOM, GOLD);
 		char buf[128];
-		const float s = 0.3f, w = (float) (SCREEN_W - PANEL_X - 6);
+		const float s = 0.3f, w = (float) (PANEL_RIGHT - PANEL_X - 6);
 		float y = 8;
 		snprintf(buf, sizeof(buf), "%d", m_state->Gold);
-		m_titleFont.DrawOutlined(frame, buf, SCREEN_W - 8, y, 0.3f, GOLD, BLACK, 1, Text::Align::Right);
-		y += 40;
+		m_titleFont.DrawOutlined(frame, buf, PANEL_RIGHT - 8, y, 0.3f, GOLD, BLACK, 1, Text::Align::Right);
+		if (!GFX_DUAL_SCREEN) y += 40;
 
 		int i = SkillIndex(Selected());
 		if (i >= 0)
@@ -275,7 +332,7 @@ namespace RogueCastle
 		std::string buy = WithButtons(Text::Loc::Get("LOC_ID_SKILL_SCREEN_1_NEW"));
 		std::string leave = WithButtons(Text::Loc::Get("LOC_ID_SKILL_SCREEN_3_NEW"));
 		// Stacked from the bottom of the panel
-		float hy = SCREEN_H - 4;
+		float hy = PANEL_BOTTOM - 4;
 		for (const std::string &hint : { leave, buy })
 		{
 			std::string wrapped = m_font.Wrap(hint, 0.28f, w);
@@ -285,5 +342,6 @@ namespace RogueCastle
 			m_font.DrawOutlined(frame, wrapped.c_str(), PANEL_X, hy, 0.28f, GREY, BLACK, 1);
 			hy -= 4;
 		}
+		gfx_view(GFX_WORLD_VIEW);
 	}
 }

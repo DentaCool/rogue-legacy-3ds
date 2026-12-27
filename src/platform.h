@@ -6,6 +6,7 @@
 #define PLATFORM_H
 
 #include <stdint.h>
+#include <stdio.h>
 
 #define SCREEN_W 640
 #define SCREEN_H 480
@@ -35,7 +36,23 @@ void plat_quit(void);
 uint32_t *plat_frame(void);
 void plat_present(void);
 /* Updates *buttons (bitmask of BTN_*); returns 0 when the game must quit */
+#ifdef __3DS__
+/* The bottom screen was touched since the last plat_poll */
+int plat_tapped(void);
+/* The same, and where (its own 320x240 pixels) */
+int plat_touch(int *x, int *y);
+#endif
 int plat_poll(uint32_t *buttons);
+/* Call right after fopen: big reads go straight to the destination, line by
+ * line reads get a large buffer. newlib (3DS) otherwise asks the SD card for
+ * about 1 KB at a time. */
+static inline void plat_file_raw(FILE *f) { setvbuf(f, NULL, _IONBF, 0); }
+static inline void plat_file_text(FILE *f) { setvbuf(f, NULL, _IOFBF, 64 * 1024); }
+/* Runs fn(arg) without making the game wait (reads and writes of the SD card).
+ * One at a time, in order. Platforms without the thread run it at once. */
+void plat_background(void (*fn)(void *), void *arg);
+/* Returns when every job is done */
+void plat_background_wait(void);
 /* Seconds since start */
 double plat_time(void);
 void plat_sleep(double seconds);

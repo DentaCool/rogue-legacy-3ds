@@ -56,6 +56,8 @@ namespace RogueCastle
 		bool Update(uint32_t buttons, uint32_t pressed, double dt);
 		// alzheimers: the rooms are forgotten, "?????" instead (MapScreen.cs line 259)
 		void Draw(uint32_t *frame, const Levels::Castle &castle, bool alzheimers = false);
+		void DrawBottom(const Levels::Castle &castle, float playerX, float playerY, double dt, bool alzheimers);
+		void DrawTopLegend(uint32_t *frame);
 		// The minimap in the top right corner of the play area
 		void DrawMini(uint32_t *frame, const Levels::Castle &castle, float playerX, float playerY, double dt);
 

@@ -21,6 +21,7 @@ fi
 
 echo "Pictures..."
 python3 tools/convert_assets.py "$CONTENT" assets
+python3 tools/make_subsheet.py assets
 echo "Sounds and music..."
 mkdir -p build
 c++ -O2 -std=c++17 -o build/convert_audio tools/convert_audio.cpp

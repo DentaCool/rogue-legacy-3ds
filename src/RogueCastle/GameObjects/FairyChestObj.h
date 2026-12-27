@@ -13,6 +13,7 @@ namespace RogueCastle
 class FairyChestObj : public ChestObj
 {
 public:
+	~FairyChestObj() override { delete m_lockSprite; delete m_errorSprite; }
 	FairyChestObj();
 
 	/* ChestConditionChecker.cs state constants. */
@@ -34,6 +35,7 @@ public:
 	void OpenChest(class ProceduralLevelScreen *level, class PlayerObj *player) override;
 	void ForceOpen() override;
 	bool IsFairyChest() const override { return true; }
+	bool CanBeOpened() const override { return State == STATE_FREE; }
 	void Update(GameTime *gameTime) override;
 	void Draw(DS2DEngine::Camera2D *camera) override;
 
@@ -42,6 +44,9 @@ public:
 
 private:
 	int m_conditionType = 0;
+	float m_sparkleCounter = 1;   /* SparkleDelay */
+	float m_unlockTime = -1;      /* since SetChestUnlocked, below 0: locked */
+	float m_failTime = -1;        /* since SetChestFailed */
 	DS2DEngine::SpriteObj *m_lockSprite = nullptr;
 	DS2DEngine::SpriteObj *m_errorSprite = nullptr;
 };

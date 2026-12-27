@@ -1,5 +1,11 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Zombie.cs. */
 #include "EnemyObj_Zombie.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../../Screens/ProceduralLevelScreen.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -21,6 +27,7 @@ EnemyObj_Zombie::EnemyObj_Zombie(PlayerObj *target, EnemyDifficulty difficulty)
 	ForceDraw(true);
 	StopAnimation();
 	Type = EnemyType::Zombie;
+	PlayAnimationOnRestart = false;
 }
 
 /* The difficulty blocks of InitializeEV only differ by their EV names
@@ -149,113 +156,136 @@ void EnemyObj_Zombie::InitializeEV()
 	InitializeOne(DifficultyType);
 }
 
+bool EnemyObj_Zombie::InitializeLogic()
+{
+	LogicSet walkTowardsLS(this);
+	walkTowardsLS.AddAction(LockFaceDirectionLogicAction(false));
+	walkTowardsLS.AddAction(ChangeSpriteLogicAction("EnemyZombieWalk_Character", true, true));
+	walkTowardsLS.AddAction(MoveLogicAction(m_target, true));
+	walkTowardsLS.AddAction(LockFaceDirectionLogicAction(true));
+	walkTowardsLS.AddAction(Play3DSoundLogicAction({ "Zombie_Groan_01", "Zombie_Groan_02", "Zombie_Groan_03", "Blank", "Blank", "Blank", "Blank", "Blank" }));
+	walkTowardsLS.AddAction(DelayLogicAction(0.5f));
+	LogicSet riseLS(this);
+	riseLS.AddAction(LockFaceDirectionLogicAction(false));
+	riseLS.AddAction(MoveLogicAction(m_target, false, 0));
+	riseLS.AddAction(ChangeSpriteLogicAction("EnemyZombieRise_Character", false, false));
+	riseLS.AddAction(Play3DSoundLogicAction({ "Zombie_Rise" }));
+	riseLS.AddAction(PlayAnimationLogicAction(false));
+	riseLS.AddAction(RunFunctionLogicAction([this] { Risen = true; }));
+	riseLS.AddAction(RunFunctionLogicAction([this] { Lowered = false; }));
+	LogicSet lowerLS(this);
+	lowerLS.AddAction(LockFaceDirectionLogicAction(false));
+	lowerLS.AddAction(MoveLogicAction(m_target, false, 0));
+	lowerLS.AddAction(ChangeSpriteLogicAction("EnemyZombieLower_Character", false, false));
+	lowerLS.AddAction(Play3DSoundLogicAction({ "Zombie_Lower" }));
+	lowerLS.AddAction(PlayAnimationLogicAction(false));
+	lowerLS.AddAction(RunFunctionLogicAction([this] { Risen = false; }));
+	lowerLS.AddAction(RunFunctionLogicAction([this] { Lowered = true; }));
+	m_basicWalkLS.AddLogicSet(walkTowardsLS);
+	m_basicRiseLowerLS.AddLogicSet(riseLS, lowerLS);
+	AddLogicBlocks({ &m_basicWalkLS, &m_basicRiseLowerLS });
+	return true;
+}
+
 void EnemyObj_Zombie::RunBasicLogic()
 {
-	/* EnemyObj_Zombie.cs line 183: rise when engaged, walk once risen,
-	 * sink when the player wanders away. */
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
 	case STATE_ENGAGE:
-		if (!Risen && !m_actionActive)
-		{
-			Audio::PlaySound("Zombie_Rise");   /* EnemyObj_Zombie.cs line 161 */
-			m_zombieState = ZOMBIE_RISING;
-			m_actionActive = true;
-			m_actionPhase = 0;
-			CurrentSpeed(0);
-			ChangeSprite("EnemyZombieRise_Character");
-			PlayAnimation(false);
-		}
-		else if (Risen && !m_actionActive)
-		{
-			/* The walk cycle (walkTowardsLS): towards the player, 0.5 s
-			 * per cycle (DelayLogicAction, line 152). */
-			m_zombieState = ZOMBIE_WALKING;
-			m_actionActive = true;
-			if (SpriteName() != "EnemyZombieWalk_Character")
-			{
-				ChangeSprite("EnemyZombieWalk_Character");
-				PlayAnimation(true);
-			}
-			HeadingX(m_target->X() >= X() ? 1 : -1);
-			CurrentSpeed(Speed);
-			m_actionTimer = 0.5f;
-		}
+		if (!Risen)
+			RunLogicBlock(false, m_basicRiseLowerLS, 100, 0);
+		else
+			RunLogicBlock(false, m_basicWalkLS, 100);
 		break;
 	case STATE_WANDER:
-		if (!Lowered && !m_actionActive)
-		{
-			Audio::PlaySound("Zombie_Lower");   /* EnemyObj_Zombie.cs line 171 */
-			m_zombieState = ZOMBIE_LOWERING;
-			m_actionActive = true;
-			m_actionPhase = 0;
-			CurrentSpeed(0);
-			ChangeSprite("EnemyZombieLower_Character");
-			PlayAnimation(false);
-		}
+		if (!Lowered)
+			RunLogicBlock(false, m_basicRiseLowerLS, 0, 100);
 		break;
 	default:
 		break;
 	}
 }
 
-void EnemyObj_Zombie::UpdateEnemy(GameTime *gameTime)
+void EnemyObj_Zombie::RunAdvancedLogic()
 {
-	(void) gameTime;
-	switch (m_zombieState)
+	switch (State)
 	{
-	case ZOMBIE_RISING:
-		/* riseLS (line 156): once the animation ends the zombie is up. */
-		if (!IsAnimating())
-		{
-			Risen = true;
-			Lowered = false;
-			m_zombieState = ZOMBIE_WALKING;
-			/* walkTowardsLS (line 148): the walk cycle, re-checked every
-			 * 0.5 s (DelayLogicAction). */
-			ChangeSprite("EnemyZombieWalk_Character");
-			PlayAnimation(true);
-			HeadingX(m_target->X() >= X() ? 1 : -1);
-			CurrentSpeed(Speed);
-			m_actionTimer = 0.5f;
-		}
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		if (!Risen)
+			RunLogicBlock(false, m_basicRiseLowerLS, 100, 0);
+		else
+			RunLogicBlock(false, m_basicWalkLS, 100);
 		break;
-	case ZOMBIE_WALKING:
-		if (m_actionTimer <= 0)
-		{
-			/* The cycle ends, so the state is re-evaluated next frame
-			 * (the looping walk pauses between iterations in the C#). */
-			m_actionActive = false;
-			CurrentSpeed(0);
-			m_zombieState = ZOMBIE_LOWERED;
-		}
-		break;
-	case ZOMBIE_LOWERING:
-		/* lowerLS (line 165). */
-		if (!IsAnimating())
-		{
-			Risen = false;
-			Lowered = true;
-			m_actionActive = false;
-			m_zombieState = ZOMBIE_LOWERED;
-			StopAnimation();
-		}
+	case STATE_WANDER:
+		if (!Lowered)
+			RunLogicBlock(false, m_basicRiseLowerLS, 0, 100);
 		break;
 	default:
 		break;
+	}
+}
+
+void EnemyObj_Zombie::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		if (!Risen)
+			RunLogicBlock(false, m_basicRiseLowerLS, 100, 0);
+		else
+			RunLogicBlock(false, m_basicWalkLS, 100);
+		break;
+	case STATE_WANDER:
+		if (!Lowered)
+			RunLogicBlock(false, m_basicRiseLowerLS, 0, 100);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Zombie::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		if (!Risen)
+			RunLogicBlock(false, m_basicRiseLowerLS, 100, 0);
+		else
+			RunLogicBlock(false, m_basicWalkLS, 100);
+		break;
+	case STATE_WANDER:
+		if (!Lowered)
+			RunLogicBlock(false, m_basicRiseLowerLS, 0, 100);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Zombie::UpdateEnemy(GameTime *)
+{
+	if (!LogicActive() && !Risen && IsAnimating())
+	{
+		ChangeSprite("EnemyZombieRise_Character");
+		StopAnimation();
 	}
 }
 
 void EnemyObj_Zombie::ResetState()
 {
-	/* EnemyObj_Zombie.cs line 358 (ResetState). */
 	Lowered = true;
 	Risen = false;
-	m_zombieState = ZOMBIE_LOWERED;
-	m_actionActive = false;
 	EnemyObj::ResetState();
+	if (IsKilled) return;
 	ChangeSprite("EnemyZombieLower_Character");
 	GoToFrame(TotalFrames());
 	StopAnimation();

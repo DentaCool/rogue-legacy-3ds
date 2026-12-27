@@ -23,6 +23,7 @@ public:
 
 	void ChangeSprite(const std::string &spriteName) override;
 	void Draw(Camera2D *camera) override;
+	void DrawOutline(Camera2D *camera) override;
 
 	/* --- animation (SpriteObj.cs) --- */
 	void PlayAnimation(bool loopAnimation = true) override;
@@ -51,6 +52,12 @@ public:
 	const std::string &SpritesheetName() const { return m_spritesheetName; }
 	const Rectangle &SpriteRect() const { return _ssRect; }
 
+	/* The boxes of the frame shown (none when it has none) */
+	const std::vector<SpriteSystem::Hitbox> *FrameHitboxes() const
+	{
+		return m_frameDataList != nullptr && _frameIndex < (int) m_frameDataList->size() ? &(*m_frameDataList)[_frameIndex].hitboxList : nullptr;
+	}
+
 protected:
 	const std::vector<SpriteSystem::ImageData> *m_imageDataList = nullptr;
 	const std::vector<SpriteSystem::FrameData> *m_frameDataList = nullptr;
@@ -70,7 +77,7 @@ protected:
 	bool m_atEndFrame = false;
 	float m_timeDelay = 0;
 	float m_timeDelayCounter = 0;
-	double m_totalGameTime = 0;
+	unsigned m_frameNumber = 0;
 	int m_hackFrameRate = 1;
 
 	void LoadSpriteData(const std::string &spriteName);

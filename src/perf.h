@@ -16,5 +16,14 @@ void perf_start();
 void perf_frame(int steps);
 // Where the hero is ("chateau", "donjon"...), for the log
 void perf_label(const char *label);
+// 3DS: always measured in memory, written to log.txt when the game quits
+// (writing during the game would itself slow it down)
+void perf_summary();
+// The FPS counter (the cheat menu): over the last half second, frames per
+// second, the longest time between two pictures, our work and the GPU's (ms)
+struct PerfNumbers { double fps, longest, cpu, gpu; };
+PerfNumbers perf_numbers();
+void perf_waited(double ms);  // spent waiting for the screen: not our work
+void perf_gpu(double ms, bool stereo);   // the platform tells it at each picture
 // The averages in the top-left corner
 void perf_draw(uint32_t *frame);

@@ -57,6 +57,8 @@ struct Color
 	static const Color Black;
 };
 
+inline bool operator==(const Color &a, const Color &b) { return a.R == b.R && a.G == b.G && a.B == b.B && a.A == b.A; }
+
 enum class SpriteEffects
 {
 	None,

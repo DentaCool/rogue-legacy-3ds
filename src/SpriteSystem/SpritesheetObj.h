@@ -54,6 +54,7 @@ class SpritesheetObj
 public:
 	SpritesheetObj(const std::string &spriteName, const std::string &spritesheetName);
 
+	void Clear() { m_imageDataList.clear(); m_frameDataList.clear(); }
 	void AddImageData(int index, Vector2 ssPos, Vector2 anchor, int width, int height);
 	void AddFrameData(int frame, int index, int duration, const std::string &label);
 	void AddHitboxToLastFrameData(int x, int y, int width, int height, float rotation, int type);

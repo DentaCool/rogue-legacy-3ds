@@ -44,6 +44,9 @@ public:
 	int Width() const { return m_width; }
 	int Height() const { return m_height; }
 	int LinkedRoom() const { return m_linkedRoom; }
+	/* The compass's secret door: one more boss door, to the hidden room */
+	void LinkTo(int room) { m_linkedRoom = room; }
+	void SetLevelType(Levels::LevelType type) { m_levelType = type; }
 	/* The challenge room this entrance's boss door leads to once the
 	 * rematch is paid for (-1 = none). */
 	int ChallengeRoom() const { return m_challengeRoom; }
@@ -56,7 +59,11 @@ public:
 		int width = 0, height = 0;
 		bool bossDoor = false;
 	};
+	/* The last boss's door in the castle entrance (owned by the lists) */
+	DS2DEngine::PhysicsObjContainer *LastDoor = nullptr;
 	const std::vector<DoorInfo> &DoorList() const { return m_doorList; }
+	void SetCompassDoor(const DoorInfo &door, int to) { m_doorList.push_back(door); m_linkedRoom = to; }
+	void RemoveCompassDoor() { m_doorList.pop_back(); m_linkedRoom = -1; }
 
 	Rectangle Bounds() const
 	{
@@ -77,6 +84,7 @@ public:
 	 * type standing where a real enemy of the room is, until the hero
 	 * leaves (TempEnemyList) */
 	class EnemyObj *SpawnTempEnemy(uint8_t type, Vector2 position, class PlayerObj *player, const char *difficulty = "BASIC");
+	const std::vector<class EnemyObj *> &TempEnemyList() const { return m_tempEnemies; }
 	void ClearTempEnemies(DS2DEngine::PhysicsManager &physics);
 	/* Breakables and decoration containers, drawn and simulated by the room. */
 	const std::vector<DS2DEngine::PhysicsObjContainer *> &GameObjList() const { return m_gameObjList; }
@@ -88,6 +96,7 @@ public:
 	void DevAddEnemy(class EnemyObj *e) { m_enemyList.push_back(e); }
 	void DevAddDrawable(DS2DEngine::GameObj *o) { m_drawableList.push_back(o); }
 	int ActiveEnemies() const;
+	void BreakOnTouch();   /* the NoFurniture trait: every breakable gets a terrain box */
 	/* RoomObj.Level: the room counter used by the chest level and the
 	 * enemy difficulty (ProceduralLevelScreen.cs line 886). */
 	int Level = 0;

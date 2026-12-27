@@ -57,7 +57,10 @@ public:
 
 	/* The C# animation code reads the elapsed time off the camera. */
 	double ElapsedTotalSeconds() const { return m_elapsedTotalSeconds; }
-	void ElapsedTotalSeconds(double value) { m_elapsedTotalSeconds = value; }
+	void ElapsedTotalSeconds(double value) { m_elapsedTotalSeconds = value; m_frameNumber++; }
+	/* Which frame it is: the sprites move on once in each. The C# compares
+	 * the elapsed times instead, and stands still when two are equal. */
+	unsigned FrameNumber() const { return m_frameNumber; }
 	/* C# Camera2D.GameTime property ('GameTime' clashes with the type on
 	 * GCC, which is why the getter has this name). */
 	GameTime *GetGameTime() { return &m_gameTime; }
@@ -67,6 +70,7 @@ private:
 	float m_zoom;
 	float m_viewHeight = 360;
 	double m_elapsedTotalSeconds;
+	unsigned m_frameNumber = 0;
 	GameTime m_gameTime;
 };
 

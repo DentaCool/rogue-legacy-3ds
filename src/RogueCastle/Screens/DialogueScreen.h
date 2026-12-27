@@ -38,16 +38,24 @@ namespace RogueCastle
 		void Draw(uint32_t *frame);
 
 	private:
+		void DrawPixels(uint32_t *frame, const char *speaker, float shown);
 		Text::Font m_font;
 		DS2DEngine::Camera2D m_camera;   // the 1320x720 screen at zoom 0.5
-		DS2DEngine::SpriteObj *m_box = nullptr, *m_continue = nullptr, *m_plate = nullptr, *m_highlight = nullptr;
+		DS2DEngine::SpriteObj *m_box = nullptr, *m_continue = nullptr, *m_end = nullptr, *m_plate = nullptr, *m_highlight = nullptr;
 		const Dialogue::Entry *m_entry = nullptr, *m_choice = nullptr;
 		bool m_female = false, m_choosing = false;
 		int m_page = 0, m_selected = 0;
-		int m_scrambledPage = -1;
-		std::string m_scrambled;
 		std::string m_arg0, m_arg1;   /* {0} and {1} in the pages */
 		double m_time = 0;
+		// TextObj.BeginTypeWriting: the letters come one at a time
+		int m_typed = 0, m_letters = 0;      // -1: the whole page
+		float m_typeCounter = 0;
+		float m_closing = -1;                // the box leaves in 0.3 s
+		std::string m_words;                 // the page, its {0} filled in
+		void StartPage();
+		bool Typing() const { return m_typed >= 0 && m_typed < m_letters; }
+		static size_t Cut(const std::string &text, int letters);   // bytes of the first letters
+		void DrawContinue(float x, float y, float scale);
 
 		const char *Text(const char *id) const;
 	};

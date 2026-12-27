@@ -17,18 +17,15 @@ namespace RogueCastle
 class EnemyObj_Horse : public EnemyObj
 {
 public:
+	void CollisionResponse(DS2DEngine::CollisionBox *thisBox, DS2DEngine::CollisionBox *otherBox,
+	                       int collisionResponseType) override;
+	void Kill(bool giveXP = true) override;
+	void ResetState() override;
 	EnemyObj_Horse(PlayerObj *target, EnemyDifficulty difficulty);
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
 	void UpdateEnemy(GameTime *gameTime) override;
-
-	/* The run never ends; the turns are handled inside. */
-	bool ActionComplete() override { return false; }
 
 private:
 	void TurnHorse();
@@ -47,6 +44,20 @@ private:
 	float m_fireShieldScale = 2.5f;
 	std::vector<class ProjectileObj *> m_fireShieldList;
 	bool m_turning = false;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalMiniBossLB;
+	LogicBlock m_generalCooldownLB;
+	LogicBlock m_turnLB;
+	void ResetTurn() { m_turning = false; }
+	void DropShield(bool burst);
 };
 
 } // namespace RogueCastle

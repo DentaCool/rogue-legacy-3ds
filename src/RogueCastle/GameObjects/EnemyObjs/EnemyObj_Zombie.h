@@ -21,10 +21,6 @@ public:
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
 	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
@@ -38,15 +34,18 @@ private:
 
 	void InitializeOne(EnemyDifficulty difficulty);
 
-	/* The rise/walk/lower cycle is driven by the state machine below;
-	 * the base's timer-based completion would end (and so restart) the
-	 * rise every frame. */
-	bool ActionComplete() override { return false; }
-
 	ZombieState m_zombieState = ZOMBIE_LOWERED;
 	/* C# properties Risen/Lowered. */
 	bool Risen = false;
 	bool Lowered = true;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_basicWalkLS;
+	LogicBlock m_basicRiseLowerLS;
 };
 
 } // namespace RogueCastle

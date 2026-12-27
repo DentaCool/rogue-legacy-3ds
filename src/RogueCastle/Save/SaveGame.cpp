@@ -254,7 +254,9 @@ namespace Save
 		remove(bak.c_str());
 		rename(path, bak.c_str());
 		if (rename(tmp.c_str(), path) != 0) return false;
+#ifndef __3DS__   // no sync() there: closing the file commits it
 		sync();
+#endif
 		return true;
 	}
 

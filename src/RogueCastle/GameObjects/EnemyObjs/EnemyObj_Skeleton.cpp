@@ -1,5 +1,9 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Skeleton.cs. */
 #include "EnemyObj_Skeleton.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../ProjectileObj.h"
@@ -13,11 +17,6 @@ namespace RogueCastle
 
 using namespace DS2DEngine;
 
-static float RandRange(float a, float b)
-{
-	return a + (b - a) * ((float) rand() / (float) RAND_MAX);
-}
-
 EnemyObj_Skeleton::EnemyObj_Skeleton(PlayerObj *target, EnemyDifficulty difficulty)
 	: EnemyObj("EnemySkeletonIdle_Character", target, difficulty)
 {
@@ -27,7 +26,6 @@ EnemyObj_Skeleton::EnemyObj_Skeleton(PlayerObj *target, EnemyDifficulty difficul
 
 void EnemyObj_Skeleton::InitializeEV()
 {
-	m_cooldownWeights[0] = 30; m_cooldownWeights[1] = 30; m_cooldownWeights[2] = 40;
 	/* EnemyObj_Skeleton.cs line 24 (InitializeEV), per difficulty. */
 	switch (DifficultyType)
 	{
@@ -146,256 +144,266 @@ void EnemyObj_Skeleton::InitializeEV()
 	}
 }
 
-void EnemyObj_Skeleton::PickAction(const int *weights, int count, const Action *actions)
+bool EnemyObj_Skeleton::InitializeLogic()
 {
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
-	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
-	}
-	StartAction(actions[count - 1]);
+	ProjectileData projData(this);
+	projData.SpriteName = "BoneProjectile_Sprite";
+	projData.SourceAnchor = Vector2(20, -20);
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = true;
+	projData.RotationSpeed = 10;
+	projData.Damage = Damage;
+	projData.Angle = Vector2(-72, -72);
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
+	LogicSet walkTowardsLS(this);
+	walkTowardsLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonWalk_Character", true, true));
+	walkTowardsLS.AddAction(MoveLogicAction(m_target, true));
+	walkTowardsLS.AddAction(DelayLogicAction(0.2f, 0.75f));
+	LogicSet walkAwayLS(this);
+	walkAwayLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonWalk_Character", true, true));
+	walkAwayLS.AddAction(MoveLogicAction(m_target, false));
+	walkAwayLS.AddAction(DelayLogicAction(0.2f, 0.75f));
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonIdle_Character", true, true));
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(0.2f, 0.75f));
+	LogicSet walkStopMiniBossLS(this);
+	walkStopMiniBossLS.AddAction(StopAnimationLogicAction());
+	walkStopMiniBossLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopMiniBossLS.AddAction(DelayLogicAction(0.5f, 1.0f));
+	LogicSet throwBoneFarLS(this);
+	throwBoneFarLS.AddAction(MoveLogicAction(m_target, true, 0));
+	throwBoneFarLS.AddAction(LockFaceDirectionLogicAction(true));
+	throwBoneFarLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonAttack_Character", false, false));
+	throwBoneFarLS.AddAction(PlayAnimationLogicAction("Start", "Windup"));
+	throwBoneFarLS.AddAction(DelayLogicAction(AttackDelay));
+	throwBoneFarLS.AddAction(Play3DSoundLogicAction({ "SkeletonHit1" }));
+	throwBoneFarLS.AddAction(FireProjectileLogicAction(projData));
+	throwBoneFarLS.AddAction(PlayAnimationLogicAction("Attack", "End"));
+	throwBoneFarLS.AddAction(DelayLogicAction(0.2f, 0.4f));
+	throwBoneFarLS.AddAction(LockFaceDirectionLogicAction(false));
+	throwBoneFarLS.Tag = LogicSetType_ATTACK;
+	LogicSet throwBoneHighLS(this);
+	throwBoneHighLS.AddAction(MoveLogicAction(m_target, true, 0));
+	throwBoneHighLS.AddAction(LockFaceDirectionLogicAction(true));
+	throwBoneHighLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonAttack_Character", false, false));
+	throwBoneHighLS.AddAction(PlayAnimationLogicAction("Start", "Windup"));
+	throwBoneHighLS.AddAction(DelayLogicAction(AttackDelay));
+	throwBoneHighLS.AddAction(Play3DSoundLogicAction({ "SkeletonHit1" }));
+	projData.Angle = Vector2(-85, -85);
+	throwBoneHighLS.AddAction(FireProjectileLogicAction(projData));
+	throwBoneHighLS.AddAction(PlayAnimationLogicAction("Attack", "End"));
+	throwBoneHighLS.AddAction(DelayLogicAction(0.2f, 0.4f));
+	throwBoneHighLS.AddAction(LockFaceDirectionLogicAction(false));
+	throwBoneHighLS.Tag = LogicSetType_ATTACK;
+	LogicSet jumpBoneFarLS(this);
+	jumpBoneFarLS.AddAction(MoveLogicAction(m_target, true, 0));
+	jumpBoneFarLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonJump_Character", false, false));
+	jumpBoneFarLS.AddAction(PlayAnimationLogicAction(1, 3, false));
+	jumpBoneFarLS.AddAction(DelayLogicAction(JumpDelay));
+	jumpBoneFarLS.AddAction(JumpLogicAction());
+	jumpBoneFarLS.AddAction(LockFaceDirectionLogicAction(true));
+	jumpBoneFarLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonAttack_Character", false, false));
+	jumpBoneFarLS.AddAction(PlayAnimationLogicAction("Start", "Windup"));
+	jumpBoneFarLS.AddAction(Play3DSoundLogicAction({ "SkeletonHit1" }));
+	projData.Angle = Vector2(-72, -72);
+	jumpBoneFarLS.AddAction(FireProjectileLogicAction(projData));
+	jumpBoneFarLS.AddAction(PlayAnimationLogicAction("Attack", "End"));
+	jumpBoneFarLS.AddAction(DelayLogicAction(0.2f, 0.4f));
+	jumpBoneFarLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpBoneFarLS.Tag = LogicSetType_ATTACK;
+	LogicSet jumpBoneHighLS(this);
+	jumpBoneHighLS.AddAction(MoveLogicAction(m_target, true, 0));
+	jumpBoneHighLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonJump_Character", false, false));
+	jumpBoneHighLS.AddAction(PlayAnimationLogicAction(1, 3, false));
+	jumpBoneHighLS.AddAction(DelayLogicAction(JumpDelay));
+	jumpBoneHighLS.AddAction(JumpLogicAction());
+	jumpBoneHighLS.AddAction(LockFaceDirectionLogicAction(true));
+	jumpBoneHighLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonAttack_Character", false, false));
+	jumpBoneHighLS.AddAction(PlayAnimationLogicAction("Start", "Windup"));
+	jumpBoneHighLS.AddAction(Play3DSoundLogicAction({ "SkeletonHit1" }));
+	projData.Angle = Vector2(-85, -85);
+	jumpBoneHighLS.AddAction(FireProjectileLogicAction(projData));
+	jumpBoneHighLS.AddAction(PlayAnimationLogicAction("Attack", "End"));
+	jumpBoneHighLS.AddAction(DelayLogicAction(0.2f, 0.4f));
+	jumpBoneHighLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpBoneHighLS.Tag = LogicSetType_ATTACK;
+	LogicSet throwBoneExpertLS(this);
+	throwBoneExpertLS.AddAction(MoveLogicAction(m_target, true, 0));
+	throwBoneExpertLS.AddAction(LockFaceDirectionLogicAction(true));
+	throwBoneExpertLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonAttack_Character", false, false));
+	throwBoneExpertLS.AddAction(PlayAnimationLogicAction("Start", "Windup"));
+	throwBoneExpertLS.AddAction(DelayLogicAction(AttackDelay));
+	throwBoneExpertLS.AddAction(Play3DSoundLogicAction({ "SkeletonHit1" }));
+	ThrowThreeProjectiles(throwBoneExpertLS);
+	throwBoneExpertLS.AddAction(PlayAnimationLogicAction("Attack", "End"), Parallel);
+	throwBoneExpertLS.AddAction(DelayLogicAction(0.15f));
+	ThrowThreeProjectiles(throwBoneExpertLS);
+	throwBoneExpertLS.AddAction(DelayLogicAction(0.15f));
+	ThrowThreeProjectiles(throwBoneExpertLS);
+	throwBoneExpertLS.AddAction(DelayLogicAction(0.2f, 0.4f));
+	throwBoneExpertLS.AddAction(LockFaceDirectionLogicAction(false));
+	throwBoneExpertLS.Tag = LogicSetType_ATTACK;
+	LogicSet jumpBoneExpertLS(this);
+	jumpBoneExpertLS.AddAction(MoveLogicAction(m_target, true, 0));
+	jumpBoneExpertLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonJump_Character", false, false));
+	jumpBoneExpertLS.AddAction(PlayAnimationLogicAction(1, 3, false));
+	jumpBoneExpertLS.AddAction(DelayLogicAction(JumpDelay));
+	jumpBoneExpertLS.AddAction(JumpLogicAction());
+	jumpBoneExpertLS.AddAction(LockFaceDirectionLogicAction(true));
+	jumpBoneExpertLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonAttack_Character", false, false));
+	jumpBoneExpertLS.AddAction(PlayAnimationLogicAction("Start", "Windup"));
+	jumpBoneExpertLS.AddAction(Play3DSoundLogicAction({ "SkeletonHit1" }));
+	ThrowThreeProjectiles(jumpBoneExpertLS);
+	jumpBoneExpertLS.AddAction(PlayAnimationLogicAction("Attack", "End"), Parallel);
+	jumpBoneExpertLS.AddAction(DelayLogicAction(0.15f));
+	ThrowThreeProjectiles(jumpBoneExpertLS);
+	jumpBoneExpertLS.AddAction(DelayLogicAction(0.15f));
+	ThrowThreeProjectiles(jumpBoneExpertLS);
+	jumpBoneExpertLS.AddAction(DelayLogicAction(0.2f, 0.4f));
+	jumpBoneExpertLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpBoneExpertLS.Tag = LogicSetType_ATTACK;
+	LogicSet throwBoneMiniBossLS(this);
+	throwBoneMiniBossLS.AddAction(MoveLogicAction(m_target, true, 0));
+	throwBoneMiniBossLS.AddAction(LockFaceDirectionLogicAction(true));
+	throwBoneMiniBossLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonAttack_Character", false, false));
+	throwBoneMiniBossLS.AddAction(PlayAnimationLogicAction("Start", "Windup"));
+	throwBoneMiniBossLS.AddAction(DelayLogicAction(AttackDelay));
+	projData.Angle = Vector2(-89, -35);
+	projData.RotationSpeed = 8;
+	projData.SourceAnchor = Vector2(5, -20);
+	throwBoneMiniBossLS.AddAction(Play3DSoundLogicAction({ "SkeletonHit1" }));
+	throwBoneMiniBossLS.AddAction(FireProjectileLogicAction(projData));
+	throwBoneMiniBossLS.AddAction(FireProjectileLogicAction(projData));
+	throwBoneMiniBossLS.AddAction(PlayAnimationLogicAction("Attack", "End"));
+	throwBoneMiniBossLS.AddAction(LockFaceDirectionLogicAction(false));
+	throwBoneMiniBossLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonIdle_Character", true, true));
+	throwBoneMiniBossLS.AddAction(DelayLogicAction(0.40f, 0.90f));
+	LogicSet throwBoneMiniBossRageLS(this);
+	throwBoneMiniBossRageLS.AddAction(MoveLogicAction(m_target, true, 0));
+	throwBoneMiniBossRageLS.AddAction(LockFaceDirectionLogicAction(true));
+	throwBoneMiniBossRageLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonAttack_Character", false, false));
+	throwBoneMiniBossRageLS.AddAction(PlayAnimationLogicAction("Start", "Windup"));
+	throwBoneMiniBossRageLS.AddAction(DelayLogicAction(AttackDelay));
+	throwBoneMiniBossRageLS.AddAction(Play3DSoundLogicAction({ "SkeletonHit1" }));
+	throwBoneMiniBossRageLS.AddAction(FireProjectileLogicAction(projData));
+	throwBoneMiniBossRageLS.AddAction(FireProjectileLogicAction(projData));
+	throwBoneMiniBossRageLS.AddAction(FireProjectileLogicAction(projData));
+	throwBoneMiniBossRageLS.AddAction(FireProjectileLogicAction(projData));
+	throwBoneMiniBossRageLS.AddAction(FireProjectileLogicAction(projData));
+	throwBoneMiniBossRageLS.AddAction(PlayAnimationLogicAction("Attack", "End"));
+	throwBoneMiniBossRageLS.AddAction(LockFaceDirectionLogicAction(false));
+	throwBoneMiniBossRageLS.AddAction(DelayLogicAction(0.15f, 0.35f));
+	throwBoneMiniBossRageLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonIdle_Character", true, true));
+	m_generalBasicLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, throwBoneFarLS, throwBoneHighLS);
+	m_generalAdvancedLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, throwBoneFarLS, throwBoneHighLS, jumpBoneFarLS, jumpBoneHighLS);
+	m_generalExpertLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, throwBoneExpertLS, jumpBoneExpertLS);
+	m_generalMiniBossLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopMiniBossLS, throwBoneMiniBossLS, throwBoneMiniBossRageLS);
+	m_generalCooldownLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalMiniBossLB, &m_generalCooldownLB });
+	SetCooldownLogicBlock(m_generalCooldownLB, 30, 30, 40);
+	return true;
 }
 
-void EnemyObj_Skeleton::StartAction(Action action)
+void EnemyObj_Skeleton::ThrowThreeProjectiles(LogicSet &ls)
 {
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_WALK_TOWARDS:
-	case ACTION_WALK_AWAY:
-		/* walkTowardsLS / walkAwayLS (EnemyObj_Skeleton.cs line 187). */
-		ChangeSprite("EnemySkeletonWalk_Character");
-		PlayAnimation(true);
-		HeadingX(m_target->X() >= X() ? (action == ACTION_WALK_TOWARDS ? 1 : -1)
-		                              : (action == ACTION_WALK_TOWARDS ? -1 : 1));
-		CurrentSpeed(Speed);
-		m_actionTimer = RandRange(0.2f, 0.75f);
-		break;
-	case ACTION_WALK_STOP:
-		/* walkStopLS. */
-		ChangeSprite("EnemySkeletonIdle_Character");
-		PlayAnimation(true);
-		CurrentSpeed(0);
-		m_actionTimer = RandRange(0.2f, 0.75f);
-		break;
-	case ACTION_THROW_FAR:
-	case ACTION_THROW_HIGH:
-	case ACTION_THROW_RAGE:
-		/* throwBoneFarLS / throwBoneHighLS: face the target, windup, fire,
-		 * then the throw animation; tagged ATTACK so the cooldown runs. */
-		CurrentSpeed(0);
-		ChangeSprite("EnemySkeletonAttack_Character");
-		PlayAnimation("Start", "Windup", false);
-		m_actionTimer = 10.0f;   /* until the windup animation ends */
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		break;
-	case ACTION_JUMP_THROW:
-		/* jumpBoneFar/HighLS: jump, then throw midair. */
-		CurrentSpeed(0);
-		ChangeSprite("EnemySkeletonJump_Character");
-		PlayAnimation(1, 3, false);
-		m_actionTimer = JumpDelay;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		break;
-	default:
-		m_actionActive = false;
-		break;
-	}
-}
-
-void EnemyObj_Skeleton::ThrowBones(int count, float angleCentre)
-{
-	/* FireProjectileLogicAction with the bone ProjectileData
-	 * (EnemyObj_Skeleton.cs line 185). */
-	if (m_levelScreen == nullptr || m_target == nullptr)
-		return;
-	float facing = Flip() == SpriteEffects::FlipHorizontally ? -1.0f : 1.0f;
-	for (int i = 0; i < count; i++)
-	{
-		float angle = angleCentre;
-		if (count > 1)
-			angle = angleCentre + (i - (count - 1) * 0.5f) * 22.0f;
-		float rad = angle * 3.14159265f / 180.0f;
-		Vector2 heading(cosf(rad) * facing, sinf(rad));
-		Vector2 origin = Position() + Vector2(20.0f * facing, -20.0f);
-		Audio::PlaySound("SkeletonAttack1");   /* EnemyObj_Skeleton.cs line 218 */
-		m_levelScreen->FireProjectile("BoneProjectile_Sprite", origin, heading,
-		                              ProjectileSpeed, (int) ProjectileDamage,
-		                              ProjectileScale, true, this);
-	}
-}
-
-void EnemyObj_Skeleton::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_THROW_FAR:
-	case ACTION_THROW_HIGH:
-	case ACTION_THROW_RAGE:
-		if (m_actionPhase == 0 && !IsAnimating())
-		{
-			/* Windup done: the DelayLogicAction(AttackDelay) before the
-			 * bone leaves the hand. */
-			m_actionPhase = 1;
-			m_actionTimer = AttackDelay;
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0)
-		{
-			int count = m_action == ACTION_THROW_RAGE ? 5
-			    : DifficultyType == EXPERT || DifficultyType == MINIBOSS ? 3 : 1;
-			ThrowBones(count, m_action == ACTION_THROW_HIGH ? -85.0f : -72.0f);
-			PlayAnimation("Attack", "End", false);
-			m_actionPhase = 2;
-		}
-		else if (m_actionPhase == 2 && !IsAnimating())
-		{
-			m_actionActive = false;
-			m_actionTimer = RandRange(0.2f, 0.4f);
-		}
-		break;
-	case ACTION_JUMP_THROW:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			/* JumpLogicAction, then the midair throw. */
-			AccelerationY(-JumpHeight);
-			ChangeSprite("EnemySkeletonAttack_Character");
-			PlayAnimation("Start", "Windup", false);
-			m_actionPhase = 1;
-		}
-		else if (m_actionPhase == 1 && !IsAnimating())
-		{
-			ThrowBones(DifficultyType == EXPERT ? 3 : 1, -72.0f);
-			PlayAnimation("Attack", "End", false);
-			m_actionPhase = 2;
-		}
-		else if (m_actionPhase == 2 && !IsAnimating())
-			m_actionActive = false;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Skeleton::UpdateEnemy(GameTime *gameTime)
-{
-	(void) gameTime;
-	UpdateAction();
+	ProjectileData projData(this);
+	projData.SpriteName = "BoneProjectile_Sprite";
+	projData.SourceAnchor = Vector2(20, -20);
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = true;
+	projData.RotationSpeed = 10;
+	projData.Damage = Damage;
+	projData.Angle = Vector2(-72, -72);
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Speed = Vector2(ProjectileSpeed - 350, ProjectileSpeed - 350);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Speed = Vector2(ProjectileSpeed + 350, ProjectileSpeed + 350);
+	ls.AddAction(FireProjectileLogicAction(projData));
 }
 
 void EnemyObj_Skeleton::RunBasicLogic()
 {
-	/* EnemyObj_Skeleton.cs line 405: the probability tables.
-	 * walkTowardsLS, walkAwayLS, walkStopLS, throwBoneFarLS, throwBoneHighLS */
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP,
-	                               ACTION_THROW_FAR, ACTION_THROW_HIGH };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
-	{
-		static const int w[] = { 10, 10, 0, 30, 50 };
-		PickAction(w, 5, acts);
+		RunLogicBlock(true, m_generalBasicLB, 10, 10, 0, 30, 50);
 		break;
-	}
 	case STATE_PROJECTILE_ENGAGE:
-	{
-		static const int w[] = { 10, 10, 0, 40, 40 };
-		PickAction(w, 5, acts);
+		RunLogicBlock(true, m_generalBasicLB, 10, 10, 0, 40, 40);
 		break;
-	}
-	default: /* ENGAGE / WANDER */
-	{
-		static const int w[] = { 40, 40, 20, 0, 0 };
-		PickAction(w, 5, acts);
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 40, 40, 20, 0, 0);
 		break;
-	}
+	default:
+		break;
 	}
 }
 
 void EnemyObj_Skeleton::RunAdvancedLogic()
 {
-	/* + jumpBoneFarLS, jumpBoneHighLS. */
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP,
-	                               ACTION_THROW_FAR, ACTION_THROW_HIGH, ACTION_JUMP_THROW };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
-	{
-		static const int w[] = { 10, 10, 0, 15, 15, 50 };
-		PickAction(w, 6, acts);
+		RunLogicBlock(true, m_generalAdvancedLB, 10, 10, 0, 15, 15, 25, 25);
 		break;
-	}
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalAdvancedLB, 40, 40, 20, 0, 0, 0, 0);
+		break;
 	default:
-	{
-		static const int w[] = { 40, 40, 20, 0, 0, 0 };
-		PickAction(w, 6, acts);
+		RunBasicLogic();
 		break;
-	}
 	}
 }
 
 void EnemyObj_Skeleton::RunExpertLogic()
 {
-	/* throwBoneExpertLS (three bones) + jumpBoneExpertLS. */
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP,
-	                               ACTION_THROW_FAR, ACTION_JUMP_THROW };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
-	{
-		static const int w[] = { 15, 15, 0, 35, 35 };
-		PickAction(w, 5, acts);
+		RunLogicBlock(true, m_generalExpertLB, 15, 15, 0, 35, 35);
 		break;
-	}
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalExpertLB, 35, 35, 0, 0, 15);
+		break;
 	default:
-	{
-		static const int w[] = { 35, 35, 0, 0, 15 };
-		PickAction(w, 5, acts);
+		RunBasicLogic();
 		break;
-	}
 	}
 }
 
 void EnemyObj_Skeleton::RunMinibossLogic()
 {
-	/* The miniboss throws a fan of bones (throwBoneMiniBossLS), and rages
-	 * with a 5-bone fan once it is alone in its room
-	 * (EnemyObj_Skeleton.cs RunMinibossLogic: ActiveEnemies > 1). */
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP,
-	                               ACTION_THROW_FAR, ACTION_THROW_RAGE };
-	int active = 2;
-	if (m_levelScreen != nullptr && m_levelScreen->CurrentRoom() != nullptr)
-		active = m_levelScreen->CurrentRoom()->ActiveEnemies();
 	switch (State)
 	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
 	default:
-	{
-		static const int w[] = { 0, 0, 10, 90, 0 };
-		static const int wRage[] = { 0, 0, 10, 0, 90 };
-		PickAction(active > 1 ? w : wRage, 5, acts);
+		if (m_levelScreen->CurrentRoom()->ActiveEnemies() > 1)
+			RunLogicBlock(true, m_generalMiniBossLB, 0, 0, 10, 90, 0);
+		else
+		{
+			RunLogicBlock(true, m_generalMiniBossLB, 0, 0, 10, 0, 90);
+		}
 		break;
 	}
-	}
+}
+
+void EnemyObj_Skeleton::UpdateEnemy(GameTime *)
+{
+	/* the last one of a pack of champions turns red */
+	if (DifficultyType == MINIBOSS && m_levelScreen->CurrentRoom()->ActiveEnemies() == 1)
+		GetChildAt(0)->TextureColor(Color(185, 0, 15));
 }
 
 } // namespace RogueCastle
-
-void RogueCastle::EnemyObj_Skeleton::StartCooldownMove(int move)
-{
-	static const Action moves[3] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP };
-	StartAction(moves[move]);
-}

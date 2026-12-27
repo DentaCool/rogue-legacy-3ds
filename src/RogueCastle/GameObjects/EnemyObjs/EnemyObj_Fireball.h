@@ -8,6 +8,7 @@
 #define ROGUE_CASTLE_ENEMY_OBJ_FIREBALL_H
 
 #include "EnemyObj.h"
+#include "../../../DS2DEngine/Consts.h"
 
 namespace RogueCastle
 {
@@ -15,43 +16,44 @@ namespace RogueCastle
 class EnemyObj_Fireball : public EnemyObj
 {
 public:
+	void CollisionResponse(DS2DEngine::CollisionBox *thisBox, DS2DEngine::CollisionBox *otherBox,
+	                       int collisionResponseType) override
+	{
+		if (collisionResponseType != Consts::COLLISIONRESPONSE_TERRAIN)   /* it flies through the walls */
+			EnemyObj::CollisionResponse(thisBox, otherBox, collisionResponseType);
+	}
 	EnemyObj_Fireball(PlayerObj *target, EnemyDifficulty difficulty);
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override;
-	void RunExpertLogic() override { RunAdvancedLogic(); }
-	void RunMinibossLogic() override { RunAdvancedLogic(); }
 	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_CHASE,
-		ACTION_STOP,
-		ACTION_DASH
-	};
-
-	void PickAction(const int *weights, int count, const Action *actions);
-	void StartAction(Action action);
-	void StartCooldownMove(int move) override;
-	void UpdateAction();
 	void InitializeOne(EnemyDifficulty difficulty);
-
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
 
 	/* EnemyObj_Fireball.cs lines 22-24, 46-48 (per difficulty). */
 	float DashDelay = 0;
 	float DashSpeed = 0;
 	float DashDuration = 0;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void ThrowProjectiles(LogicSet &ls, bool useBossProjectile);
+	void ThrowStandingProjectile(bool useBossProjectile);
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalMiniBossLB;
+	LogicBlock m_generalNeoLB;
+	float m_minibossFireTimeCounter = 0.6f;
+	float m_minibossFireTime = 0.6f;
+	float m_MinibossProjectileLifspan = 11;
+	float m_MinibossProjectileLifspanNeo = 20;
+	void ChangeFlameDirection();
+	void TurnToPlayer();
 };
 
 } // namespace RogueCastle

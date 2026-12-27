@@ -23,6 +23,8 @@ public:
 		: SpriteObj("TeleporterBase_Sprite"),
 		  m_arrow(new DS2DEngine::SpriteObj("UpArrowSquare_Sprite"))
 	{
+		OutlineWidth(2);
+		m_arrow->OutlineWidth(2);
 	}
 
 	~TeleporterObj() { delete m_arrow; }

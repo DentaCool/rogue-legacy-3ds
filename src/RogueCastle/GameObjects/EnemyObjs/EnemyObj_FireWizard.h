@@ -16,6 +16,8 @@ class ProjectileObj;
 class EnemyObj_FireWizard : public EnemyObj
 {
 public:
+	void CollisionResponse(DS2DEngine::CollisionBox *thisBox, DS2DEngine::CollisionBox *otherBox,
+	                       int collisionResponseType) override { WizardCollision(thisBox, otherBox, collisionResponseType); }
 	EnemyObj_FireWizard(PlayerObj *target, EnemyDifficulty difficulty);
 	~EnemyObj_FireWizard() override;
 	void ResetState() override;
@@ -23,46 +25,33 @@ public:
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
 	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_MOVE_TOWARDS,
-		ACTION_MOVE_AWAY,
-		ACTION_STOP,
-		ACTION_CAST
-	};
-
-	void PickAction(const int *weights, int count, const Action *actions);
-	void StartAction(Action action);
-	void StartCooldownMove(int move) override;
-	void UpdateAction();
 	void SummonFireball();
 	void CastFireball();
 	void ResetFireball();
 	void InitializeOne(EnemyDifficulty difficulty);
 
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
-	int m_castsLeft = 0;
 	ProjectileObj *m_fireballSummon = nullptr;   /* the held fireball */
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
 
 	/* EnemyObj_FireWizard.cs lines 18, 19, 22, 25 (per difficulty). */
 	float SpellDelay = 0.7f;
 	float SpellInterval = 0.5f;
 	Vector2 m_spellOffset = Vector2(40, -80);
 	float MoveDuration = 1.0f;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalCooldownLB;
+	float TeleportDelay = 0.5f;
+	float TeleportDuration = 1.0f;
 };
 
 } // namespace RogueCastle

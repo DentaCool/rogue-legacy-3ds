@@ -1,3 +1,4 @@
+#include "../platform.h"
 #include "Loc.h"
 
 #include <cstdio>
@@ -19,6 +20,7 @@ namespace Text
 				into.clear();
 				std::string line;
 				char buf[2048];
+				plat_file_text(f);
 				while (fgets(buf, sizeof(buf), f))
 				{
 					line += buf;
@@ -70,6 +72,15 @@ namespace Text
 			if (it != texts.end()) return it->second.c_str();
 			it = fallback.find(id);
 			if (it != fallback.end()) return it->second.c_str();
+			// "_F": the feminine form, only there where a language has one
+			size_t n = strlen(id);
+			if (n > 2 && strcmp(id + n - 2, "_F") == 0)
+			{
+				// (looked up here: Get(temporary) could return its own argument)
+				const std::string base(id, n - 2);
+				if ((it = texts.find(base)) != texts.end()) return it->second.c_str();
+				if ((it = fallback.find(base)) != fallback.end()) return it->second.c_str();
+			}
 			return id;
 		}
 

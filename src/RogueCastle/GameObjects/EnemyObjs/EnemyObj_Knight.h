@@ -18,44 +18,40 @@ public:
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override;
-	void RunExpertLogic() override;
-	void RunMinibossLogic() override;
 	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_WALK_TOWARDS,
-		ACTION_WALK_AWAY,
-		ACTION_WALK_STOP,
-		ACTION_THRUST,
-		ACTION_THROW_SPEAR
-	};
-
-	void PickAction(const int *weights, int count, const Action *actions);
-	void StartAction(Action action);
-	void StartCooldownMove(int move) override;
-	void UpdateAction();
-	void FireSpear(int count, float angleCentre);
 	void InitializeOne(EnemyDifficulty difficulty);
 
-	Action m_action = ACTION_NONE;
-	bool ActionComplete() override
-	{
-		if (m_action == ACTION_THRUST)
-			return m_actionPhase >= 3 && m_actionTimer <= 0;
-		if (m_action == ACTION_THROW_SPEAR)
-			return m_actionPhase >= 3 && m_actionTimer <= 0;
-		return m_actionTimer <= 0;
-	}
 	/* EnemyObj_Knight.cs line 19: the thrust timings per difficulty. */
 	float AttackThrustDelay = 0.65f;
 	float AttackThrustSpeed = 1850;
 	float AttackThrustDuration = 0.4f;
 	float AttackProjectileDelay = 0.35f;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void ThrowThreeProjectiles(LogicSet &ls);
+	void ThrowTwoProjectiles(LogicSet &ls);
+	void ThrowRapidProjectiles(LogicSet &ls);
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalMiniBossLB;
+	LogicBlock m_generalCooldownLB;
+	float AttackThrustDelayExpert = 0.65f;
+	float AttackThrustSpeedExpert = 1750;
+	float AttackThrustDurationExpert = 0.25f;
+	float AttackProjectileExpertDelay = 0.425f;
+	float AttackThrustDelayMiniBoss = 0.65f;
+	float AttackThrustSpeedMiniBoss = 2300;
+	float AttackThrustDurationMiniBoss = 0.25f;
+	float AttackProjectileMinibossDelay = 0.5f;
+	int m_dustLeft = 0;
+	float m_dustTime = 0;
 };
 
 } // namespace RogueCastle

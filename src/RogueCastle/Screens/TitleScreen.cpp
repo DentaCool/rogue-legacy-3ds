@@ -3,8 +3,10 @@
 #include "../../SpriteSystem/SpriteLibrary.h"
 #include "../../Text/Loc.h"
 #include "../../platform.h"
+#include "../../Audio/Audio.h"
 
 #include <cmath>
+#include <cstdlib>
 
 using DS2DEngine::SpriteObj;
 
@@ -39,7 +41,10 @@ namespace RogueCastle
 			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, sheet) && ok;
 
 		m_bg = Make("TitleBG_Sprite", 0, 0);
-		m_bg->Scale(Vector2(1320.0f / m_bg->Width(), 720.0f / m_bg->Height()));
+		// a little wider on the 3DS, for the 3D effect
+		const float bgWidth = GFX_DUAL_SCREEN ? 1360 : 1320;
+		m_bg->Scale(Vector2(bgWidth / m_bg->Width(), 720.0f / m_bg->Height()));
+		m_bg->X(-(bgWidth - 1320) / 2);
 		m_bg->TextureColor(Color(255, 0, 0));
 		m_castle = Make("TitleCastle_Sprite", 0, 0);
 		m_castle->Scale(Vector2(2, 2));
@@ -67,6 +72,7 @@ namespace RogueCastle
 		m_camera.Position(Vector2(660, 360));
 		m_camera.Zoom(0.5f);
 		m_time = 0;
+		m_wind = 1 + rand() % 5;
 		m_open = true;
 		return ok;
 	}
@@ -78,7 +84,8 @@ namespace RogueCastle
 		m_bg = m_castle = m_logo = m_optionsIcon = m_creditsIcon = nullptr;
 		for (SpriteObj *&s : m_small) { delete s; s = nullptr; }
 		for (SpriteObj *&s : m_large) { delete s; s = nullptr; }
-		for (const char *sheet : SHEETS) SpriteSystem::SpriteLibrary::FreeSheet(sheet);
+		// SHEETS[0], miscSpritesheet, stays: the castle draws with it too
+		for (int i = 1; i < 3; i++) SpriteSystem::SpriteLibrary::FreeSheet(SHEETS[i]);
 		m_open = false;
 	}
 
@@ -86,6 +93,11 @@ namespace RogueCastle
 	{
 		if (!m_open) return true;
 		m_time += dt;
+		if ((m_wind -= dt) <= 0)   // TitleScreen.cs line 397
+		{
+			Audio::PlaySound("Wind1");
+			m_wind = 10 + rand() % 6;
+		}
 		const float e = (float) dt;
 		static const float spin[5] = { 1.8f, 1.2f, 3, -0.6f, -1.8f };
 		for (int i = 0; i < 5; i++) m_small[i]->Rotation(m_small[i]->Rotation() + spin[i] * e);
@@ -106,15 +118,22 @@ namespace RogueCastle
 		gfx_begin(frame);
 		gfx_clear(BLACK);
 		if (!m_open) return;
+		gfx_depth(1);
 		m_bg->Draw(&m_camera);
+		gfx_depth(0.8f);
 		m_small[0]->Draw(&m_camera);
 		m_small[2]->Draw(&m_camera);
 		m_small[3]->Draw(&m_camera);
+		gfx_depth(0.6f);
 		m_castle->Draw(&m_camera);
+		gfx_depth(0.4f);
 		m_small[1]->Draw(&m_camera);
 		m_small[4]->Draw(&m_camera);
+		gfx_depth(0.2f);
 		for (SpriteObj *s : m_large) s->Draw(&m_camera);
+		gfx_depth(-0.8f);
 		m_logo->Draw(&m_camera);
+		gfx_depth(0);
 		// The 1320x720 screen ends at the letterbox: crop what hangs out
 		gfx_fill(0, 0, SCREEN_W, 60, BLACK);
 		gfx_fill(0, 420, SCREEN_W, SCREEN_H - 420, BLACK);

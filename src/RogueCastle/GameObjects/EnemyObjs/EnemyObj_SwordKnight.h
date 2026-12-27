@@ -18,45 +18,25 @@ public:
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override;
-	void RunExpertLogic() override;
-	void RunMinibossLogic() override;
 	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_WALK_TOWARDS,
-		ACTION_WALK_AWAY,
-		ACTION_WALK_STOP,
-		ACTION_ATTACK,
-		ACTION_ATTACK_TRIPLE
-	};
-
-	void PickAction(const int *weights, int count, const Action *actions);
-	void StartAction(Action action);
-	void StartCooldownMove(int move) override;
-	void UpdateAction();
-	void FireWave();
 	void InitializeOne(EnemyDifficulty difficulty);
-
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
-	/* Whether the slash fires the sword wave (Advanced/Expert attackLS
-	 * and the Expert triple). */
-	bool m_attackFiresWave = false;
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
 
 	/* EnemyObj_SwordKnight.cs lines 17-19, set per difficulty. */
 	float SlashDelay = 0.25f;
 	float SlashTripleDelay = 1.25f;
 	float TripleAttackSpeed = 500;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalCooldownLB;
 };
 
 } // namespace RogueCastle

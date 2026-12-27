@@ -11,6 +11,8 @@
 
 #include "../../DS2DEngine/GameObjs/PhysicsObjContainer.h"
 #include "../../DS2DEngine/GameObjs/SpriteObj.h"
+#include "TerrainObj.h"
+#include <vector>
 
 namespace RogueCastle
 {
@@ -57,6 +59,9 @@ public:
 	void ConvertDrop(int dropType, float amount);
 	/* ItemDropObj.cs line 92 (GiveReward): what the player gets. */
 	void GiveReward(class PlayerObj *player);
+
+	/* The 45 degree ramps are not in the physics (see TerrainObj.h): it lies on them */
+	void LandOnSlopes(const std::vector<Slope> &slopes);
 
 	int DropType = ItemDropType::None;
 	float CollectionCounter = 0;

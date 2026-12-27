@@ -1,5 +1,10 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Portrait.cs. */
 #include "EnemyObj_Portrait.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -21,6 +26,7 @@ EnemyObj_Portrait::EnemyObj_Portrait(PlayerObj *target, EnemyDifficulty difficul
 	: EnemyObj("EnemyPortrait_Character", target, difficulty)
 {
 	Type = EnemyType::Portrait;
+	LockFlip = true;
 	/* A random painting in the frame (EnemyObj_Portrait.cs constructor) */
 	/* The painting covers the frame, which keeps the hit boxes (the C#
 	 * swaps the sprite and adds the boxes by hand, InitializeLogic) */
@@ -164,156 +170,10 @@ void EnemyObj_Portrait::InitializeEV()
 	InitializeOne(DifficultyType);
 }
 
-void EnemyObj_Portrait::FireSpread()
-{
-	/* ThrowAdvancedProjectiles (90/-90), ThrowExpertProjectiles (the
-	 * cross), ThrowProjectiles (the miniboss's diagonals) */
-	static const float advanced[2] = { 90, -90 };
-	static const float cross[4] = { 0, 90, -90, 180 };
-	static const float diagonals[4] = { 135, 45, -45, -135 };
-	const float *angles = DifficultyType == MINIBOSS ? diagonals : DifficultyType == EXPERT ? cross : advanced;
-	int count = DifficultyType == ADVANCED ? 2 : 4;
-	Audio::PlaySound("FairyAttack1");
-	for (int i = 0; i < count; i++)
-	{
-		float rad = angles[i] * PI / 180.0f;
-		m_levelScreen->FireProjectile("GhostProjectile_Sprite", Position(),
-		                              Vector2(cosf(rad), sinf(rad)), ProjectileSpeed,
-		                              (int) Damage, ProjectileScale, false, this);
-	}
-}
-
-void EnemyObj_Portrait::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 1;
-
-	switch (action)
-	{
-	case ACTION_SHAKE:
-		/* basicWarningLS: shake for a second, rest a second */
-		CurrentSpeed(0);
-		m_shake = true;
-		m_actionTimer = 1.0f;
-		break;
-	case ACTION_CHASE:
-		/* moveTowards*LS: fly at the hero, then (above basic) fire */
-		CurrentSpeed(Speed);
-		m_actionTimer = DifficultyType == MINIBOSS ? 1.25f : DifficultyType == BASIC ? 1.0f : 1.75f;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Portrait::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_SHAKE:
-		if (m_actionTimer <= 0)
-		{
-			if (m_shake)
-			{
-				m_shake = false;
-				m_actionTimer = 1.0f;
-			}
-			else
-				m_actionPhase = 1;
-		}
-		break;
-	case ACTION_CHASE:
-		{
-			float dx = m_target->X() - X();
-			float dy = m_target->Y() - Y();
-			float len = sqrtf(dx * dx + dy * dy);
-			if (len > 1)
-				Heading(Vector2(dx / len, dy / len));
-		}
-		if (m_actionTimer <= 0 && m_actionPhase == 0)
-		{
-			if (DifficultyType != BASIC)
-				FireSpread();
-			m_actionPhase = 1;
-		}
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Portrait::ChasePlayer()
-{
-	/* Hit, touched or approached: the portrait wakes up for good */
-	if (m_chasing)
-		return;
-	m_actionActive = false;
-	m_shake = false;
-	m_chasing = true;
-}
-
 void EnemyObj_Portrait::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)
 {
 	ChasePlayer();
 	EnemyObj::HitEnemy(damage, collisionPt, isPlayer);
-}
-
-void EnemyObj_Portrait::UpdateEnemy(GameTime *gameTime)
-{
-	float dt = (float) gameTime->ElapsedGameTime;
-	m_time += dt;
-	if (!IsKilled && Bounds().Intersects(m_target->Bounds()))
-		ChasePlayer();   // CollisionResponse with the player
-
-	if (!m_chasing)
-	{
-		if (DifficultyType != MINIBOSS)
-			Rotation(m_shake ? sinf(m_time * 15) * 2 : 0);
-	}
-	else
-	{
-		// Spinning, with its true face (ChangePortrait)
-		Rotation(Rotation() + (DifficultyType == MINIBOSS ? 420 : 600) * dt);
-		std::string face = "EnemyPortrait" + std::to_string((int) DifficultyType) + "_Sprite";
-		if (m_face != nullptr && m_face->SpriteName() != face)
-		{
-			Audio::PlaySound("FinalBoss_St2_BlockLaugh");
-			m_face->ChangeSprite(face);
-			if (DifficultyType == MINIBOSS && NumChildren() > 1)
-				GetChildAt(1)->Visible(false);
-		}
-	}
-	UpdateAction();
-}
-
-void EnemyObj_Portrait::RunBasicLogic()
-{
-	/* EnemyObj_Portrait.cs line 283: close by, it chases; in sight, it
-	 * shakes a warning; once chasing, it keeps flying at the hero */
-	if (m_chasing)
-	{
-		StartAction(ACTION_CHASE);
-		return;
-	}
-	switch (State)
-	{
-	case STATE_MELEE_ENGAGE:
-	case STATE_PROJECTILE_ENGAGE:
-		ChasePlayer();
-		break;
-	case STATE_ENGAGE:
-		StartAction(ACTION_SHAKE);
-		break;
-	default:
-		break;
-	}
-}
-
-EnemyObj_Portrait::~EnemyObj_Portrait()
-{
-	delete m_face;
 }
 
 void EnemyObj_Portrait::Draw(Camera2D *camera)
@@ -327,6 +187,229 @@ void EnemyObj_Portrait::Draw(Camera2D *camera)
 	m_face->Flip(Flip());
 	m_face->Opacity(Opacity());
 	m_face->Draw(camera);
+}
+
+bool EnemyObj_Portrait::InitializeLogic()
+{
+	LogicSet basicWarningLS(this);
+	basicWarningLS.AddAction(RunFunctionLogicAction([this] { m_shake = true; }));
+	basicWarningLS.AddAction(DelayLogicAction(1));
+	basicWarningLS.AddAction(RunFunctionLogicAction([this] { m_shake = false; }));
+	basicWarningLS.AddAction(DelayLogicAction(1));
+	LogicSet moveTowardsLS(this);
+	moveTowardsLS.AddAction(ChaseLogicAction(m_target, Vector2(), Vector2(), true, 1));
+	LogicSet moveTowardsAdvancedLS(this);
+	moveTowardsAdvancedLS.AddAction(ChaseLogicAction(m_target, Vector2(), Vector2(), true, 1.75f));
+	ThrowAdvancedProjectiles(moveTowardsAdvancedLS, true);
+	LogicSet moveTowardsExpertLS(this);
+	moveTowardsExpertLS.AddAction(ChaseLogicAction(m_target, Vector2(), Vector2(), true, 1.75f));
+	ThrowExpertProjectiles(moveTowardsExpertLS, true);
+	LogicSet moveTowardsMiniBosstLS(this);
+	moveTowardsMiniBosstLS.AddAction(ChaseLogicAction(m_target, Vector2(), Vector2(), true, 1.25f));
+	ThrowProjectiles(moveTowardsMiniBosstLS, true);
+	m_generalBasicLB.AddLogicSet(basicWarningLS, moveTowardsLS);
+	m_generalAdvancedLB.AddLogicSet(basicWarningLS, moveTowardsAdvancedLS);
+	m_generalExpertLB.AddLogicSet(basicWarningLS, moveTowardsExpertLS);
+	m_generalMiniBossLB.AddLogicSet(basicWarningLS, moveTowardsMiniBosstLS);
+	m_generalCooldownLB.AddLogicSet(basicWarningLS, moveTowardsLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalMiniBossLB, &m_generalCooldownLB });
+	return true;
+}
+
+void EnemyObj_Portrait::ThrowProjectiles(LogicSet &ls, bool)
+{
+	ProjectileData projData(this);
+	projData.SpriteName = "GhostProjectile_Sprite";
+	projData.SourceAnchor = Vector2();
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = Damage;
+	projData.Angle = Vector2(0, 0);
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
+	ls.AddAction(Play3DSoundLogicAction({ "FairyAttack1" }));
+	projData.Angle = Vector2(135, 135);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(45, 45);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-45, -45);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-135, -135);
+	ls.AddAction(FireProjectileLogicAction(projData));
+}
+
+void EnemyObj_Portrait::ThrowExpertProjectiles(LogicSet &ls, bool)
+{
+	ProjectileData projData(this);
+	projData.SpriteName = "GhostProjectile_Sprite";
+	projData.SourceAnchor = Vector2();
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = Damage;
+	projData.Angle = Vector2(0, 0);
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
+	ls.AddAction(Play3DSoundLogicAction({ "FairyAttack1" }));
+	projData.Angle = Vector2(0, 0);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(90, 90);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-90, -90);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(180, 180);
+	ls.AddAction(FireProjectileLogicAction(projData));
+}
+
+void EnemyObj_Portrait::ThrowAdvancedProjectiles(LogicSet &ls, bool)
+{
+	ProjectileData projData(this);
+	projData.SpriteName = "GhostProjectile_Sprite";
+	projData.SourceAnchor = Vector2();
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = Damage;
+	projData.Angle = Vector2(0, 0);
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
+	ls.AddAction(Play3DSoundLogicAction({ "FairyAttack1" }));
+	projData.Angle = Vector2(90, 90);
+	ls.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-90, -90);
+	ls.AddAction(FireProjectileLogicAction(projData));
+}
+
+void EnemyObj_Portrait::RunBasicLogic()
+{
+	if (!m_chasing)
+	{
+		switch (State)
+		{
+		case STATE_MELEE_ENGAGE:
+		case STATE_PROJECTILE_ENGAGE:
+			ChasePlayer();
+			break;
+		case STATE_ENGAGE:
+			RunLogicBlock(true, m_generalBasicLB, 100, 0);
+			break;
+		case STATE_WANDER:
+			break;
+		default:
+			break;
+		}
+	}
+	else
+		RunLogicBlock(true, m_generalBasicLB, 0, 100);
+}
+
+void EnemyObj_Portrait::RunAdvancedLogic()
+{
+	if (!m_chasing)
+	{
+		switch (State)
+		{
+		case STATE_MELEE_ENGAGE:
+		case STATE_PROJECTILE_ENGAGE:
+			ChasePlayer();
+			break;
+		case STATE_ENGAGE:
+			RunLogicBlock(true, m_generalAdvancedLB, 100, 0);
+			break;
+		case STATE_WANDER:
+			break;
+		default:
+			break;
+		}
+	}
+	else
+		RunLogicBlock(true, m_generalAdvancedLB, 0, 100);
+}
+
+void EnemyObj_Portrait::RunExpertLogic()
+{
+	if (!m_chasing)
+	{
+		switch (State)
+		{
+		case STATE_MELEE_ENGAGE:
+		case STATE_PROJECTILE_ENGAGE:
+			ChasePlayer();
+			break;
+		case STATE_ENGAGE:
+			RunLogicBlock(true, m_generalExpertLB, 100, 0);
+			break;
+		case STATE_WANDER:
+			break;
+		default:
+			break;
+		}
+	}
+	else
+		RunLogicBlock(true, m_generalExpertLB, 0, 100);
+}
+
+void EnemyObj_Portrait::RunMinibossLogic()
+{
+	if (!m_chasing)
+	{
+		switch (State)
+		{
+		case STATE_MELEE_ENGAGE:
+		case STATE_PROJECTILE_ENGAGE:
+			m_chasing = true;
+			break;
+		case STATE_ENGAGE:
+			RunLogicBlock(true, m_generalMiniBossLB, 100, 0);
+			break;
+		case STATE_WANDER:
+			break;
+		default:
+			break;
+		}
+	}
+	else
+		RunLogicBlock(true, m_generalMiniBossLB, 0, 100);
+}
+
+EnemyObj_Portrait::~EnemyObj_Portrait()
+{
+	delete m_face;
+}
+
+void EnemyObj_Portrait::ChasePlayer()
+{
+	/* Hit, touched or approached: the portrait wakes up for good */
+	if (m_chasing) return;
+	StopLogic();
+	m_chasing = true;
+	Orientation = m_target->X() < X() ? 0 : (float) M_PI;
+}
+
+void EnemyObj_Portrait::CollisionResponse(CollisionBox *thisBox, CollisionBox *otherBox, int collisionResponseType)
+{
+	if (otherBox->PhysicsParent() == (IPhysicsObj *) m_target) ChasePlayer();
+	EnemyObj::CollisionResponse(thisBox, otherBox, collisionResponseType);
+}
+
+void EnemyObj_Portrait::UpdateEnemy(GameTime *gameTime)
+{
+	const float dt = (float) gameTime->ElapsedGameTime;
+	m_time += dt;
+	if (!m_chasing)
+	{
+		if (DifficultyType != MINIBOSS)
+			Rotation(m_shake ? sinf(m_time * 15) * 2 : 0);
+		return;
+	}
+	// Spinning, with its true face (ChangePortrait)
+	Rotation(Rotation() + (DifficultyType == MINIBOSS ? 420 : 600) * dt);
+	const std::string face = "EnemyPortrait" + std::to_string((int) DifficultyType) + "_Sprite";
+	if (m_face != nullptr && m_face->SpriteName() != face)
+	{
+		Audio::PlaySound("FinalBoss_St2_BlockLaugh");
+		m_face->ChangeSprite(face);
+		if (DifficultyType == MINIBOSS && NumChildren() > 1)
+			GetChildAt(1)->Visible(false);
+	}
 }
 
 } // namespace RogueCastle

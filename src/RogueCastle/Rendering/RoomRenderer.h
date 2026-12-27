@@ -36,6 +36,8 @@ namespace RogueCastle
 		// transparent parts of the backgrounds (ParallaxFX in the original).
 		// Drawn once per frame, before the rooms, and only when it shows.
 		void DrawSky(DS2DEngine::Camera2D *camera);
+		// m_gardenParallaxFG: thin clouds drifting in front of the tower's rooms
+		void DrawTowerClouds(DS2DEngine::Camera2D *camera, float roomX, float roomY);
 		// The room's still art (background, walls, borders, spikes, still
 		// decorations), drawn once into a room-sized image when the hero
 		// enters it; each frame then copies the visible part and draws the
@@ -46,9 +48,16 @@ namespace RogueCastle
 		bool CacheOpaque() const { return m_cacheOpaque; }
 		// Whether the sky shows through this area's background (its image
 		// has transparent texels; looked up once)
-		bool SkyShowsThrough(Levels::LevelType type);
+		bool SkyShowsThrough(const Levels::PlacedRoom &room);
+		// The trait TheOne: neon walls everywhere
+		void SetTheOne(bool on) { m_theOne = on; }
+		static void FindHoles();
+		void DrawHoles(DS2DEngine::Camera2D *camera, DS2DEngine::GameObj *o);
+		void DrawSkyIn(DS2DEngine::Camera2D *camera, const Rectangle *rects, size_t count);
+		void MakeClouds(const Texture *tex, Rectangle src);
 
 	private:
+		float m_towerClouds = 0;   // m_totalXParallax
 		struct Art
 		{
 			std::string background, foreground, border, corner, cornerL;
@@ -56,6 +65,8 @@ namespace RogueCastle
 		struct Decorations
 		{
 			std::vector<DS2DEngine::GameObj *> back, front;
+			std::multimap<std::string, DS2DEngine::GameObj *> named;   // for SetDecorationOpacity
+			DS2DEngine::GameObj *court[8] = {};   // the courtyard: 2 mountains, 3 trees, 3 ferns
 		};
 		std::map<const Levels::PlacedRoom *, Decorations> m_decorations;
 		/* The ancestor shown in each portrait room, chosen by the level
@@ -66,6 +77,21 @@ namespace RogueCastle
 		std::map<std::pair<const Levels::PlacedRoom *, std::string>, DS2DEngine::SpriteObj *> m_tinted;
 		std::map<std::pair<const Levels::PlacedRoom *, std::string>, uint32_t> m_tints;
 	public:
+		// SkyObj.MorningOpacity: 0 night, 1 the morning
+		float Morning = 0;
+		// Every decoration of that name (the last boss's stained glass)
+		void SetDecorationOpacity(const Levels::PlacedRoom &room, const char *name, float opacity)
+		{
+			auto range = DecorationsFor(room).named.equal_range(name);
+			for (auto it = range.first; it != range.second; ++it) it->second->Opacity(opacity);
+			if (m_cacheRoom == &room) m_cacheRoom = nullptr;   // drawn in the room's image
+		}
+		void SetDecorationSprite(const Levels::PlacedRoom &room, const char *name, const char *sprite)
+		{
+			auto range = DecorationsFor(room).named.equal_range(name);
+			for (auto it = range.first; it != range.second; ++it) static_cast<DS2DEngine::SpriteObj *>(it->second)->ChangeSprite(sprite);
+			if (m_cacheRoom == &room) m_cacheRoom = nullptr;
+		}
 		void SetPortraitIndex(const Levels::PlacedRoom &room, int index) { m_portraitIndex[&room] = index; }
 		void SetDecorationTint(const Levels::PlacedRoom &room, const char *name, uint32_t colour)
 		{
@@ -77,7 +103,8 @@ namespace RogueCastle
 		}
 	private:
 
-		static Art ArtFor(Levels::LevelType type);
+		Art ArtFor(const Levels::PlacedRoom &room) const;
+		bool m_theOne = false;
 		Decorations &DecorationsFor(const Levels::PlacedRoom &room);
 		// Draws a sprite's first image repeated over a world rectangle
 		static void Tile(DS2DEngine::Camera2D *camera, const std::string &sprite, float x, float y, float w, float h, float scale);
@@ -86,13 +113,18 @@ namespace RogueCastle
 		static void TileRotated(DS2DEngine::Camera2D *camera, const std::string &sprite, float x, float y, float w, float h, float degrees, float scale);
 		// Draws a sprite's first image repeated along a line of 'length'
 		// world units starting at (x, y), turned by 'degrees'
-		static void Strip(DS2DEngine::Camera2D *camera, const std::string &sprite, float x, float y, float length, float degrees, float scale);
+		static void Strip(DS2DEngine::Camera2D *camera, const std::string &sprite, float x, float y, float length, float degrees, float scale, const Color &tint = Color(255, 255, 255));
 		static void DrawBorder(DS2DEngine::Camera2D *camera, const Levels::ObjData &b, const Art &art);
-		std::map<int, bool> m_skyThrough;
+		std::map<std::string, bool> m_skyThrough;   // by background
 		uint32_t *m_cache = nullptr;        // the background layer
 		uint32_t *m_cacheFront = nullptr;   // walls, borders, spikes, front decorations (with holes)
 		std::vector<int> m_frontSpan;       // per cache row: the first and last+1 visible column of the front layer
 		int m_cacheW = 0, m_cacheH = 0;
+	public:
+		/* 1: Draw only the background layer, 2: only the front, 0: both */
+		void OnlyPass(int pass) { m_cachePass = pass; }
+	private:
+		float m_courtTime = 0;
 		int m_cachePass = 0;                // Draw: 0 everything, 1 the background layer, 2 the front layer
 		size_t m_cacheCapacity = 0;
 		const Levels::PlacedRoom *m_cacheRoom = nullptr;
@@ -101,7 +133,7 @@ namespace RogueCastle
 		// A still variant picked at random is not; a hovering rock moves anyway.
 		static bool Animated(const DS2DEngine::GameObj *o) { return o->IsHovering() || (o->TotalFrames() > 1 && o->IsAnimating()); }
 		// The two cloud layers, tinted once (blue night tints)
-		Texture m_clouds[2] = {};
+		Texture m_clouds[3] = {};   // the third is the morning's, white
 		int m_cloudsW = 0, m_cloudsH = 0;
 	};
 }

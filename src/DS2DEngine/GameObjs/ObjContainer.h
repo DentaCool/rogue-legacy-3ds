@@ -21,6 +21,7 @@ public:
 
 	void ChangeSprite(const std::string &spriteName) override;
 	void Draw(Camera2D *camera) override;
+	void DrawOutline(Camera2D *camera) override;
 	void Update(GameTime *gameTime) override;
 
 	void AddChild(GameObj *obj);
@@ -49,6 +50,9 @@ public:
 	int AnimationSpeed() const override { return m_animationSpeed; }
 	void AnimationSpeed(int value) { m_animationSpeed = value; }
 
+	/* ObjContainer.cs line 574: turning moves the bounds too */
+	using GameObj::Flip;
+	void Flip(SpriteEffects value) override;
 	void CalculateBounds();
 	/* ObjContainer.cs line 476: Bounds is absolute (RelativeBounds is the
 	 * raw child-union rectangle). */
@@ -74,7 +78,7 @@ protected:
 	int m_endAnimationIndex = 0;
 	int m_numCharData = 0;        /* children added by ChangeSprite */
 	int m_charDataStartIndex = -1;
-	double m_totalGameTime = 0;
+	unsigned m_frameNumber = 0;
 	float m_timeDelayCounter = 0;
 
 	virtual void BuildFromCharData(const std::string &spriteName);

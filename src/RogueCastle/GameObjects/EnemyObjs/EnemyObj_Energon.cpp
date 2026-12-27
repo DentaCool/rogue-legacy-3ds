@@ -1,5 +1,8 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Energon.cs. */
 #include "EnemyObj_Energon.h"
+#include <climits>
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -14,11 +17,6 @@ namespace RogueCastle
 {
 
 using namespace DS2DEngine;
-
-static float RandRange(float a, float b)
-{
-	return a + (b - a) * ((float) rand() / (float) RAND_MAX);
-}
 
 EnemyObj_Energon::EnemyObj_Energon(PlayerObj *target, EnemyDifficulty difficulty)
 	: EnemyObj("EnemyEnergonIdle_Character", target, difficulty)
@@ -76,6 +74,8 @@ void EnemyObj_Energon::CollisionResponse(DS2DEngine::CollisionBox *thisBox, DS2D
 				m_target->AccelerationX(b.X + b.Width / 2 < X() ? -kb : kb);
 				m_target->AccelerationY(-m_target->EnemyKnockBack.Y);
 				Audio::PlaySound("Player_Block");
+				if (m_levelScreen != nullptr)
+					m_levelScreen->Effects().DisplayBlockImpactEffect(ImpactEffectPool::ImpactPoint(thisBox->AbsRect(), otherBox->AbsRect()), Vector2(1, 1));
 				m_invincibleCounter = InvincibilityTime;
 				Blink(Color(173, 216, 230), 0.1f);
 			}
@@ -88,12 +88,16 @@ void EnemyObj_Energon::CollisionResponse(DS2DEngine::CollisionBox *thisBox, DS2D
 			{
 				// Its own shot sent back: it hurts only if the shield matches
 				if (proj->IsKilled) return;
-				proj->KillProjectile();
-				Rectangle a = thisBox->AbsRect();
+				proj->RunDestroyAnimation(false);
+				const Vector2 impact = ImpactEffectPool::ImpactPoint(thisBox->AbsRect(), otherBox->AbsRect());
 				if (proj->EnergonType == m_currentAttackType)
-					HitEnemy(proj->DealsDamage(), Vector2((float) a.X, (float) a.Y), true);
+					HitEnemy(proj->DealsDamage(), impact, true);
 				else
+				{
+					if (m_levelScreen != nullptr)
+						m_levelScreen->Effects().DisplayBlockImpactEffect(impact, Vector2(1, 1));
 					Audio::PlaySound("Player_Block");
+				}
 				return;
 			}
 		}
@@ -224,7 +228,6 @@ void EnemyObj_Energon::InitializeOne(EnemyDifficulty difficulty)
 
 void EnemyObj_Energon::InitializeEV()
 {
-	m_cooldownWeights[0] = 0; m_cooldownWeights[1] = 0; m_cooldownWeights[2] = 100;
 	InitializeOne(DifficultyType);
 }
 
@@ -259,150 +262,97 @@ void EnemyObj_Energon::FireProjectile()
 	shot->Orientation = angle;
 	shot->Opacity(0.8f);
 	shot->Flip(Flip());
-	/* EnergonProjectileObj's frames carry a weapon AND a body box over the
-	 * same rect: the hero's sword pairs with the body box to send it back
-	 * (the port's projectiles only get a synthetic weapon box). */
-	for (DS2DEngine::CollisionBox *box : shot->CollisionBoxes())
-		if (box->Type() == Consts::WEAPON_HITBOX)
-			shot->AddCollisionBox(box->X(), box->Y(), box->Width(), box->Height(), Consts::BODY_HITBOX);
 }
 
-void EnemyObj_Energon::PickAction(const int *weights, int count, const Action *actions)
+bool EnemyObj_Energon::InitializeLogic()
 {
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
-	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
-	}
-	StartAction(actions[count - 1]);
-}
-
-void EnemyObj_Energon::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_WALK_TOWARDS:
-	case ACTION_WALK_AWAY:
-		/* walkTowardsLS/walkAwayLS (lines 152, 156). */
-		ChangeSprite("EnemyEnergonWalk_Character");
-		PlayAnimation(true);
-		HeadingX(m_target->X() >= X() ? (action == ACTION_WALK_TOWARDS ? 1 : -1)
-		                               : (action == ACTION_WALK_TOWARDS ? -1 : 1));
-		CurrentSpeed(Speed);
-		m_actionTimer = RandRange(0.2f, 0.75f);
-		break;
-	case ACTION_WALK_STOP:
-		/* walkStopLS (line 160). */
-		ChangeSprite("EnemyEnergonIdle_Character");
-		PlayAnimation(true);
-		CurrentSpeed(0);
-		m_actionTimer = RandRange(0.2f, 0.75f);
-		break;
-	case ACTION_FIRE:
-		/* fireProjectile (line 164): the attack animation, the shot. */
-		CurrentSpeed(0);
-		ChangeSprite("EnemyEnergonAttack_Character");
-		PlayAnimation("Start", "BeforeAttack", false);
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	case ACTION_CHANGE_TYPE:
-		/* changeAttackType (line 172): switch, then a 2 s rest. */
-		CurrentSpeed(0);
-		ChangeSprite("EnemyEnergonAttack_Character");
-		PlayAnimation("Start", "BeforeAttack", false);
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Energon::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_FIRE:
-		if (m_actionPhase == 0 && !IsAnimating())
-		{
-			FireProjectile();
-			PlayAnimation("Attack", "End", false);
-			m_actionPhase = 1;
-		}
-		else if (m_actionPhase == 1 && !IsAnimating())
-		{
-			ChangeSprite("EnemyEnergonIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 2;
-		}
-		break;
-	case ACTION_CHANGE_TYPE:
-		if (m_actionPhase == 0 && !IsAnimating())
-		{
-			SwitchRandomType();
-			PlayAnimation("Attack", "End", false);
-			m_actionPhase = 1;
-			m_actionTimer = 2.0f;
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0)
-		{
-			ChangeSprite("EnemyEnergonIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 2;
-		}
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Energon::UpdateEnemy(GameTime *gameTime)
-{
-	(void) gameTime;
-	UpdateAction();
+	LogicSet walkTowardsLS(this);
+	walkTowardsLS.AddAction(ChangeSpriteLogicAction("EnemyEnergonWalk_Character", true, true));
+	walkTowardsLS.AddAction(MoveLogicAction(m_target, true));
+	walkTowardsLS.AddAction(DelayLogicAction(0.2f, 0.75f));
+	LogicSet walkAwayLS(this);
+	walkAwayLS.AddAction(ChangeSpriteLogicAction("EnemyEnergonWalk_Character", true, true));
+	walkAwayLS.AddAction(MoveLogicAction(m_target, false));
+	walkAwayLS.AddAction(DelayLogicAction(0.2f, 0.75f));
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(ChangeSpriteLogicAction("EnemyEnergonIdle_Character", true, true));
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(0.2f, 0.75f));
+	LogicSet fireProjectile(this);
+	fireProjectile.AddAction(RunFunctionLogicAction([this] { CurrentSpeed(0); }));
+	fireProjectile.AddAction(ChangeSpriteLogicAction("EnemyEnergonAttack_Character", false, false));
+	fireProjectile.AddAction(PlayAnimationLogicAction("Start", "BeforeAttack"));
+	fireProjectile.AddAction(RunFunctionLogicAction([this] { FireProjectile(); }));
+	fireProjectile.AddAction(PlayAnimationLogicAction("Attack", "End"));
+	fireProjectile.AddAction(ChangeSpriteLogicAction("EnemyEnergonIdle_Character", true, true));
+	fireProjectile.Tag = LogicSetType_ATTACK;
+	LogicSet changeAttackType(this);
+	changeAttackType.AddAction(RunFunctionLogicAction([this] { CurrentSpeed(0); }));
+	changeAttackType.AddAction(ChangeSpriteLogicAction("EnemyEnergonAttack_Character", false, false));
+	changeAttackType.AddAction(PlayAnimationLogicAction("Start", "BeforeAttack"));
+	changeAttackType.AddAction(RunFunctionLogicAction([this] { SwitchRandomType(); }));
+	changeAttackType.AddAction(PlayAnimationLogicAction("Attack", "End"));
+	changeAttackType.AddAction(ChangeSpriteLogicAction("EnemyEnergonIdle_Character", true, true));
+	changeAttackType.AddAction(DelayLogicAction(2.0f));
+	m_generalBasicLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, fireProjectile, changeAttackType);
+	m_generalCooldownLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalMiniBossLB, &m_generalCooldownLB });
+	SetCooldownLogicBlock(m_generalCooldownLB, 0, 0, 100);
+	return true;
 }
 
 void EnemyObj_Energon::RunBasicLogic()
 {
-	/* EnemyObj_Energon.cs line 240: nothing beyond the projectile
-	 * radius; the melee/projectile states mix walking, firing and the
-	 * type switch. */
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP,
-	                               ACTION_FIRE, ACTION_CHANGE_TYPE };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
-	{
-		static const int w[] = { 0, 0, 30, 60, 10 };
-		PickAction(w, 5, acts);
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 30, 60, 10);
+		break;
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
 		break;
 	}
+}
+
+void EnemyObj_Energon::RunAdvancedLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Energon::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Energon::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
 	default:
 		break;
 	}
 }
 
 } // namespace RogueCastle
-
-void RogueCastle::EnemyObj_Energon::StartCooldownMove(int move)
-{
-	static const Action moves[3] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP };
-	StartAction(moves[move]);
-}

@@ -216,11 +216,31 @@ void SpriteObj::GoToNextFrame()
 	}
 }
 
-/* XNA draw colour: TextureColor * Opacity (premultiplied) */
+/* The draw colour: TextureColor, its alpha times Opacity. The blits multiply
+ * the picture by the colour, then all of it by the alpha (XNA's TextureColor *
+ * Opacity): the channels must not carry the opacity too, a fading sprite
+ * would darken. */
 static ::Color ColourOf(const ::Color &c, float opacity)
 {
 	float a = opacity < 0 ? 0 : (opacity > 1 ? 1 : opacity);
-	return ::Color((unsigned) (c.R * a + 0.5f), (unsigned) (c.G * a + 0.5f), (unsigned) (c.B * a + 0.5f), (unsigned) (c.A * a + 0.5f));
+	return ::Color(c.R, c.G, c.B, (unsigned) (c.A * a + 0.5f));
+}
+
+/* SpriteObj.cs line 178: the picture in the outline's colour, moved by the
+ * width. The C# draws it in the 8 directions; the 4 corners cover the same
+ * texels, but for those standing alone. */
+void SpriteObj::DrawOutline(Camera2D *camera)
+{
+	const float width = (float) OutlineWidth();
+	if (!Visible() || Opacity() != 1 || width <= 0) return;
+	const Texture *sprite = SpriteSystem::SpriteLibrary::GetSprite(_spriteName);
+	if (sprite == nullptr) return;
+	const Vector2 at = AbsPosition();
+	const float rotation = ((Parent() != nullptr ? Parent()->Rotation() : 0) + Rotation()) * 3.14159265f / 180.0f;
+	const Vector2 scale = Parent() != nullptr ? Parent()->Scale() * Scale() : Scale();
+	for (int i = 0; i < 4; i++)
+		camera->Draw(sprite, Vector2(at.X + (i & 1 ? width : -width), at.Y + (i & 2 ? width : -width)), _ssRect, OutlineColour(),
+		             rotation, Anchor(), scale, Flip(), Layer());
 }
 
 void SpriteObj::Draw(Camera2D *camera)
@@ -237,8 +257,11 @@ void SpriteObj::Draw(Camera2D *camera)
 		 * parent's test (SpriteObj.cs). FrameBounds keeps the objects
 		 * of the letterbox bands on screen (see ObjContainer::Draw). */
 		if (ForceDraw() || Bounds().Intersects(camera->FrameBounds()))
+		{
+			DrawOutline(camera);
 			camera->Draw(sprite, AbsPosition(), _ssRect, ColourOf(TextureColor(), Opacity()),
 			             Rotation() * 3.14159265f / 180.0f, Anchor(), Scale(), Flip(), Layer());
+		}
 	}
 	else
 	{
@@ -248,9 +271,9 @@ void SpriteObj::Draw(Camera2D *camera)
 
 	/* Animation advances in Draw (SpriteObj.cs), once per drawn frame. */
 	double elapsedTotalSeconds = camera->ElapsedTotalSeconds();
-	if (_animate && m_totalGameTime != elapsedTotalSeconds)
+	if (_animate && m_frameNumber != camera->FrameNumber())
 	{
-		m_totalGameTime = elapsedTotalSeconds;
+		m_frameNumber = camera->FrameNumber();
 		m_timeDelayCounter += (float) elapsedTotalSeconds;
 		if (_frameCount > 1 && m_timeDelayCounter >= AnimationDelay())
 		{

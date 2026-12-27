@@ -14,42 +14,29 @@ namespace RogueCastle
 class EnemyObj_ShieldKnight : public EnemyObj
 {
 public:
+	void CollisionResponse(DS2DEngine::CollisionBox *thisBox, DS2DEngine::CollisionBox *otherBox,
+	                       int collisionResponseType) override;
 	EnemyObj_ShieldKnight(PlayerObj *target, EnemyDifficulty difficulty);
 	void HitEnemy(int damage, Vector2 collisionPt, bool isPlayer) override;
-	void ResetState() override;
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
 	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_STOP,
-		ACTION_WALK,
-		ACTION_TURN
-	};
-
-	void StartAction(Action action);
-	void UpdateAction();
 	void InitializeOne(EnemyDifficulty difficulty);
-
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
 
 	/* EnemyObj_ShieldKnight.cs lines 16, 17 (per difficulty). */
 	Vector2 ShieldKnockback = Vector2(900, 1050);
 	float m_blockDmgReduction = 0.6f;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalExpertLB;
 };
 
 } // namespace RogueCastle

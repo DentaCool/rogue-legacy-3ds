@@ -79,6 +79,7 @@ public:
 	 * the container's own collision boxes (needed when they are added
 	 * manually, since UpdateCollisionBoxes only unions the children). */
 	void UpdateTerrainBox();
+	bool HasTerrainHitBox() const;
 
 protected:
 	void BuildFromCharData(const std::string &spriteName) override;

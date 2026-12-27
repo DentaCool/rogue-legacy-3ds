@@ -20,6 +20,8 @@ namespace RogueCastle
 		int gold = 0;
 		bool cip = false;       // Congenital insensitivity to pain: no health bar
 		int level = 0;          // PlayerStats.CurrentLevel (manor level)
+		const char *spellIcon = nullptr;   // sprite name; 3DS only, like the cost
+		int spellCost = 0;
 		std::string heroName;   // e.g. "Sieur Mark II"
 	};
 
@@ -35,7 +37,8 @@ namespace RogueCastle
 		Text::Font m_font, m_goldFont;
 		DS2DEngine::Camera2D m_camera;   // zoom 1: world = screen
 		Bar m_hp, m_mp;
-		DS2DEngine::SpriteObj *m_lvl = nullptr, *m_coin = nullptr;
+		DS2DEngine::SpriteObj *m_lvl = nullptr, *m_coin = nullptr, *m_spell = nullptr;
+		void DrawSecondScreen(uint32_t *frame, const HUDValues &v);
 
 		void DrawBar(Bar &b, float x, float y, int value, int max, int base, float fillDy);
 	};

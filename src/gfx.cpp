@@ -7,9 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint32_t *fb;
-uint64_t gfx_pixels = 0;
-
 int gfx_load_texture_full(Texture *t, const char *path)
 {
 	FILE *f = fopen(path, "rb");
@@ -18,12 +15,15 @@ int gfx_load_texture_full(Texture *t, const char *path)
 	size_t n;
 	memset(t, 0, sizeof(*t));
 	if (f == NULL) return 0;
-	if (fread(magic, 1, 4, f) != 4 || memcmp(magic, "RLT1", 4) != 0 || fread(wh, 4, 2, f) != 2)
+	plat_file_raw(f);
+	if (fread(magic, 1, 4, f) != 4 || (memcmp(magic, "RLT1", 4) != 0 && memcmp(magic, "RLT2", 4) != 0) || fread(wh, 4, 2, f) != 2)
 	{
 		fclose(f);
 		return 0;
 	}
-	n = (size_t) wh[0] * wh[1];
+	/* RLT2: already halved by tools/halve_assets.cpp (gfx_halve_texture) */
+	const int shift = magic[3] == '2' ? 1 : 0;
+	n = (size_t) (wh[0] >> shift) * (wh[1] >> shift);
 	t->px = (uint32_t*) malloc(n * 4);
 	if (t->px == NULL || fread(t->px, 4, n, f) != n)
 	{
@@ -33,15 +33,17 @@ int gfx_load_texture_full(Texture *t, const char *path)
 		return 0;
 	}
 	fclose(f);
-	/* The windows' magenta: the original shows its sky render target
-	 * there (the BG shader); here a plain night blue, the sky's colour */
-	for (size_t i = 0; i < n; i++)
-		if (t->px[i] == 0xFFFF00FFu)
-			t->px[i] = 0xFF041D56u;
+	/* Magenta marks where the sky shows through: the terrain sheets keep it
+	 * (gfx_clear_magenta makes it transparent, RoomRenderer draws the sky
+	 * behind), the giant portraits get a plain night blue */
+	if (strstr(path, "portraitSpritesheet") != NULL)
+		for (size_t i = 0; i < n; i++)
+			if (t->px[i] == 0xFFFF00FFu)
+				t->px[i] = 0xFF041D56u;
 	t->w = (int) wh[0];
 	t->h = (int) wh[1];
-	t->shift = 0;
-	t->stride = t->w;
+	t->shift = shift;
+	t->stride = t->w >> shift;
 	return 1;
 }
 
@@ -50,9 +52,11 @@ void gfx_halve_texture(Texture *t, const int *rects, int count, const char *name
 	/* The world is always drawn at half size or less: keep one texel in
 	 * four, those the 0.5 blits sample (the odd ones from each frame's own
 	 * corner). Four times less memory and memory traffic on the console.
-	 * The courtyard's sheet keeps its full size: its trees show at 1:1. */
-	if (t->px == NULL || t->shift != 0 || t->w < 2 || t->h < 2) return;
-	if (getenv("RL_FULLRES") != NULL || (name != NULL && strstr(name, "startingRoomSpritesheet") != NULL)) return;
+	 * The courtyard's sheet keeps its full size: its trees show at 1:1,
+	 * so does the 3DS's HUD, and the people of the courtyard. */
+	if (t->px == NULL || t->gpu != NULL || t->shift != 0 || t->w < 2 || t->h < 2) return;
+	if (getenv("RL_FULLRES") != NULL || (name != NULL && (strstr(name, "startingRoomSpritesheet") != NULL || strstr(name, "hudSpritesheet") != NULL
+		|| strstr(name, "blacksmithUISpritesheet") != NULL))) return;
 	int hw = t->w / 2, hh = t->h / 2;
 	uint32_t *half = (uint32_t *) malloc((size_t) hw * hh * 4);
 	if (half == NULL) return;
@@ -90,6 +94,11 @@ int gfx_load_texture(Texture *t, const char *path)
 	gfx_halve_texture(t, NULL, 0, path);
 	return 1;
 }
+
+#ifndef __3DS__   /* the 3DS draws with its GPU: gfx_3ds.cpp */
+
+static uint32_t *fb;
+uint64_t gfx_pixels = 0;
 
 void gfx_free_texture(Texture *t)
 {
@@ -157,7 +166,14 @@ static inline uint32_t Blend(uint32_t src, uint32_t dst)
 	 * caches keep it: a blended texel over an opaque one is opaque) */
 	rb = ((dst & 0x00FF00FFu) * ia + 0x00800080u) >> 8 & 0x00FF00FFu;
 	g = (((dst >> 8) & 0x00FF00FFu) * ia + 0x00800080u) & 0xFF00FF00u;
-	return src + rb + g;
+	/* each channel stops at 255, like on a graphics card: some art (the
+	 * clouds, once compressed) is a little brighter than its alpha */
+	rb += src & 0x00FF00FFu;
+	g = (g >> 8) + ((src >> 8) & 0x00FF00FFu);
+	const uint32_t orb = rb & 0x01000100u, og = g & 0x01000100u;
+	rb |= orb - (orb >> 8);
+	g |= og - (og >> 8);
+	return (rb & 0x00FF00FFu) | (g & 0x00FF00FFu) << 8;
 }
 
 /* A scaled blit in 16.16 fixed point (no float per pixel: the console's
@@ -354,3 +370,87 @@ void gfx_blit_ex(const Texture *t, int sx, int sy, int sw, int sh, float x, floa
 	}
 }
 
+void gfx_flash(int y0, int y1, int alpha)
+{
+	const uint32_t k = 256 - (uint32_t) alpha, add = (uint32_t) alpha * 0x010101u;
+	for (size_t i = (size_t) y0 * SCREEN_W; i < (size_t) y1 * SCREEN_W; i++)
+	{
+		uint32_t c = fb[i];
+		fb[i] = 0xFF000000u | ((((c & 0xFF00FFu) * k >> 8) & 0xFF00FFu) + (((c & 0xFF00u) * k >> 8) & 0xFF00u) + add);
+	}
+}
+
+void gfx_effect_ripple(float px, float py, float width)
+{
+	/* the play area, rows 60 to 420, is the C#'s 1320x720 picture */
+	static uint32_t copy[360 * SCREEN_W];
+	const int W = 640, H = 360;
+	memcpy(copy, fb + 60 * SCREEN_W, sizeof(copy));
+	for (int y = 0; y < H; y++)
+		for (int x = 0; x < W; x++)
+		{
+			const float dx = (x - px) / 660, dy = (y + 60 - py) / 360, d = sqrtf(dx * dx + dy * dy) - width;
+			if (d >= 0.1f || d <= -0.2f) continue;
+			const float t = (d < 0 ? (0.2f + d) / 2 : 0.1f - d) * 2;   /* mag */
+			int sx = (int) (x - dx * t * 660 + 0.5f), sy = (int) (y - dy * t * 360 + 0.5f);
+			sx = sx < 0 ? 0 : sx >= W ? W - 1 : sx;
+			sy = sy < 0 ? 0 : sy >= H ? H - 1 : sy;
+			fb[(size_t) (y + 60) * SCREEN_W + x] = copy[(size_t) sy * SCREEN_W + sx];
+		}
+}
+
+void gfx_dim(int y0, int y1, int keep)
+{
+	uint32_t k = (uint32_t) keep;
+	for (size_t i = (size_t) y0 * SCREEN_W; i < (size_t) y1 * SCREEN_W; i++)
+	{
+		uint32_t c = fb[i];
+		fb[i] = 0xFF000000u | (((c & 0xFF00FFu) * k >> 8) & 0xFF00FFu) | (((c & 0xFF00u) * k >> 8) & 0xFF00u);
+	}
+}
+
+void gfx_clear_magenta(Texture *t)
+{
+	if (t == NULL || t->px == NULL) return;
+	for (int i = 0; i < gfx_texel_count(t); i++)
+	{
+		uint32_t p = t->px[i];
+		if (((p >> 16) & 255) >= 230 && ((p >> 8) & 255) <= 25 && (p & 255) >= 230) t->px[i] = 0;
+	}
+}
+
+static inline int Max(int a, int b) { return a > b ? a : b; }
+static inline uint32_t Min(uint32_t a, uint32_t b) { return a < b ? a : b; }
+// Tinted, scaled, premultiplied blit of one glyph (nearest texel)
+void gfx_glyph(const Texture *t, int sx, int sy, int sw, int sh, float dx, float dy, float scale, uint32_t colour)
+{
+	const uint32_t ca = colour >> 24, cr = (colour >> 16) & 255, cg = (colour >> 8) & 255, cb = colour & 255;
+	int x0 = (int) floorf(dx + 0.5f), y0 = (int) floorf(dy + 0.5f);
+	int x1 = x0 + (int) floorf(sw * scale + 0.5f), y1 = y0 + (int) floorf(sh * scale + 0.5f);
+	float inv = 1.0f / scale;
+	for (int y = Max(y0, 0); y < y1 && y < SCREEN_H; y++)
+	{
+		int ty = sy + (int) ((y - y0 + 0.5f) * inv);
+		if (ty < 0 || ty >= t->h) continue;
+		const uint32_t *src = t->px + (size_t) (ty >> t->shift) * t->stride;
+		uint32_t *dst = fb + (size_t) y * SCREEN_W;
+		for (int x = Max(x0, 0); x < x1 && x < SCREEN_W; x++)
+		{
+			int tx = sx + (int) ((x - x0 + 0.5f) * inv);
+			if (tx < 0 || tx >= t->w) continue;
+			uint32_t p = src[tx >> t->shift];
+			// premultiplied texel * tint (also premultiplied by its alpha)
+			uint32_t a = ((p >> 24) * ca + 127) / 255;
+			if (a == 0) continue;
+			uint32_t r = (((p >> 16) & 255) * cr / 255) * ca / 255;
+			uint32_t g = (((p >> 8) & 255) * cg / 255) * ca / 255;
+			uint32_t b = ((p & 255) * cb / 255) * ca / 255;
+			uint32_t d = dst[x], ia = 255 - a;
+			r += ((d >> 16) & 255) * ia / 255;
+			g += ((d >> 8) & 255) * ia / 255;
+			b += (d & 255) * ia / 255;
+			dst[x] = 0xFF000000u | (Min(r, 255u) << 16) | (Min(g, 255u) << 8) | Min(b, 255u);
+		}
+	}
+}
+#endif

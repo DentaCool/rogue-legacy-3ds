@@ -1,5 +1,9 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_FireWizard.cs. */
 #include "EnemyObj_FireWizard.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
 #include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
@@ -161,202 +165,242 @@ void EnemyObj_FireWizard::ResetState()
 
 void EnemyObj_FireWizard::InitializeEV()
 {
-	m_cooldownWeights[0] = 100; m_cooldownWeights[1] = 0; m_cooldownWeights[2] = 0;
 	InitializeOne(DifficultyType);
 }
 
-void EnemyObj_FireWizard::SummonFireball()
+bool EnemyObj_FireWizard::InitializeLogic()
 {
-	/* EnemyObj_FireWizard.cs line 434: the held fireball (the original
-	 * tweens its opacity and scale; the port shows it full size). */
-	ResetFireball();
-	float facing = Flip() == SpriteEffects::FlipHorizontally ? -1.0f : 1.0f;
-	Vector2 offset(m_spellOffset.X * facing, m_spellOffset.Y);
-	m_fireballSummon = new ProjectileObj("WizardFireballProjectile_Sprite",
-	                                     Position() + offset, Vector2(1, 0), 0,
-	                                     (int) ProjectileDamage, ProjectileScale, false);
-	m_fireballSummon->IsCollidableFlag = false;   /* held, not live yet */
-	m_fireballSummon->Source = this;
-	m_fireballSummon->Held = true;
-	m_levelScreen->AddProjectile(m_fireballSummon);
+	LogicSet moveTowardsLS(this);
+	moveTowardsLS.AddAction(ChangeSpriteLogicAction("EnemyWizardIdle_Character", true, true));
+	moveTowardsLS.AddAction(ChaseLogicAction(m_target, Vector2(-255, -175), Vector2(255, -75), true, MoveDuration));
+	LogicSet moveAwayLS(this);
+	moveAwayLS.AddAction(ChangeSpriteLogicAction("EnemyWizardIdle_Character", true, true));
+	moveAwayLS.AddAction(ChaseLogicAction(m_target, false, MoveDuration));
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(ChangeSpriteLogicAction("EnemyWizardIdle_Character", true, true));
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(0.5f));
+	LogicSet castSpellLS(this);
+	castSpellLS.AddAction(MoveLogicAction(m_target, true, 0));
+	castSpellLS.AddAction(LockFaceDirectionLogicAction(true));
+	castSpellLS.AddAction(ChangeSpriteLogicAction("EnemyWizardSpell_Character"));
+	castSpellLS.AddAction(PlayAnimationLogicAction("Start", "BeforeSpell"));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { SummonFireball(); }));
+	castSpellLS.AddAction(DelayLogicAction(SpellDelay));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castSpellLS.AddAction(DelayLogicAction(SpellInterval));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castSpellLS.AddAction(DelayLogicAction(SpellInterval));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { ResetFireball(); }));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castSpellLS.AddAction(DelayLogicAction(0.5f));
+	castSpellLS.AddAction(LockFaceDirectionLogicAction(false));
+	castSpellLS.Tag = LogicSetType_ATTACK;
+	LogicSet castAdvancedSpellLS(this);
+	castAdvancedSpellLS.AddAction(MoveLogicAction(m_target, true, 0));
+	castAdvancedSpellLS.AddAction(LockFaceDirectionLogicAction(true));
+	castAdvancedSpellLS.AddAction(ChangeSpriteLogicAction("EnemyWizardSpell_Character"));
+	castAdvancedSpellLS.AddAction(PlayAnimationLogicAction("Start", "BeforeSpell"));
+	castAdvancedSpellLS.AddAction(RunFunctionLogicAction([this] { SummonFireball(); }));
+	castAdvancedSpellLS.AddAction(DelayLogicAction(SpellDelay));
+	castAdvancedSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castAdvancedSpellLS.AddAction(DelayLogicAction(SpellInterval));
+	castAdvancedSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castAdvancedSpellLS.AddAction(DelayLogicAction(SpellInterval));
+	castAdvancedSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castAdvancedSpellLS.AddAction(DelayLogicAction(SpellInterval));
+	castAdvancedSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castAdvancedSpellLS.AddAction(DelayLogicAction(SpellInterval));
+	castAdvancedSpellLS.AddAction(RunFunctionLogicAction([this] { ResetFireball(); }));
+	castAdvancedSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castAdvancedSpellLS.AddAction(DelayLogicAction(0.5f));
+	castAdvancedSpellLS.AddAction(LockFaceDirectionLogicAction(false));
+	castAdvancedSpellLS.Tag = LogicSetType_ATTACK;
+	LogicSet castExpertSpellLS(this);
+	castExpertSpellLS.AddAction(MoveLogicAction(m_target, true, 0));
+	castExpertSpellLS.AddAction(LockFaceDirectionLogicAction(true));
+	castExpertSpellLS.AddAction(ChangeSpriteLogicAction("EnemyWizardSpell_Character"));
+	castExpertSpellLS.AddAction(PlayAnimationLogicAction("Start", "BeforeSpell"));
+	castExpertSpellLS.AddAction(RunFunctionLogicAction([this] { SummonFireball(); }));
+	castExpertSpellLS.AddAction(DelayLogicAction(SpellDelay));
+	castExpertSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castExpertSpellLS.AddAction(DelayLogicAction(SpellInterval));
+	castExpertSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castExpertSpellLS.AddAction(DelayLogicAction(SpellInterval));
+	castExpertSpellLS.AddAction(RunFunctionLogicAction([this] { ResetFireball(); }));
+	castExpertSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castExpertSpellLS.AddAction(DelayLogicAction(0.5f));
+	castExpertSpellLS.AddAction(LockFaceDirectionLogicAction(false));
+	castExpertSpellLS.Tag = LogicSetType_ATTACK;
+	LogicSet teleportLS(this);
+	teleportLS.AddAction(MoveLogicAction(m_target, true, 0));
+	teleportLS.AddAction(LockFaceDirectionLogicAction(true));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / 30.0f); }));
+	teleportLS.AddAction(ChangeSpriteLogicAction("EnemyWizardTeleportOut_Character", false, false));
+	teleportLS.AddAction(PlayAnimationLogicAction("Start", "BeforeTeleport"));
+	teleportLS.AddAction(DelayLogicAction(TeleportDelay));
+	teleportLS.AddAction(PlayAnimationLogicAction("TeleportStart", "End"));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { IsCollidableFlag = false; }));
+	teleportLS.AddAction(DelayLogicAction(TeleportDuration));
+	teleportLS.AddAction(TeleportLogicAction(m_target, Vector2(-400, -400), Vector2(400, 400)));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { IsCollidableFlag = true; }));
+	teleportLS.AddAction(ChangeSpriteLogicAction("EnemyWizardTeleportIn_Character", true, false));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / 10.0f); }));
+	teleportLS.AddAction(LockFaceDirectionLogicAction(false));
+	teleportLS.AddAction(DelayLogicAction(0.5f));
+	m_generalBasicLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS, castSpellLS, teleportLS);
+	m_generalAdvancedLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS, castAdvancedSpellLS, teleportLS);
+	m_generalExpertLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS, castExpertSpellLS, teleportLS);
+	m_generalCooldownLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalCooldownLB });
+	SetCooldownLogicBlock(m_generalCooldownLB, 100, 0, 0);
+	return true;
+}
+
+void EnemyObj_FireWizard::RunBasicLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 40, 0, 0, 60, 0);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 100, 0, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100, 0, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_FireWizard::RunAdvancedLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalAdvancedLB, 40, 0, 0, 60, 0);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalAdvancedLB, 100, 0, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalAdvancedLB, 0, 0, 100, 0, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_FireWizard::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalExpertLB, 40, 0, 0, 60, 0);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalExpertLB, 100, 0, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalExpertLB, 0, 0, 100, 0, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_FireWizard::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		break;
+	}
 }
 
 void EnemyObj_FireWizard::CastFireball()
 {
-	/* Line 400: a fireball at the player from the spell offset; the
-	 * Advanced one is angled randomly, the Expert fires the ghost
-	 * projectile. */
-	float facing = Flip() == SpriteEffects::FlipHorizontally ? -1.0f : 1.0f;
-	Vector2 origin = Position() + Vector2(m_spellOffset.X * facing, m_spellOffset.Y);
-	float angle = atan2f(m_target->Y() - origin.Y, m_target->X() - origin.X) * 180.0f / PI;
+	ProjectileData projData(this);
+	projData.SpriteName = "WizardFireballProjectile_Sprite";
+	projData.SourceAnchor = m_spellOffset;
+	projData.Target = m_target;
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = (int) Damage;
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
 	if (DifficultyType == ADVANCED)
-		angle += (float) (rand() % 51 - 25);
-	float rad = angle * PI / 180.0f;
-	const char *sprite = DifficultyType == EXPERT ? "GhostBossProjectile_Sprite"
-	                                              : "WizardFireballProjectile_Sprite";
-	Audio::PlaySound("FireWizard_Attack_01");   /* EnemyObj_FireWizard.cs line 429 */
-	m_levelScreen->FireProjectile(sprite, origin, Vector2(cosf(rad), sinf(rad)),
-	                              ProjectileSpeed, (int) ProjectileDamage,
-	                              ProjectileScale, false, this, 0, true);   /* CollidesWithTerrain (the C# ProjectileData) */
+		projData.AngleOffset = CDGMath::RandomInt(-25, 25);
+	if (DifficultyType == EXPERT)
+	{
+		projData.SpriteName = "GhostBossProjectile_Sprite";
+		projData.CollidesWithTerrain = false;
+	}
+	Sound({ "FireWizard_Attack_01", "FireWizard_Attack_02", "FireWizard_Attack_03", "FireWizard_Attack_04" });
+	ProjectileObj *fireball = m_levelScreen->FireProjectile(projData);
+	fireball->Rotation(0);
+	if (DifficultyType != EXPERT)
+		fireball->TerrainAfter = 0.15f;
+}
+
+void EnemyObj_FireWizard::SummonFireball()
+{
+	ResetFireball();
+	ProjectileData projData(this);
+	projData.SpriteName = "WizardFireballProjectile_Sprite";
+	projData.SourceAnchor = m_spellOffset;
+	projData.Target = m_target;
+	projData.Speed = Vector2(0, 0);
+	projData.IsWeighted = false;
+	projData.Damage = (int) Damage;
+	projData.CollidesWithTerrain = false;
+	projData.DestroysWithEnemy = false;
+	projData.Scale = ProjectileScale;
+	if (DifficultyType == EXPERT)
+	{
+		projData.SpriteName = "GhostBossProjectile_Sprite";
+		projData.CollidesWithTerrain = false;
+	}
+	Sound({ "Fire_Wizard_Form" });
+	m_fireballSummon = m_levelScreen->FireProjectile(projData);
+	m_fireballSummon->Sprite()->AnimationDelay(1 / 10.0f);
+	m_fireballSummon->Rotation(0);
+	m_fireballSummon->Held = true;
+	m_fireballSummon->Grow();
 }
 
 void EnemyObj_FireWizard::ResetFireball()
 {
-	/* Line 424 (ResetFireball): the level screen frees killed
-	 * projectiles on its next update. */
 	if (m_fireballSummon != nullptr)
 	{
-		m_fireballSummon->IsKilled = true;
-		m_fireballSummon->Visible(false);
-		m_fireballSummon->IsCollidableFlag = false;
+		m_fireballSummon->Release();
 		m_fireballSummon = nullptr;
-	}
-}
-
-void EnemyObj_FireWizard::PickAction(const int *weights, int count, const Action *actions)
-{
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
-	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
-	}
-	StartAction(actions[count - 1]);
-}
-
-void EnemyObj_FireWizard::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_MOVE_TOWARDS:
-	case ACTION_MOVE_AWAY:
-		/* moveTowardsLS/moveAwayLS (lines 158, 162): hover towards or
-		 * away from the player. */
-		ChangeSprite("EnemyWizardIdle_Character");
-		PlayAnimation(true);
-		HeadingX(m_target->X() >= X() ? (action == ACTION_MOVE_TOWARDS ? 1 : -1)
-		                               : (action == ACTION_MOVE_TOWARDS ? -1 : 1));
-		CurrentSpeed(Speed);
-		m_actionTimer = MoveDuration;
-		break;
-	case ACTION_STOP:
-		/* walkStopLS (line 166). */
-		ChangeSprite("EnemyWizardIdle_Character");
-		PlayAnimation(true);
-		CurrentSpeed(0);
-		m_actionTimer = 0.5f;
-		break;
-	case ACTION_CAST:
-		/* castSpellLS (line 171): channel, then three fireballs. */
-		CurrentSpeed(0);
-		ChangeSprite("EnemyWizardSpell_Character");
-		PlayAnimation("Start", "BeforeSpell", false);
-		m_castsLeft = 3;
-		m_actionTimer = SpellDelay;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_FireWizard::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_CAST:
-		if (m_castsLeft > 0 && m_actionTimer <= 0)
-		{
-			if (m_castsLeft == 3)
-				SummonFireball();
-			if (m_castsLeft == 1)
-				ResetFireball();   /* the summon flies with the last cast */
-			CastFireball();
-			m_castsLeft--;
-			m_actionTimer = m_castsLeft > 0 ? SpellInterval : 0.5f;
-			if (m_castsLeft == 0)
-				m_actionPhase = 1;
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0)
-		{
-			ChangeSprite("EnemyWizardIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 2;
-		}
-		break;
-	default:
-		break;
 	}
 }
 
 void EnemyObj_FireWizard::UpdateEnemy(GameTime *gameTime)
 {
-	(void) gameTime;
-	/* The held fireball follows the wizard's hand (line 381). */
-	if (m_fireballSummon != nullptr && !m_fireballSummon->IsAlive)
-		m_fireballSummon = nullptr;
+	/* The held spell floats over its hand */
 	if (m_fireballSummon != nullptr)
-	{
-		float facing = Flip() == SpriteEffects::FlipHorizontally ? -1.0f : 1.0f;
-		m_fireballSummon->Position(Position() + Vector2(m_spellOffset.X * facing, m_spellOffset.Y));
-	}
-	UpdateAction();
-}
-
-void EnemyObj_FireWizard::RunBasicLogic()
-{
-	/* EnemyObj_FireWizard.cs line 263. moveTowardsLS, moveAwayLS,
-	 * walkStopLS, castSpellLS (the teleport LS has weight 0). */
-	static const Action acts[] = { ACTION_MOVE_TOWARDS, ACTION_MOVE_AWAY, ACTION_STOP, ACTION_CAST };
-	switch (State)
-	{
-	case STATE_MELEE_ENGAGE:
-	case STATE_PROJECTILE_ENGAGE:
-	{
-		static const int w[] = { 40, 0, 0, 60 };
-		PickAction(w, 4, acts);
-		break;
-	}
-	case STATE_ENGAGE:
-	{
-		static const int w[] = { 100, 0, 0, 0 };
-		PickAction(w, 4, acts);
-		break;
-	}
-	default: /* WANDER */
-	{
-		static const int w[] = { 0, 0, 100, 0 };
-		PickAction(w, 4, acts);
-		break;
-	}
-	}
+		m_fireballSummon->Position(Vector2(X() + (Flip() == SpriteEffects::None ? m_spellOffset.X : -m_spellOffset.X), Y() + m_spellOffset.Y));
+	if (ParticleTick(gameTime))
+		m_levelScreen->Effects().DisplayFireParticleEffect(this);
 }
 
 void EnemyObj_FireWizard::Kill(bool giveXP)
 {
-	/* EnemyObj_FireWizard.cs Kill: the held spell goes with its caster */
+	StopLogic();
 	ResetFireball();
 	EnemyObj::Kill(giveXP);
 }
 
 } // namespace RogueCastle
-
-void RogueCastle::EnemyObj_FireWizard::StartCooldownMove(int move)
-{
-	static const Action moves[3] = { ACTION_MOVE_TOWARDS, ACTION_MOVE_AWAY, ACTION_STOP };
-	StartAction(moves[move]);
-}

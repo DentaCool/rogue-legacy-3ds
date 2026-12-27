@@ -7,6 +7,7 @@
 #include "../../../SpriteSystem/SpriteLibrary.h"
 #include "../EnemyObjs/EnemyObj.h"
 #include "../EnemyObjs/EnemyObj_Skeleton.h"
+#include "../EnemyObjs/EnemyObj_Dummy.h"
 #include "../EnemyObjs/EnemyObj_Knight.h"
 #include "../EnemyObjs/EnemyObj_Eyeball.h"
 #include "../EnemyObjs/EnemyObj_Blob.h"
@@ -93,6 +94,8 @@ EnemyObj *RoomObj::CreateEnemyOfType(uint8_t enemyType, int difficulty,
 	{
 	case EnemyType::Skeleton:
 		return new EnemyObj_Skeleton(player, diff);
+	case EnemyType::Dummy:
+		return new EnemyObj_Dummy(player, diff);
 	case EnemyType::Knight:
 		return new EnemyObj_Knight(player, diff);
 	case EnemyType::Eyeball:
@@ -223,6 +226,7 @@ void RoomObj::LoadRoom(const Levels::PlacedRoom &placed, PlayerObj *player)
 			Rectangle b = sprite.Bounds();
 			TerrainObj *terrain = new TerrainObj(b.Width, b.Height);
 			terrain->Populate(b.X, b.Y, b.Width, b.Height, true, false, false, false);
+			terrain->CollisionTypeTag(5);   /* the enemies fall through it */
 			m_terrainList.push_back(terrain);
 		}
 	}
@@ -243,7 +247,8 @@ void RoomObj::LoadRoom(const Levels::PlacedRoom &placed, PlayerObj *player)
 	 * containers (the asset-swap objects of the area). */
 	for (const Levels::ObjData &obj : placed.objs)
 	{
-		if ((obj.type != "ObjContainer" && obj.type != "PhysicsObjContainer") || obj.sprite.empty())
+		if ((obj.type != "ObjContainer" && obj.type != "PhysicsObjContainer") || obj.sprite.empty()
+			|| obj.name == "donationbox")   // BossRoom::DrawBehindHero
 			continue;
 		bool breakable = obj.breakable || obj.type == "PhysicsObjContainer";
 		DS2DEngine::PhysicsObjContainer *container = nullptr;
@@ -271,22 +276,30 @@ void RoomObj::LoadRoom(const Levels::PlacedRoom &placed, PlayerObj *player)
 		container->IsWeightedFlag = breakable && obj.weighted;
 		if (breakable)
 		{
+			/* Solid only where the art has a terrain box (tables, barrels,
+			 * crates): the hero walks through the candles, chairs and
+			 * statues. The others get one with the NoFurniture trait only
+			 * (RoomObj::BreakOnTouch). */
 			container->UpdateCollisionBoxes();
-			/* Solidity: a terrain box over the container bounds
-			 * (ProceduralLevelScreen.cs line 951); RelativeBounds() are
-			 * relative to its origin, like the box coordinates. */
-			Rectangle b = container->RelativeBounds();
-			container->AddCollisionBox(b.X, b.Y, b.Width, b.Height, Consts::TERRAIN_HITBOX);
-			/* ProceduralLevelScreen.cs line 955: the breakable's own boxes
-			 * are static, otherwise the per-frame UpdateCollisionBoxes
-			 * overwrites the terrain bounds with the children union. */
-			container->DisableHitboxUpdatingFlag = true;
-			container->UpdateTerrainBox();
+			container->DisableHitboxUpdatingFlag = !container->IsWeightedFlag;   /* nothing moves it */
+			/* LevelParser.cs line 308: no standing on the castle's urns, nor
+			 * on what they become in the tower */
+			if (obj.sprite.compare(0, 14, "CastleAssetUrn") == 0 || obj.sprite.compare(0, 9, "TowerBust") == 0)
+				container->CollidesTopFlag = false;
 		}
 		else
 		{
 			container->StopAnimation();
+			/* ProceduralLevelScreen.cs line 1436: the room's animations run
+			 * at 10 images a second (0 changed the fires at every refresh) */
+			container->AnimationDelay(1 / 10.0f);
 			container->PlayAnimation(true);
+		}
+		if (obj.name == "LastDoor")
+		{
+			LastDoor = container;
+			for (int i = 1; i < container->NumChildren(); i++)
+				container->GetChildAt(i)->Opacity(0);   /* CastleEntranceRoomObj.cs line 87 */
 		}
 		m_gameObjList.push_back(container);
 		/* BGLayer (Layer -1): behind the walls (RoomObj.DrawBGObjs) */
@@ -350,11 +363,24 @@ void RoomObj::Update(GameTime *gameTime)
 	}
 }
 
+void RoomObj::BreakOnTouch()
+{
+	/* ProceduralLevelScreen.cs line 944: the NoFurniture trait */
+	for (BreakableObj *b : m_breakableList)
+	{
+		if (b->HitBySpellsOnly || b->Broken || b->HasTerrainHitBox()) continue;
+		Rectangle r = b->RelativeBounds();
+		b->AddCollisionBox(r.X, r.Y, r.Width, r.Height, Consts::TERRAIN_HITBOX);
+		b->DisableHitboxUpdatingFlag = true;
+		b->UpdateTerrainBox();
+	}
+}
+
 int RoomObj::ActiveEnemies() const
 {
 	int n = 0;
 	for (const EnemyObj *enemy : m_enemyList)
-		if (!enemy->IsKilled)
+		if (!enemy->IsKilled && !enemy->NonKillable)
 			n++;
 	return n;
 }
@@ -417,7 +443,13 @@ void RoomObj::Draw(Camera2D *camera)
 
 	/* Breakables and decorations. */
 	for (DS2DEngine::GameObj *obj : m_drawableList)
+	{
+		/* The 3D effect: the enemies stand out with the hero */
+		if (GFX_DUAL_SCREEN)
+			gfx_depth(std::find(m_enemyList.begin(), m_enemyList.end(), obj) != m_enemyList.end() ? -0.6f : 0);
 		obj->Draw(camera);
+	}
+	gfx_depth(0);
 }
 
 EnemyObj *RoomObj::SpawnTempEnemy(uint8_t type, Vector2 position, PlayerObj *player, const char *difficulty)

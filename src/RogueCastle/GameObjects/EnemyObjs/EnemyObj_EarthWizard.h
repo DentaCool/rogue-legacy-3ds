@@ -17,6 +17,9 @@ class ProjectileObj;
 class EnemyObj_EarthWizard : public EnemyObj
 {
 public:
+	void CollisionResponse(DS2DEngine::CollisionBox *thisBox, DS2DEngine::CollisionBox *otherBox,
+	                       int collisionResponseType) override { WizardCollision(thisBox, otherBox, collisionResponseType); }
+	void Draw(DS2DEngine::Camera2D *camera) override;
 	EnemyObj_EarthWizard(PlayerObj *target, EnemyDifficulty difficulty);
 	~EnemyObj_EarthWizard() override;
 	void ResetState() override;
@@ -24,40 +27,11 @@ public:
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override;
 	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_MOVE_TOWARDS,
-		ACTION_MOVE_AWAY,
-		ACTION_STOP,
-		ACTION_CAST_EARTH,
-		ACTION_CAST_FIRE
-	};
-
-	void PickAction(const int *weights, int count, const Action *actions);
-	void StartAction(Action action);
-	void StartCooldownMove(int move) override;
-	void UpdateAction();
-	void CancelEarthSpell();
 	void CastFireball();
 	void InitializeOne(EnemyDifficulty difficulty);
-
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
-	int m_fireCastsLeft = 0;
-	ProjectileObj *m_earthSummon = nullptr;   /* the channel marker */
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
 
 	/* EnemyObj_EarthWizard.cs lines 19, 20, 23, 24 (per difficulty). */
 	float SpellDelay = 0.3f;
@@ -66,6 +40,47 @@ private:
 	float SpellFireInterval = 0.2f;
 	Vector2 m_spellOffset = Vector2(40, -80);
 	float MoveDuration = 1.0f;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void SummonFireball();
+	void ResetFireball();
+	void SummonIceball();
+	void ShatterIceball(int numIceballs);
+	void ResetIceball();
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalMiniBossLB;
+	LogicBlock m_generalCooldownLB;
+	int SpellIceProjectileCount = 24;
+	float TeleportDelay = 0.5f;
+	float TeleportDuration = 1.0f;
+	ProjectileObj *m_fireballSummon = nullptr, *m_iceballSummon = nullptr;
+	Vector2 MiniBossFireballSize = Vector2(2.0f, 2.0f), MiniBossIceSize = Vector2(1.5f, 1.5f);
+	/* The two portals: over its hand, and on the ground under the hero */
+	struct Portal
+	{
+		DS2DEngine::SpriteObj sprite{"WizardEarthSpellCast_Sprite"};
+		float time = 1, scale = 1;
+		Vector2 from;
+		bool opening = false;
+		void Open(float to) { time = 0; scale = to; opening = true; sprite.Scale(Vector2()); }
+		void Close() { if (sprite.ScaleX() != 0) { time = 0; opening = false; from = sprite.Scale(); } }
+		void Update(float elapsed);
+	} m_earthSummonIn, m_earthSummonOut;
+	/* The spike, from the ground */
+	ProjectileObj *m_earthProjectile = nullptr;
+	float m_earthTimer = 0;       /* until CancelEarthSpell */
+	void CancelEarthSpell();
+	void CancelEarthSpellIn() { m_earthSummonIn.Close(); }
+	void CastEarthSpellIn();
+	void CastEarthSpellOut();
+	void CastEarthSpell();
+	void DropSpike();
 };
 
 } // namespace RogueCastle

@@ -1,5 +1,11 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Wolf.cs. */
 #include "EnemyObj_Wolf.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../../Screens/ProceduralLevelScreen.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -14,6 +20,7 @@ EnemyObj_Wolf::EnemyObj_Wolf(PlayerObj *target, EnemyDifficulty difficulty)
 	: EnemyObj("EnemyWargIdle_Character", target, difficulty)
 {
 	Type = EnemyType::Wolf;
+	InitialLogicDelay(1);   /* line 64 */
 	m_startDelayCounter = m_startDelay;
 }
 
@@ -143,88 +150,142 @@ void EnemyObj_Wolf::InitializeEV()
 	InitializeOne(DifficultyType);
 }
 
-void EnemyObj_Wolf::StartAction(Action action)
+bool EnemyObj_Wolf::InitializeLogic()
 {
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
+	LogicSet walkTowardsLS(this);
+	walkTowardsLS.AddAction(LockFaceDirectionLogicAction(false));
+	walkTowardsLS.AddAction(MoveLogicAction(m_target, true));
+	walkTowardsLS.AddAction(LockFaceDirectionLogicAction(true));
+	walkTowardsLS.AddAction(ChangeSpriteLogicAction("EnemyWargRun_Character", true, true));
+	walkTowardsLS.AddAction(RunFunctionLogicAction([this] { Chasing = true; }));
+	walkTowardsLS.AddAction(DelayLogicAction(1.0f));
+	LogicSet stopWalkLS(this);
+	stopWalkLS.AddAction(LockFaceDirectionLogicAction(false));
+	stopWalkLS.AddAction(MoveLogicAction(m_target, true, 0));
+	stopWalkLS.AddAction(ChangeSpriteLogicAction("EnemyWargIdle_Character", true, true));
+	stopWalkLS.AddAction(RunFunctionLogicAction([this] { Chasing = false; }));
+	stopWalkLS.AddAction(DelayLogicAction(1.0f));
+	LogicSet jumpLS(this);
+	jumpLS.AddAction(GroundCheckLogicAction());
+	jumpLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpLS.AddAction(MoveLogicAction(m_target, true, 0));
+	jumpLS.AddAction(LockFaceDirectionLogicAction(true));
+	jumpLS.AddAction(Play3DSoundLogicAction({ "Wolf_Attack" }));
+	jumpLS.AddAction(ChangeSpriteLogicAction("EnemyWargPounce_Character", true, true));
+	jumpLS.AddAction(DelayLogicAction(PounceDelay));
+	jumpLS.AddAction(ChangeSpriteLogicAction("EnemyWargJump_Character", false, false));
+	jumpLS.AddAction(PlayAnimationLogicAction("Start", "Windup"));
+	jumpLS.AddAction(MoveDirectionLogicAction());
+	jumpLS.AddAction(JumpLogicAction());
+	jumpLS.AddAction(PlayAnimationLogicAction("Attack", "End"));
+	jumpLS.AddAction(GroundCheckLogicAction());
+	jumpLS.AddAction(ChangeSpriteLogicAction("EnemyWargIdle_Character", true, true));
+	jumpLS.AddAction(MoveLogicAction(m_target, true, 0));
+	jumpLS.AddAction(DelayLogicAction(PounceLandDelay));
+	LogicSet wolfHit(this);
+	wolfHit.AddAction(ChangeSpriteLogicAction("EnemyWargHit_Character", false, false));
+	wolfHit.AddAction(DelayLogicAction(0.2f));
+	wolfHit.AddAction(GroundCheckLogicAction());
+	m_generalBasicLB.AddLogicSet(walkTowardsLS, stopWalkLS, jumpLS);
+	m_wolfHitLB.AddLogicSet(wolfHit);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalCooldownLB, &m_wolfHitLB });
+	SetCooldownLogicBlock(m_generalCooldownLB, 40, 40, 20);
+	return true;
+}
 
-	switch (action)
+void EnemyObj_Wolf::RunBasicLogic()
+{
+	if (m_startDelayCounter <= 0)
 	{
-	case ACTION_WALK:
-		/* walkTowardsLS (line 151): chase for a second. */
-		ChangeSprite("EnemyWargRun_Character");
-		PlayAnimation(true);
-		HeadingX(m_target->X() >= X() ? 1 : -1);
-		CurrentSpeed(Speed);
-		Chasing = true;
-		m_actionTimer = 1.0f;
+		switch (State)
+		{
+		case STATE_MELEE_ENGAGE:
+		case STATE_PROJECTILE_ENGAGE:
+			if (m_target->Y() < Y() - m_target->Height())
+				RunLogicBlock(false, m_generalBasicLB, 0, 0, 100);
+			else
+				RunLogicBlock(false, m_generalBasicLB, 100, 0, 0);
+			break;
+		case STATE_ENGAGE:
+			if (!Chasing)
+				RunLogicBlock(false, m_generalBasicLB, 100, 0, 0);
+			break;
+		case STATE_WANDER:
+			if (Chasing)
+				RunLogicBlock(false, m_generalBasicLB, 0, 100, 0);
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+void EnemyObj_Wolf::RunAdvancedLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		if (m_target->Y() < Y() - m_target->Height())
+			RunLogicBlock(false, m_generalBasicLB, 0, 0, 100);
+		else
+			RunLogicBlock(false, m_generalBasicLB, 100, 0, 0);
 		break;
-	case ACTION_STOP:
-		/* stopWalkLS (line 158). */
-		ChangeSprite("EnemyWargIdle_Character");
-		PlayAnimation(true);
-		CurrentSpeed(0);
-		Chasing = false;
-		m_actionTimer = 1.0f;
+	case STATE_ENGAGE:
+		if (!Chasing)
+			RunLogicBlock(false, m_generalBasicLB, 100, 0, 0);
 		break;
-	case ACTION_POUNCE:
-		/* jumpLS (line 165): the crouch, the leap, the landing. */
-		CurrentSpeed(0);
-		HeadingX(m_target->X() >= X() ? 1 : -1);
-		Audio::PlaySound("Wolf_Attack");   /* EnemyObj_Wolf.cs line 172 */
-		ChangeSprite("EnemyWargPounce_Character");
-		PlayAnimation(true);
-		m_actionTimer = PounceDelay;
-		m_endPhase = 3;
-		break;
-	case ACTION_HIT:
-		/* wolfHit (line 175): the hurt sprite interrupt. */
-		ChangeSprite("EnemyWargHit_Character");
-		PlayAnimation(true);
-		m_actionTimer = 0.2f;
-		m_endPhase = 1;
+	case STATE_WANDER:
+		if (Chasing)
+			RunLogicBlock(false, m_generalBasicLB, 0, 100, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void EnemyObj_Wolf::UpdateAction()
+void EnemyObj_Wolf::RunExpertLogic()
 {
-	switch (m_action)
+	switch (State)
 	{
-	case ACTION_POUNCE:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			/* The leap (line 213): jump sprite, move in the facing
-			 * direction, the jump impulse, the attack frames. */
-			ChangeSprite("EnemyWargJump_Character");
-			PlayAnimation("Attack", "End", false);
-			CurrentSpeed(Speed);
-			AccelerationY(-JumpHeight);
-			m_actionPhase = 1;
-		}
-		else if (m_actionPhase == 1 && m_isTouchingGround && !IsAnimating())
-		{
-			/* GroundCheckLogicAction: wait for the landing. */
-			CurrentSpeed(0);
-			ChangeSprite("EnemyWargIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 2;
-			m_actionTimer = PounceLandDelay;
-		}
-		else if (m_actionPhase == 2 && m_actionTimer <= 0)
-			m_actionPhase = 3;
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		if (m_target->Y() < Y() - m_target->Height())
+			RunLogicBlock(false, m_generalBasicLB, 0, 0, 100);
+		else
+			RunLogicBlock(false, m_generalBasicLB, 100, 0, 0);
 		break;
-	case ACTION_HIT:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			ChangeSprite("EnemyWargIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 1;
-		}
+	case STATE_ENGAGE:
+		if (!Chasing)
+			RunLogicBlock(false, m_generalBasicLB, 100, 0, 0);
+		break;
+	case STATE_WANDER:
+		if (Chasing)
+			RunLogicBlock(false, m_generalBasicLB, 0, 100, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Wolf::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		if (m_target->Y() < Y() - m_target->Height())
+			RunLogicBlock(false, m_generalBasicLB, 0, 0, 100);
+		else
+			RunLogicBlock(false, m_generalBasicLB, 100, 0, 0);
+		break;
+	case STATE_ENGAGE:
+		if (!Chasing)
+			RunLogicBlock(false, m_generalBasicLB, 100, 0, 0);
+		break;
+	case STATE_WANDER:
+		if (Chasing)
+			RunLogicBlock(false, m_generalBasicLB, 0, 100, 0);
 		break;
 	default:
 		break;
@@ -235,63 +296,32 @@ void EnemyObj_Wolf::UpdateEnemy(GameTime *gameTime)
 {
 	if (m_startDelayCounter > 0)
 		m_startDelayCounter -= (float) gameTime->ElapsedGameTime;
-	/* Line 292: keep the air speed through the landing, and go back to
-	 * idle when standing between actions. */
-	if (!m_isTouchingGround && CurrentSpeed() == 0 && SpriteName() == "EnemyWargJump_Character")
+	/* Keeps its speed in the air */
+	if (!m_isTouchingGround && IsWeightedFlag && CurrentSpeed() == 0 && SpriteName() == "EnemyWargJump_Character")
 		CurrentSpeed(Speed);
-	if (m_isTouchingGround && CurrentSpeed() == 0 && !IsAnimating() && m_action != ACTION_POUNCE)
+	if (m_isTouchingGround && CurrentSpeed() == 0 && !IsAnimating())
 	{
 		ChangeSprite("EnemyWargIdle_Character");
 		PlayAnimation(true);
 	}
-	UpdateAction();
-}
-
-void EnemyObj_Wolf::RunBasicLogic()
-{
-	/* EnemyObj_Wolf.cs line 227: nothing until the start delay is over. */
-	if (m_startDelayCounter > 0)
-		return;
-	switch (State)
-	{
-	case STATE_MELEE_ENGAGE:
-	case STATE_PROJECTILE_ENGAGE:
-		/* Pounce when the player is above (line 231). */
-		if (m_target->Y() < Y() - m_target->Height() && m_isTouchingGround)
-			StartAction(ACTION_POUNCE);
-		else
-			StartAction(ACTION_WALK);
-		break;
-	case STATE_ENGAGE:
-		if (!Chasing)
-			StartAction(ACTION_WALK);
-		else if (CurrentSpeed() == 0)
-			CurrentSpeed(Speed);   /* the C# keeps galloping: a finished set keeps its speed */
-		break;
-	case STATE_WANDER:
-		if (Chasing)
-			StartAction(ACTION_STOP);
-		break;
-	default:
-		break;
-	}
+	if (SpriteName() == "EnemyWargRun_Character")
+		FrameSound(0, 1, "Wolf_Move01", "Wolf_Move02", "Wolf_Move03");
 }
 
 void EnemyObj_Wolf::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)
 {
-	/* EnemyObj_Wolf.cs line 316: the hit interrupts the current action
-	 * (the C# stops the active LogicBlock and runs wolfHit). */
-	if (m_action != ACTION_HIT)
-		StartAction(ACTION_HIT);
+	StopLogic();
+	if (m_logicReady)
+	{
+		m_currentActiveLB = &m_wolfHitLB;
+		m_wolfHitLB.RunLogicBlock(100);
+	}
 	EnemyObj::HitEnemy(damage, collisionPt, isPlayer);
 }
 
 void EnemyObj_Wolf::ResetState()
 {
-	/* EnemyObj_Wolf.cs line 333 (ResetState). */
 	m_startDelayCounter = m_startDelay;
-	Chasing = false;
-	m_action = ACTION_NONE;
 	EnemyObj::ResetState();
 }
 

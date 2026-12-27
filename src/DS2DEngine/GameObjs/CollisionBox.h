@@ -1,6 +1,7 @@
 /* Port of DS2DEngine/src/GameObjs/CollisionBox.cs: a hitbox attached to a
  * game object, positioned relative to the object's origin (anchor point).
- * Only the axis-aligned paths are ported (rotation is stored but unused).
+ * Axis-aligned: the original turns the boxes of nothing the port has
+ * (DisableCollisionBoxRotations on the enemies, the shots, the furniture).
  */
 #ifndef DS2D_COLLISION_BOX_H
 #define DS2D_COLLISION_BOX_H
@@ -40,6 +41,8 @@ public:
 	int AbsX() const;
 	int AbsY() const;
 	Rectangle AbsRect() const { return Rectangle(AbsX(), AbsY(), Width(), Height()); }
+	/* CollisionMath.RotatedRectIntersects of the two boxes */
+	static bool Intersects(const CollisionBox &a, const CollisionBox &b);
 	Rectangle NonRotatedAbsRect() const { return Rectangle(X() + m_parentObj->AbsX(), Y() + m_parentObj->AbsY(), Width(), Height()); }
 
 	GameObj *Parent() const { return m_parentObj; }

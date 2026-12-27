@@ -22,6 +22,7 @@ EnemyObj_Spark::EnemyObj_Spark(PlayerObj *target, EnemyDifficulty difficulty)
 	IsWeightedFlag = false;
 	ForceDraw(true);
 	Type = EnemyType::Spark;
+	LockFlip = true;
 	NonKillable = true;
 }
 

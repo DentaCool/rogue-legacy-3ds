@@ -1,5 +1,8 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Horse.cs. */
 #include "EnemyObj_Horse.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CDGMath.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -19,6 +22,7 @@ EnemyObj_Horse::EnemyObj_Horse(PlayerObj *target, EnemyDifficulty difficulty)
 	: EnemyObj("EnemyHorseRun_Character", target, difficulty)
 {
 	Type = EnemyType::Horse;
+	LockFlip = true;
 	Heading(Vector2(1, 0));
 }
 
@@ -185,122 +189,194 @@ void EnemyObj_Horse::CastFireShield(int numFires)
 		proj->Target = this;
 		proj->DestroysWithEnemy = false;
 		proj->IgnoreBoundsCheck = true;
+		proj->CanBeFusRohDahed = false;
+		proj->Held = true;   /* until it dies */
 		m_fireShieldList.push_back(proj);
+	}
+}
+
+bool EnemyObj_Horse::InitializeLogic()
+{
+	LogicSet runLeftLS(this);
+	runLeftLS.AddAction(ChangeSpriteLogicAction("EnemyHorseRun_Character", true, true));
+	runLeftLS.AddAction(MoveDirectionLogicAction(Vector2(-1,0)));
+	runLeftLS.AddAction(DelayLogicAction(0.5f));
+	LogicSet runRightLS(this);
+	runRightLS.AddAction(ChangeSpriteLogicAction("EnemyHorseRun_Character", true, true));
+	runRightLS.AddAction(MoveDirectionLogicAction(Vector2(1, 0)));
+	runRightLS.AddAction(DelayLogicAction(0.5f));
+	LogicSet turnRightLS(this);
+	turnRightLS.AddAction(ChangeSpriteLogicAction("EnemyHorseTurn_Character", true, true));
+	turnRightLS.AddAction(MoveDirectionLogicAction(Vector2(-1, 0)));
+	turnRightLS.AddAction(DelayLogicAction(0.25f));
+	turnRightLS.AddAction(RunFunctionLogicAction([this] { Flip(SpriteEffects::None); }));
+	turnRightLS.AddAction(RunFunctionLogicAction([this] { ResetTurn(); }));
+	LogicSet turnLeftLS(this);
+	turnLeftLS.AddAction(ChangeSpriteLogicAction("EnemyHorseTurn_Character", true, true));
+	turnLeftLS.AddAction(MoveDirectionLogicAction(Vector2(1, 0)));
+	turnLeftLS.AddAction(DelayLogicAction(0.25f));
+	turnLeftLS.AddAction(RunFunctionLogicAction([this] { Flip(SpriteEffects::FlipHorizontally); }));
+	turnLeftLS.AddAction(RunFunctionLogicAction([this] { ResetTurn(); }));
+	m_generalBasicLB.AddLogicSet(runLeftLS, runRightLS);
+	m_turnLB.AddLogicSet(turnLeftLS, turnRightLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalExpertLB, &m_turnLB });
+	return true;
+}
+
+void EnemyObj_Horse::RunBasicLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+		if (Flip() == SpriteEffects::FlipHorizontally)
+			RunLogicBlock(true, m_generalBasicLB, 100, 0);
+		else
+			RunLogicBlock(true, m_generalBasicLB, 0, 100);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Horse::RunAdvancedLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+		if (Flip() == SpriteEffects::FlipHorizontally)
+			RunLogicBlock(true, m_generalBasicLB, 100, 0);
+		else
+			RunLogicBlock(true, m_generalBasicLB, 0, 100);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Horse::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+		if (Flip() == SpriteEffects::FlipHorizontally)
+			RunLogicBlock(true, m_generalBasicLB, 100, 0);
+		else
+			RunLogicBlock(true, m_generalBasicLB, 0, 100);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Horse::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+		if (Flip() == SpriteEffects::FlipHorizontally)
+			RunLogicBlock(true, m_generalBasicLB, 100, 0);
+		else
+			RunLogicBlock(true, m_generalBasicLB, 0, 100);
+		break;
+	default:
+		break;
 	}
 }
 
 void EnemyObj_Horse::TurnHorse()
 {
-	/* TurnHorse: the turn animation while keeping the old direction,
-	 * then the flip. */
+	if (m_turning || m_currentActiveLB == nullptr) return;
 	m_turning = true;
-	ChangeSprite("EnemyHorseTurn_Character");
-	PlayAnimation(true);
-	m_actionTimer = 0.25f;
+	StopLogic();
+	if (HeadingX() < 0)
+		RunLogicBlock(false, m_turnLB, 0, 100);
+	else
+		RunLogicBlock(false, m_turnLB, 100, 0);
+	m_collisionCheckTimer = 0.5f;
 }
 
 void EnemyObj_Horse::UpdateEnemy(GameTime *gameTime)
 {
-	float elapsed = (float) gameTime->ElapsedGameTime;
+	if (m_levelScreen->CurrentRoom()->Name() != "Ending")
+		FrameSound(0, 2, "Enemy_Horse_Gallop_01", "Enemy_Horse_Gallop_02", "Enemy_Horse_Gallop_03");
+	const float elapsed = (float) gameTime->ElapsedGameTime;
 
-	/* Advanced+ drop fire while galloping (line 392). */
-	if (DifficultyType == ADVANCED || DifficultyType == EXPERT)
+	/* Advanced and up drop fire while galloping (line 392). */
+	if (DifficultyType >= ADVANCED && m_fireDropTimer > 0 && (m_fireDropTimer -= elapsed) <= 0)
 	{
-		if (m_fireDropTimer > 0)
-		{
-			m_fireDropTimer -= elapsed;
-			if (m_fireDropTimer <= 0)
-			{
-				DropFireProjectile();
-				m_fireDropTimer = m_fireDropInterval;
-			}
-		}
+		DropFireProjectile();
+		m_fireDropTimer = m_fireDropInterval;
 	}
 	/* The expert keeps two flames orbiting (line 405). */
-	if (DifficultyType == EXPERT && !IsPaused)
-	{
-		for (size_t i = 0; i < m_fireShieldList.size(); )
-			if (m_fireShieldList[i]->IsKilled)
-				m_fireShieldList.erase(m_fireShieldList.begin() + i);
-			else
-				i++;
-		if (m_fireShieldList.empty())
-			CastFireShield(m_numFireShieldObjs);
-	}
+	if (DifficultyType == EXPERT && m_fireShieldList.empty())
+		CastFireShield(m_numFireShieldObjs);
 
-	if (m_actionTimer > 0)
-		m_actionTimer -= elapsed;
-
-	if (m_turning)
-	{
-		/* The turn keeps the old heading (MoveDirection before the flip
-		 * in turnRightLS/turnLeftLS, lines 168, 174). */
-		if (m_actionTimer <= 0)
-		{
-			m_turning = false;
-			HeadingX(-HeadingX());
-			Flip(Flip() == SpriteEffects::FlipHorizontally ? SpriteEffects::None
-			                                              : SpriteEffects::FlipHorizontally);
-			ChangeSprite("EnemyHorseRun_Character");
-			PlayAnimation(true);
-			CurrentSpeed(Speed);
-		}
-		return;
-	}
-
-	/* Run to the room bounds or turn at the ledges (line 405): probes
-	 * ahead of the feet like the original. */
-	if (m_collisionCheckTimer > 0)
-		m_collisionCheckTimer -= elapsed;
-	if (m_levelScreen == nullptr || m_levelScreen->CurrentRoom() == nullptr)
-		return;
-	Rectangle rb = m_levelScreen->CurrentRoom()->Bounds();
-	bool atBounds = Bounds().Left() < rb.Left() || Bounds().Right() > rb.Right();
+	const Rectangle room = m_levelScreen->CurrentRoom()->Bounds(), b = Bounds();
+	if ((b.Left() < room.Left() || b.Right() > room.Right()) && m_collisionCheckTimer <= 0)
+		TurnHorse();
+	/* No ground ahead of it, nor behind: it turns */
+	const bool left = Flip() == SpriteEffects::FlipHorizontally;
+	const Rectangle ahead(left ? b.Left() - 10 : b.Right() + 10, b.Bottom() + 20, 5, 5);
+	const Rectangle behind(left ? b.Right() + 50 : b.Left() - 50, b.Bottom() - 20, 5, 5);
 	bool turn = true;
-	Rectangle b = Bounds();
-	Rectangle collPt, collPt2;
-	if (Flip() == SpriteEffects::FlipHorizontally)
-	{
-		collPt = Rectangle(b.X - 10, b.Bottom() + 20, 5, 5);
-		collPt2 = Rectangle(b.Right() + 50, b.Bottom() - 20, 5, 5);
-	}
-	else
-	{
-		collPt = Rectangle(b.Right() + 10, b.Bottom() + 20, 5, 5);
-		collPt2 = Rectangle(b.X - 50, b.Bottom() - 20, 5, 5);
-	}
 	for (TerrainObj *terrain : m_levelScreen->CurrentRoom()->TerrainObjList())
-	{
-		if (CollisionMath::Intersects(terrain->TerrainBounds(), collPt)
-		    || CollisionMath::Intersects(terrain->TerrainBounds(), collPt2))
+		if (CollisionMath::Intersects(terrain->TerrainBounds(), ahead) || CollisionMath::Intersects(terrain->TerrainBounds(), behind))
 		{
 			turn = false;
 			break;
 		}
-	}
-	if ((atBounds || turn) && m_collisionCheckTimer <= 0)
-	{
-		m_collisionCheckTimer = 0.5f;
+	if (turn)
 		TurnHorse();
-	}
-	else
-		CurrentSpeed(Speed);
+	if (m_collisionCheckTimer > 0)
+		m_collisionCheckTimer -= elapsed;
 }
 
-void EnemyObj_Horse::RunBasicLogic()
+void EnemyObj_Horse::CollisionResponse(CollisionBox *thisBox, CollisionBox *otherBox, int collisionResponseType)
 {
+	/* line 520: a wall in its way */
+	IPhysicsObj *other = otherBox->PhysicsParent();
+	if (collisionResponseType == Consts::COLLISIONRESPONSE_TERRAIN && other != nullptr && other->IsStatic() && m_collisionCheckTimer <= 0
+	    && other->TerrainBounds().Top() < TerrainBounds().Bottom() - 20
+	    && other->CollidesLeft() && other->CollidesRight() && other->CollidesBottom()
+	    && CollisionMath::CalculateMTD(thisBox->AbsRect(), otherBox->AbsRect()).X != 0)
+		TurnHorse();
+	EnemyObj::CollisionResponse(thisBox, otherBox, collisionResponseType);
+}
 
-	/* EnemyObj_Horse.cs line 227: run in the facing direction. */
-	if (!m_actionActive)
+void EnemyObj_Horse::DropShield(bool burst)
+{
+	for (ProjectileObj *flame : m_fireShieldList)
 	{
-		m_actionActive = true;
-		ChangeSprite("EnemyHorseRun_Character");
-		PlayAnimation(true);
-		/* The gallop direction follows the flip (ResetState zeroes the
-		 * heading, so it is re-derived here). */
-		HeadingX(Flip() == SpriteEffects::FlipHorizontally ? -1 : 1);
-		CurrentSpeed(Speed);
+		if (burst) flame->RunDestroyAnimation(false);
+		flame->Release();
 	}
+	m_fireShieldList.clear();
+}
+
+void EnemyObj_Horse::Kill(bool giveXP)
+{
+	DropShield(true);
+	Sound({ "Enemy_Horse_Dead" });
+	EnemyObj::Kill(giveXP);
+}
+
+void EnemyObj_Horse::ResetState()
+{
+	DropShield(false);
+	m_turning = false;
+	EnemyObj::ResetState();
 }
 
 } // namespace RogueCastle

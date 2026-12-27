@@ -24,6 +24,9 @@ public:
 	 * called once per sheet; keep only the sheets the scene needs. */
 	static bool LoadSheet(const char *dir, const char *sheet);
 	static void FreeSheet(const char *sheet);
+	/* Reads the sheet in the background; call it until it returns true
+	 * (loaded). LoadSheet waits for a sheet that is being read. */
+	static bool Preload(const char *dir, const char *sheet);
 
 	static bool ContainsSprite(const std::string &name);
 	static bool ContainsCharacter(const std::string &name);

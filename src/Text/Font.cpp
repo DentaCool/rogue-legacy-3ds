@@ -8,9 +8,22 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 
 namespace Text
 {
+	namespace
+	{
+		// Every screen loads its own Font objects, but there are only a few
+		// sheets: the pixels are read once and shared
+		struct SharedSheet
+		{
+			Texture tex = {};
+			int users = 0;
+		};
+		std::map<std::string, SharedSheet> g_sheets;
+	}
+
 	uint32_t NextCodepoint(const char *&s, const char *end)
 	{
 		const unsigned char *p = (const unsigned char *) s;
@@ -46,7 +59,15 @@ namespace Text
 		if (strcmp(Loc::Language(), "zh") == 0 && (strcmp(name, "Junicode") == 0 || strcmp(name, "JunicodeLarge") == 0))
 			name = "NotoSansSC";
 		snprintf(path, sizeof(path), "%s/fonts/%s.tex", assetsDir, name);
-		if (!gfx_load_texture(&sheet, path)) return false;
+		SharedSheet &shared = g_sheets[path];
+		if (shared.users == 0 && !gfx_load_texture(&shared.tex, path))
+		{
+			g_sheets.erase(path);
+			return false;
+		}
+		if (shared.users++ == 0) gfx_upload_texture(&shared.tex);
+		sheet = &shared.tex;
+		sheetPath = path;
 		snprintf(path, sizeof(path), "%s/fonts/%s.fnt", assetsDir, name);
 		FILE *f = fopen(path, "r");
 		if (f == nullptr)
@@ -55,6 +76,7 @@ namespace Text
 			return false;
 		}
 		char line[256];
+		plat_file_text(f);
 		while (fgets(line, sizeof(line), f))
 		{
 			if (line[0] == 'F')
@@ -84,7 +106,14 @@ namespace Text
 
 	void Font::Free()
 	{
-		gfx_free_texture(&sheet);
+		auto it = g_sheets.find(sheetPath);
+		if (it != g_sheets.end() && --it->second.users == 0)
+		{
+			gfx_free_texture(&it->second.tex);
+			g_sheets.erase(it);
+		}
+		sheetPath.clear();
+		sheet = nullptr;
 		glyphs.clear();
 	}
 
@@ -177,41 +206,8 @@ namespace Text
 		return out + line;
 	}
 
-	// Tinted, scaled, premultiplied blit of one glyph (nearest texel)
-	static void BlitGlyph(uint32_t *fb, const Texture &t, int sx, int sy, int sw, int sh, float dx, float dy, float scale, uint32_t colour)
-	{
-		const uint32_t ca = colour >> 24, cr = (colour >> 16) & 255, cg = (colour >> 8) & 255, cb = colour & 255;
-		int x0 = (int) floorf(dx + 0.5f), y0 = (int) floorf(dy + 0.5f);
-		int x1 = x0 + (int) floorf(sw * scale + 0.5f), y1 = y0 + (int) floorf(sh * scale + 0.5f);
-		float inv = 1.0f / scale;
-		for (int y = std::max(y0, 0); y < y1 && y < SCREEN_H; y++)
-		{
-			int ty = sy + (int) ((y - y0 + 0.5f) * inv);
-			if (ty < 0 || ty >= t.h) continue;
-			const uint32_t *src = t.px + (size_t) (ty >> t.shift) * t.stride;
-			uint32_t *dst = fb + (size_t) y * SCREEN_W;
-			for (int x = std::max(x0, 0); x < x1 && x < SCREEN_W; x++)
-			{
-				int tx = sx + (int) ((x - x0 + 0.5f) * inv);
-				if (tx < 0 || tx >= t.w) continue;
-				uint32_t p = src[tx >> t.shift];
-				// premultiplied texel * tint (also premultiplied by its alpha)
-				uint32_t a = ((p >> 24) * ca + 127) / 255;
-				if (a == 0) continue;
-				uint32_t r = (((p >> 16) & 255) * cr / 255) * ca / 255;
-				uint32_t g = (((p >> 8) & 255) * cg / 255) * ca / 255;
-				uint32_t b = ((p & 255) * cb / 255) * ca / 255;
-				uint32_t d = dst[x], ia = 255 - a;
-				r += ((d >> 16) & 255) * ia / 255;
-				g += ((d >> 8) & 255) * ia / 255;
-				b += (d & 255) * ia / 255;
-				dst[x] = 0xFF000000u | (std::min(r, 255u) << 16) | (std::min(g, 255u) << 8) | std::min(b, 255u);
-			}
-		}
-	}
-
 	// SpriteFont.DrawString for one line
-	void Font::DrawLine(uint32_t *frame, const char *s, const char *end, float x, float y, float scale, uint32_t colour) const
+	void Font::DrawLine(uint32_t *, const char *s, const char *end, float x, float y, float scale, uint32_t colour, bool outline) const
 	{
 		float offset = 0;
 		bool first = true;
@@ -228,13 +224,20 @@ namespace Text
 			}
 			else
 				offset += spacing + g->kernA;
+#ifdef __3DS__
+			if (outline && g->gw > 0 && g->gh > 0)
+				gfx_glyph_outline(sheet, g->gx, g->gy, g->gw, g->gh, x + (offset + g->cx) * scale, y + g->cy * scale, scale, colour);
+			else
+#else
+			(void) outline;
+#endif
 			if (g->gw > 0 && g->gh > 0)
-				BlitGlyph(frame, sheet, g->gx, g->gy, g->gw, g->gh, x + (offset + g->cx) * scale, y + g->cy * scale, scale, colour);
+				gfx_glyph(sheet, g->gx, g->gy, g->gw, g->gh, x + (offset + g->cx) * scale, y + g->cy * scale, scale, colour);
 			offset += g->kernB + g->kernC;
 		}
 	}
 
-	void Font::Draw(uint32_t *frame, const char *utf8, float x, float y, float scale, uint32_t colour, Align align) const
+	void Font::Draw(uint32_t *frame, const char *utf8, float x, float y, float scale, uint32_t colour, Align align, bool outline) const
 	{
 		if (!Loaded() || utf8 == nullptr) return;
 		const char *line = utf8, *end = utf8 + strlen(utf8);
@@ -248,7 +251,7 @@ namespace Text
 				float w = LineWidth(line, p) * scale;
 				lx = align == Align::Centre ? x - w / 2 : x - w;
 			}
-			DrawLine(frame, line, p, lx, lineY, scale, colour);
+			DrawLine(frame, line, p, lx, gfx_snap_y(lineY), scale, colour, outline);
 			lineY += lineSpacing * scale;
 			line = p + 1;
 		}
@@ -257,9 +260,17 @@ namespace Text
 	void Font::DrawOutlined(uint32_t *frame, const char *utf8, float x, float y, float scale, uint32_t colour,
 		uint32_t outlineColour, int outlineWidth, Align align) const
 	{
+		if (GFX_DUAL_SCREEN && outlineWidth == 1)
+		{
+			// One picture per letter instead of 8 draws
+			Draw(frame, utf8, x, y, scale, outlineColour, align, true);
+			Draw(frame, utf8, x, y, scale, colour, align);
+			return;
+		}
+		const float pixel = gfx_pixel();   // the outline is as thin as the screen allows
 		for (int dy = -outlineWidth; dy <= outlineWidth; dy += outlineWidth)
 			for (int dx = -outlineWidth; dx <= outlineWidth; dx += outlineWidth)
-				if (dx != 0 || dy != 0) Draw(frame, utf8, x + dx, y + dy, scale, outlineColour, align);
+				if (dx != 0 || dy != 0) Draw(frame, utf8, x + dx * pixel, y + dy * pixel, scale, outlineColour, align);
 		Draw(frame, utf8, x, y, scale, colour, align);
 	}
 }

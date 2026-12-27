@@ -5,6 +5,11 @@ namespace RogueCastle
 {
 	struct EnemyNameLoc { const char *name, *locID; };
 	const EnemyNameLoc ENEMY_NAMES[] = {
+		{ "Neo Khidr", "LOC_ID_ENEMY_NAME_112" },
+		{ "The Brohannes", "LOC_ID_ENEMY_NAME_116" },
+		{ "Alexander the IV", "LOC_ID_ENEMY_NAME_113" },
+		{ "Astrodotus", "LOC_ID_ENEMY_NAME_114" },
+		{ "Ponce de Freon", "LOC_ID_ENEMY_NAME_115" },
 		{ "Skeleton", "LOC_ID_ENEMY_NAME_1" },
 		{ "Mr Bones", "LOC_ID_ENEMY_NAME_2" },
 		{ "McRib", "LOC_ID_ENEMY_NAME_3" },

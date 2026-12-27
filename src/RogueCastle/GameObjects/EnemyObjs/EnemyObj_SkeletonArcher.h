@@ -15,43 +15,27 @@ namespace RogueCastle
 class EnemyObj_SkeletonArcher : public EnemyObj
 {
 public:
+	void ResetState() override;
 	EnemyObj_SkeletonArcher(PlayerObj *target, EnemyDifficulty difficulty);
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
-	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_STOP,
-		ACTION_FIRE_STRAIGHT,
-		ACTION_FIRE_HIGH_ARCH,
-		ACTION_FIRE_ARCH
-	};
-
-	void PickAction(const int *weights, int count, const Action *actions);
-	void StartAction(Action action);
-	void UpdateAction();
-	void FireArrow(float angleDeg);
 	void InitializeOne(EnemyDifficulty difficulty);
-
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
-	int m_shotsLeft = 0;
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
 
 	/* EnemyObj_SkeletonArcher.cs line 14. */
 	float m_fireDelay = 0.5f;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	void AngleArcher(float angle);
 };
 
 } // namespace RogueCastle

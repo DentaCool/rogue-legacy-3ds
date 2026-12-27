@@ -1,5 +1,9 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Ninja.cs. */
 #include "EnemyObj_Ninja.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -16,11 +20,6 @@ namespace RogueCastle
 using namespace DS2DEngine;
 
 static const float PI = 3.14159265358979323846f;
-
-static float RandRange(float a, float b)
-{
-	return a + (b - a) * ((float) rand() / (float) RAND_MAX);
-}
 
 EnemyObj_Ninja::EnemyObj_Ninja(PlayerObj *target, EnemyDifficulty difficulty)
 	: EnemyObj("EnemyNinjaIdle_Character", target, difficulty)
@@ -155,286 +154,174 @@ void EnemyObj_Ninja::InitializeOne(EnemyDifficulty difficulty)
 
 void EnemyObj_Ninja::InitializeEV()
 {
-	m_cooldownWeights[0] = 50; m_cooldownWeights[1] = 50; m_cooldownWeights[2] = 0;
 	InitializeOne(DifficultyType);
 }
 
-void EnemyObj_Ninja::ThrowShuriken(float angleOffsetDeg)
+bool EnemyObj_Ninja::InitializeLogic()
 {
-	/* ProjectileManager.cs line 75: aim at the target plus the offset,
-	 * from the SourceAnchor (15, 0). */
-	float angle = atan2f(m_target->Y() - Y(), m_target->X() - X()) * 180.0f / PI;
-	if (Flip() == SpriteEffects::FlipHorizontally)
-		angle -= angleOffsetDeg;
-	else
-		angle += angleOffsetDeg;
-	float rad = angle * PI / 180.0f;
-	m_levelScreen->FireProjectile("ShurikenProjectile1_Sprite",
-	                              Position() + Vector2(15, 0), Vector2(cosf(rad), sinf(rad)),
-	                              ProjectileSpeed, (int) ProjectileDamage,
-	                              ProjectileScale, false, this, 0, true);   /* CollidesWithTerrain (the C# ProjectileData) */
-}
-
-TerrainObj *EnemyObj_Ninja::FindClosestCeiling()
-{
-	/* EnemyObj_Ninja.cs line 397: the closest terrain above with
-	 * CollidesBottom. */
-	if (m_levelScreen == nullptr || m_levelScreen->CurrentRoom() == nullptr)
-		return nullptr;
-	int closestDistance = 100000000;
-	TerrainObj *closestObj = nullptr;
-	Rectangle test(Bounds().X, Bounds().Y - 2000, Bounds().Width, Bounds().Height + 2000);
-	for (TerrainObj *terrain : m_levelScreen->CurrentRoom()->TerrainObjList())
-	{
-		if (!terrain->CollidesBottom() || terrain->Rotation() != 0)
-			continue;
-		if (!CollisionMath::Intersects(terrain->Bounds(), test))
-			continue;
-		int distance = 100000000;
-		if (terrain->TerrainBounds().Bottom() < TerrainBounds().Top())
-			distance = TerrainBounds().Top() - terrain->Bounds().Bottom();
-		if (distance < closestDistance)
-		{
-			closestDistance = distance;
-			closestObj = terrain;
-		}
-	}
-	return closestObj;
-}
-
-void EnemyObj_Ninja::PickAction(const int *weights, int count, const Action *actions)
-{
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
-	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
-	}
-	StartAction(actions[count - 1]);
-}
-
-void EnemyObj_Ninja::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_WALK_TOWARDS:
-	case ACTION_WALK_AWAY:
-		/* walkTowardsLS/walkAwayLS (lines 155, 160). */
-		ChangeSprite("EnemyNinjaRun_Character");
-		PlayAnimation(true);
-		HeadingX(m_target->X() >= X() ? (action == ACTION_WALK_TOWARDS ? 1 : -1)
-		                               : (action == ACTION_WALK_TOWARDS ? -1 : 1));
-		CurrentSpeed(Speed);
-		m_actionTimer = RandRange(0.25f, 0.85f);
-		break;
-	case ACTION_WALK_STOP:
-		/* walkStopLS (line 165): idle, animation stopped. */
-		ChangeSprite("EnemyNinjaIdle_Character");
-		StopAnimation();
-		CurrentSpeed(0);
-		m_actionTimer = RandRange(0.25f, 0.85f);
-		break;
-	case ACTION_THROW:
-		/* basicThrowShurikenLS (line 183): a pause, the throw frames,
-		 * the shuriken, the recovery. */
-		CurrentSpeed(0);
-		ChangeSprite("EnemyNinjaIdle_Character");
-		PlayAnimation(true);
-		m_actionTimer = PauseBeforeProjectile;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Ninja::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_THROW:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			/* The fan per difficulty (lines 192, 203, 214). */
-			Audio::PlaySound("Ninja_ThrowStar_01", "Ninja_ThrowStar_02", "Ninja_ThrowStar_03");   /* EnemyObj_Ninja.cs line 196 */
-			ChangeSprite("EnemyNinjaThrow_Character");
-			PlayAnimation(1, 3, false);
-			switch (DifficultyType)
-			{
-			case EXPERT:
-				ThrowShuriken(0); ThrowShuriken(-5); ThrowShuriken(5);
-				ThrowShuriken(-25); ThrowShuriken(25);
-				break;
-			case ADVANCED:
-				ThrowShuriken(0); ThrowShuriken(-10); ThrowShuriken(10);
-				break;
-			default:
-				ThrowShuriken(0);
-				break;
-			}
-			PlayAnimation(4, 5, false);
-			m_actionPhase = 1;
-			m_actionTimer = PauseAfterProjectile;
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0 && !IsAnimating())
-			m_actionPhase = 2;
-		break;
-	case ACTION_TELEPORT:
-		/* teleportAttackLS (line 275): gone, then above the player. */
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			if (m_closestCeiling != nullptr)
-			{
-				/* CreateSmoke (line 511): reappear on the ceiling, at
-				 * the player's x. */
-				UpdateCollisionBoxes();
-				Y(m_closestCeiling->TerrainBounds().Bottom() + (Y() - TerrainBounds().Top()));
-				X(m_target->X());
-				ChangeSprite("EnemyNinjaAttack_Character");
-				PlayAnimation(true);
-				Visible(true);
-				Acceleration(Vector2(0, 0));
-				CurrentSpeed(0);
-			}
-			else
-				Visible(true);
-			m_actionPhase = 1;
-			m_actionTimer = 0.15f;
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0)
-		{
-			IsWeightedFlag = true;
-			IsCollidableFlag = true;
-			m_actionPhase = 2;
-			m_actionTimer = 0.15f;
-		}
-		else if (m_actionPhase == 2 && m_actionTimer <= 0)
-		{
-			ChangeSprite("EnemyNinjaIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 3;
-		}
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Ninja::UpdateEnemy(GameTime *gameTime)
-{
-	(void) gameTime;
-	/* Line 352: the ninja never leaves through the room's top. */
-	if (m_levelScreen != nullptr && m_levelScreen->CurrentRoom() != nullptr
-	    && Y() < m_levelScreen->CurrentRoom()->Y())
-		Y(m_levelScreen->CurrentRoom()->Y());
-	UpdateAction();
+	LogicSet walkTowardsLS(this);
+	walkTowardsLS.AddAction(ChangeSpriteLogicAction("EnemyNinjaRun_Character", true, true));
+	walkTowardsLS.AddAction(PlayAnimationLogicAction(true));
+	walkTowardsLS.AddAction(MoveLogicAction(m_target, true));
+	walkTowardsLS.AddAction(DelayLogicAction(0.25f, 0.85f));
+	LogicSet walkAwayLS(this);
+	walkAwayLS.AddAction(ChangeSpriteLogicAction("EnemyNinjaRun_Character", true, true));
+	walkAwayLS.AddAction(PlayAnimationLogicAction(true));
+	walkAwayLS.AddAction(MoveLogicAction(m_target, false));
+	walkAwayLS.AddAction(DelayLogicAction(0.25f, 0.85f));
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(ChangeSpriteLogicAction("EnemyNinjaIdle_Character", true, true));
+	walkStopLS.AddAction(StopAnimationLogicAction());
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(0.25f, 0.85f));
+	ProjectileData projData(this);
+	projData.SpriteName = "ShurikenProjectile1_Sprite";
+	projData.SourceAnchor = Vector2(15,0);
+	projData.Target = m_target;
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.RotationSpeed = 20;
+	projData.Damage = Damage;
+	projData.CollidesWithTerrain = true;
+	projData.Scale = ProjectileScale;
+	LogicSet basicThrowShurikenLS(this);
+	basicThrowShurikenLS.AddAction(MoveLogicAction(m_target, true, 0));
+	basicThrowShurikenLS.AddAction(ChangeSpriteLogicAction("EnemyNinjaIdle_Character", true, true));
+	basicThrowShurikenLS.AddAction(DelayLogicAction(PauseBeforeProjectile));
+	basicThrowShurikenLS.AddAction(ChangeSpriteLogicAction("EnemyNinjaThrow_Character", false, false));
+	basicThrowShurikenLS.AddAction(PlayAnimationLogicAction(1, 3, false));
+	basicThrowShurikenLS.AddAction(Play3DSoundLogicAction({ "Ninja_ThrowStar_01", "Ninja_ThrowStar_02", "Ninja_ThrowStar_03" }));
+	basicThrowShurikenLS.AddAction(FireProjectileLogicAction(projData));
+	basicThrowShurikenLS.AddAction(PlayAnimationLogicAction(4, 5, false));
+	basicThrowShurikenLS.AddAction(DelayLogicAction(PauseAfterProjectile));
+	basicThrowShurikenLS.Tag = LogicSetType_ATTACK;
+	LogicSet advancedThrowShurikenLS(this);
+	advancedThrowShurikenLS.AddAction(MoveLogicAction(m_target, true, 0));
+	advancedThrowShurikenLS.AddAction(ChangeSpriteLogicAction("EnemyNinjaIdle_Character", true, true));
+	advancedThrowShurikenLS.AddAction(DelayLogicAction(PauseBeforeProjectile));
+	advancedThrowShurikenLS.AddAction(ChangeSpriteLogicAction("EnemyNinjaThrow_Character", false, false));
+	advancedThrowShurikenLS.AddAction(PlayAnimationLogicAction(1, 3, false));
+	advancedThrowShurikenLS.AddAction(Play3DSoundLogicAction({ "Ninja_ThrowStar_01", "Ninja_ThrowStar_02", "Ninja_ThrowStar_03" }));
+	advancedThrowShurikenLS.AddAction(FireProjectileLogicAction(projData));
+	projData.AngleOffset = -10;
+	advancedThrowShurikenLS.AddAction(FireProjectileLogicAction(projData));
+	projData.AngleOffset = 10;
+	advancedThrowShurikenLS.AddAction(FireProjectileLogicAction(projData));
+	advancedThrowShurikenLS.AddAction(PlayAnimationLogicAction(4, 5, false));
+	advancedThrowShurikenLS.AddAction(DelayLogicAction(PauseAfterProjectile));
+	advancedThrowShurikenLS.Tag = LogicSetType_ATTACK;
+	LogicSet expertThrowShurikenLS(this);
+	expertThrowShurikenLS.AddAction(MoveLogicAction(m_target, true, 0));
+	expertThrowShurikenLS.AddAction(ChangeSpriteLogicAction("EnemyNinjaIdle_Character", true, true));
+	expertThrowShurikenLS.AddAction(DelayLogicAction(PauseBeforeProjectile));
+	expertThrowShurikenLS.AddAction(ChangeSpriteLogicAction("EnemyNinjaThrow_Character", false, false));
+	expertThrowShurikenLS.AddAction(PlayAnimationLogicAction(1, 3, false));
+	expertThrowShurikenLS.AddAction(Play3DSoundLogicAction({ "Ninja_ThrowStar_01", "Ninja_ThrowStar_02", "Ninja_ThrowStar_03" }));
+	projData.AngleOffset = 0;
+	expertThrowShurikenLS.AddAction(FireProjectileLogicAction(projData));
+	projData.AngleOffset = -5;
+	expertThrowShurikenLS.AddAction(FireProjectileLogicAction(projData));
+	projData.AngleOffset = 5;
+	expertThrowShurikenLS.AddAction(FireProjectileLogicAction(projData));
+	projData.AngleOffset = -25;
+	expertThrowShurikenLS.AddAction(FireProjectileLogicAction(projData));
+	projData.AngleOffset = 25;
+	expertThrowShurikenLS.AddAction(FireProjectileLogicAction(projData));
+	expertThrowShurikenLS.AddAction(PlayAnimationLogicAction(4, 5, false));
+	expertThrowShurikenLS.AddAction(DelayLogicAction(PauseAfterProjectile));
+	expertThrowShurikenLS.Tag = LogicSetType_ATTACK;
+	/* The teleport on a hit never happens in the shipped game: it needs
+	 * m_closestCeiling, only set inside that very branch (line 439) */
+	m_generalBasicLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, basicThrowShurikenLS);
+	m_generalAdvancedLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, advancedThrowShurikenLS);
+	m_generalExpertLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS, expertThrowShurikenLS);
+	m_generalCooldownLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalCooldownLB });
+	SetCooldownLogicBlock(m_generalCooldownLB, 50, 50, 0);
+	return true;
 }
 
 void EnemyObj_Ninja::RunBasicLogic()
 {
-	/* EnemyObj_Ninja.cs line 283.
-	 * walkTowardsLS, walkAwayLS, walkStopLS, throwShurikenLS. */
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP, ACTION_THROW };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
-	{
-		static const int w[] = { 40, 30, 0, 30 };
-		PickAction(w, 4, acts);
+		RunLogicBlock(true, m_generalBasicLB, 40, 30, 0, 30);
 		break;
-	}
 	case STATE_ENGAGE:
-	{
-		static const int w[] = { 65, 35, 0, 0 };
-		PickAction(w, 4, acts);
+		RunLogicBlock(true, m_generalBasicLB, 65, 35, 0, 0);
 		break;
-	}
-	default: /* WANDER */
-	{
-		static const int w[] = { 50, 50, 0, 0 };
-		PickAction(w, 4, acts);
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 50, 50, 0, 0);
 		break;
-	}
+	default:
+		break;
 	}
 }
 
 void EnemyObj_Ninja::RunAdvancedLogic()
 {
-	RunBasicLogic();
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalAdvancedLB, 40, 30, 0, 30);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalAdvancedLB, 65, 35, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalAdvancedLB, 50, 50, 0, 0);
+		break;
+	default:
+		break;
+	}
 }
 
 void EnemyObj_Ninja::RunExpertLogic()
 {
-	RunBasicLogic();
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalExpertLB, 40, 30, 0, 30);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalExpertLB, 65, 35, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalExpertLB, 50, 50, 0, 0);
+		break;
+	default:
+		break;
+	}
 }
 
-void EnemyObj_Ninja::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)
+void EnemyObj_Ninja::RunMinibossLogic()
 {
-	/* EnemyObj_Ninja.cs line 363: a chance to teleport to the ceiling
-	 * instead of taking the hit. */
-	/* In the shipped game the teleport never happens: it needs
-	 * m_closestCeiling, which is only set inside that very branch
-	 * (EnemyObj_Ninja.cs line 439). Kept off to match. */
-	if (false && m_target != nullptr && m_target->CurrentHealth > 0 && m_action != ACTION_TELEPORT
-	    && (float) rand() / (float) RAND_MAX <= ChanceToTeleport)
+	switch (State)
 	{
-		TerrainObj *ceiling = FindClosestCeiling();
-		if (ceiling != nullptr)
-		{
-			int distance = TerrainBounds().Top() - ceiling->TerrainBounds().Bottom();
-			if (distance > 150 && distance < 700)
-			{
-				m_closestCeiling = ceiling;
-				/* CreateLog (line 491): gone (the log decoy and the
-				 * smoke are not ported). */
-				Audio::PlaySound("Ninja_Teleport");   /* EnemyObj_Ninja.cs line 503 */
-				Visible(false);
-				IsCollidableFlag = false;
-				IsWeightedFlag = false;
-				m_action = ACTION_TELEPORT;
-				m_actionActive = true;
-				m_actionPhase = 0;
-				m_actionTimer = TeleportDelay;
-				m_endPhase = 3;
-			}
-		}
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 40, 30, 0, 30);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 65, 35, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 50, 50, 0, 0);
+		break;
+	default:
+		break;
 	}
-	EnemyObj::HitEnemy(damage, collisionPt, isPlayer);
 }
 
-void EnemyObj_Ninja::ResetState()
+void EnemyObj_Ninja::UpdateEnemy(GameTime *)
 {
-	/* The teleport never survives a room transition. */
-	if (m_action == ACTION_TELEPORT)
-	{
-		Visible(true);
-		IsCollidableFlag = true;
-		IsWeightedFlag = true;
-	}
-	m_closestCeiling = nullptr;
-	m_action = ACTION_NONE;
-	EnemyObj::ResetState();
+	/* Line 352: the ninja never leaves through the room's top. */
+	if (Y() < m_levelScreen->CurrentRoom()->Y())
+		Y(m_levelScreen->CurrentRoom()->Y());
 }
 
 } // namespace RogueCastle
-
-void RogueCastle::EnemyObj_Ninja::StartCooldownMove(int move)
-{
-	static const Action moves[3] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP };
-	StartAction(moves[move]);
-}

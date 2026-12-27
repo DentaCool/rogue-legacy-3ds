@@ -37,6 +37,12 @@ float CollisionBox::AbsRotation() const
 	return m_parentObj->Rotation() + InternalRotation();
 }
 
+bool CollisionBox::Intersects(const CollisionBox &a, const CollisionBox &b)
+{
+	const Rectangle ra = a.AbsRect(), rb = b.AbsRect();
+	return ra.X < rb.X + rb.Width && rb.X < ra.X + ra.Width && ra.Y < rb.Y + rb.Height && rb.Y < ra.Y + ra.Height;
+}
+
 int CollisionBox::AbsX() const
 {
 	return X() + (int) m_parentObj->AbsX();

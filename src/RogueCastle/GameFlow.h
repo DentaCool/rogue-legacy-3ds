@@ -8,6 +8,7 @@
 // after a short pause, once the death lands.
 #pragma once
 
+#include "../Text/Font.h"
 #include "HUD/PlayerHUD.h"
 #include "Lineage/Lineage.h"
 #include "Save/SaveGame.h"
@@ -15,7 +16,9 @@
 #include "Screens/MapScreen.h"
 #include "Screens/GetItemScreen.h"
 #include "Screens/CreditsScreen.h"
+#include "Screens/DiaryEntryScreen.h"
 #include "Screens/PauseScreen.h"
+#include "Screens/CheatScreen.h"
 #include "Screens/TitleScreen.h"
 #include "Screens/GameOverScreen.h"
 #include "Rooms/EndingRoom.h"
@@ -43,12 +46,14 @@ namespace RogueCastle
 		bool Init(const char *assetsDir, const char *savePath);
 		// One 60 Hz step; buttons = BTN_* held
 		void Update(uint32_t buttons, double dt);
+		void DrawFps(uint32_t *frame);
 		void Draw(uint32_t *frame, double drawElapsed);
 		/* Dev/test: F12 dumps the game state to a file (the console bug
 		 * reports) */
 		void DebugDump(const char *path);
 
 		void OnPlayerDeath();
+		void OpenBossSlain(EnemyObj *boss);
 		// The last boss is dead: credits, then New Game+ (EnemyObj_LastBoss.SetPlayerData)
 		void OnCastleBeaten();
 		void AddFamilyNode(bool beatenABoss);
@@ -82,7 +87,12 @@ namespace RogueCastle
 		CreditsScreen m_credits;
 		bool m_getItemOpen = false;   /* a chest reward on screen */
 		PauseScreen m_pause;
+		CheatScreen m_cheats;     /* X in the pause */
+		bool m_cheatsOpen = false;
+		float m_front3D = 1;   /* gfx_3d_front, gliding */
 		TitleScreen m_title;
+		GameOverScreen::HeroLook LookOf(class PlayerObj *p);
+		void OpenDeathDefied();
 		GameOverScreen m_gameOver;
 		StartingRoom m_court;   /* the courtyard: rooms[0] of the castle */
 		EquipmentScreen m_smith{ EquipmentScreen::Mode::Blacksmith };
@@ -90,6 +100,7 @@ namespace RogueCastle
 		EquipmentScreen *m_shop = nullptr;
 		DialogueScreen m_dialogue;   /* over the castle while open */
 		bool m_architectAsking = false;
+		EquipmentScreen *m_shopAfterTalk = nullptr;   // the talk before the first visit
 		int m_specialItemRoom = -1;   /* the open dialogue ends on the take-item choice */
 		int m_chestGameAsking = -1;   /* the elf's chest game offer */
 		int m_carnivalAsking = -1;   /* the shooting gallery offer */
@@ -98,20 +109,30 @@ namespace RogueCastle
 		bool m_donationAsking = false;   // the donation box's offer is open (BuffPlayer on Yes)
 		OptionsScreen m_options;          /* SELECT in the pause and on the title */
 		bool m_optionsOpen = false, m_quit = false;
+		DiaryEntryScreen m_journal;
+		Text::Font m_font2;                  /* the second screen's texts */
 		std::vector<uint32_t> m_lastFrame;   /* the castle frame while dying */
 		bool m_paused = false;    /* Start in the castle */
 		ProceduralLevelScreen *m_level = nullptr;
 		State m_state = State::Lineage;
 		uint32_t m_previous = 0;
-		double m_deathTimer = 0;   /* the pause after the hero dies */
 
 		void StartCastle();
 		void OpenTitle();
+		void ApplyTraitBody(PlayerObj *player);
+		bool BackupSave();
+		void UpdateCheats(uint32_t buttons, uint32_t pressed, double dt);
 		void DrawState(uint32_t *frame, double drawElapsed);
 		void LeaveTitle();
 		bool InCourtyard() const;
 		void UpdateMusic();
 		int MaxWeight() const;
 		void Save(bool vitals = true);
+		void OpenShop(EquipmentScreen *shop);
+		void PayToll();
+		void CompleteArchitect();
+		// Dev/test: RL_SCRIPT (DevScript.cpp)
+		void RunScript(uint32_t &buttons, double dt);
+		void ScriptShot(const uint32_t *frame);
 	};
 }

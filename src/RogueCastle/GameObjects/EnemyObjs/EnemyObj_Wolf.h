@@ -20,40 +20,27 @@ public:
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
 	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_WALK,
-		ACTION_STOP,
-		ACTION_POUNCE,
-		ACTION_HIT
-	};
-
-	void StartAction(Action action);
-	void UpdateAction();
 	void InitializeOne(EnemyDifficulty difficulty);
 
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
 	bool Chasing = false;   /* C# property (walkTowardsLS sets it) */
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
 
 	/* EnemyObj_Wolf.cs lines 17, 18, 21. */
 	float PounceDelay = 0.3f;
 	float PounceLandDelay = 0.5f;
 	float m_startDelay = 1;
 	float m_startDelayCounter = 0;
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalCooldownLB;
+	LogicBlock m_wolfHitLB;
 };
 
 } // namespace RogueCastle

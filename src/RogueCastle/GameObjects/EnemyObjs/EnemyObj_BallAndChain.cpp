@@ -1,5 +1,9 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_BallAndChain.cs. */
 #include "EnemyObj_BallAndChain.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
 #include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
@@ -14,11 +18,6 @@ namespace RogueCastle
 using namespace DS2DEngine;
 
 static const float PI = 3.14159265358979323846f;
-
-static float RandRange(float a, float b)
-{
-	return a + (b - a) * ((float) rand() / (float) RAND_MAX);
-}
 
 /* CDGMath.GetCirclePosition (CDGMath.cs line 196): degrees. */
 static Vector2 GetCirclePosition(float angle, float distance, Vector2 centre)
@@ -40,6 +39,15 @@ EnemyObj_BallAndChain::~EnemyObj_BallAndChain()
 
 /* The difficulty blocks of InitializeEV only differ by their EV names
  * (EnemyObj_BallAndChain.cs line 29), so they collapse into one. */
+/* TintablePart = _objectList[3] (line 325), and part 1 takes its colour
+ * (line 198) */
+void EnemyObj_BallAndChain::TintArmour(Color colour)
+{
+	if (NumChildren() < 4) return;
+	GetChildAt(3)->TextureColor(colour);
+	GetChildAt(1)->TextureColor(colour);
+}
+
 void EnemyObj_BallAndChain::InitializeOne(EnemyDifficulty difficulty)
 {
 	switch (difficulty)
@@ -65,7 +73,7 @@ void EnemyObj_BallAndChain::InitializeOne(EnemyDifficulty difficulty)
 		Scale(Vector2(EnemyEV::BallAndChain_Miniboss_Scale.X, EnemyEV::BallAndChain_Miniboss_Scale.Y));
 		ProjectileScale = Vector2(EnemyEV::BallAndChain_Miniboss_ProjectileScale.X, EnemyEV::BallAndChain_Miniboss_ProjectileScale.Y);
 		if (NumChildren() > 0)
-			GetChildAt(0)->TextureColor(Color(EnemyEV::BallAndChain_Miniboss_Tint.R, EnemyEV::BallAndChain_Miniboss_Tint.G, EnemyEV::BallAndChain_Miniboss_Tint.B));
+			TintArmour(Color(EnemyEV::BallAndChain_Miniboss_Tint.R, EnemyEV::BallAndChain_Miniboss_Tint.G, EnemyEV::BallAndChain_Miniboss_Tint.B));
 		MeleeRadius = EnemyEV::BallAndChain_Miniboss_MeleeRadius;
 		ProjectileRadius = EnemyEV::BallAndChain_Miniboss_ProjectileRadius;
 		EngageRadius = EnemyEV::BallAndChain_Miniboss_EngageRadius;
@@ -93,7 +101,7 @@ void EnemyObj_BallAndChain::InitializeOne(EnemyDifficulty difficulty)
 		Scale(Vector2(EnemyEV::BallAndChain_Expert_Scale.X, EnemyEV::BallAndChain_Expert_Scale.Y));
 		ProjectileScale = Vector2(EnemyEV::BallAndChain_Expert_ProjectileScale.X, EnemyEV::BallAndChain_Expert_ProjectileScale.Y);
 		if (NumChildren() > 0)
-			GetChildAt(0)->TextureColor(Color(EnemyEV::BallAndChain_Expert_Tint.R, EnemyEV::BallAndChain_Expert_Tint.G, EnemyEV::BallAndChain_Expert_Tint.B));
+			TintArmour(Color(EnemyEV::BallAndChain_Expert_Tint.R, EnemyEV::BallAndChain_Expert_Tint.G, EnemyEV::BallAndChain_Expert_Tint.B));
 		MeleeRadius = EnemyEV::BallAndChain_Expert_MeleeRadius;
 		ProjectileRadius = EnemyEV::BallAndChain_Expert_ProjectileRadius;
 		EngageRadius = EnemyEV::BallAndChain_Expert_EngageRadius;
@@ -122,7 +130,7 @@ void EnemyObj_BallAndChain::InitializeOne(EnemyDifficulty difficulty)
 		Scale(Vector2(EnemyEV::BallAndChain_Advanced_Scale.X, EnemyEV::BallAndChain_Advanced_Scale.Y));
 		ProjectileScale = Vector2(EnemyEV::BallAndChain_Advanced_ProjectileScale.X, EnemyEV::BallAndChain_Advanced_ProjectileScale.Y);
 		if (NumChildren() > 0)
-			GetChildAt(0)->TextureColor(Color(EnemyEV::BallAndChain_Advanced_Tint.R, EnemyEV::BallAndChain_Advanced_Tint.G, EnemyEV::BallAndChain_Advanced_Tint.B));
+			TintArmour(Color(EnemyEV::BallAndChain_Advanced_Tint.R, EnemyEV::BallAndChain_Advanced_Tint.G, EnemyEV::BallAndChain_Advanced_Tint.B));
 		MeleeRadius = EnemyEV::BallAndChain_Advanced_MeleeRadius;
 		ProjectileRadius = EnemyEV::BallAndChain_Advanced_ProjectileRadius;
 		EngageRadius = EnemyEV::BallAndChain_Advanced_EngageRadius;
@@ -152,7 +160,7 @@ void EnemyObj_BallAndChain::InitializeOne(EnemyDifficulty difficulty)
 		Scale(Vector2(EnemyEV::BallAndChain_Basic_Scale.X, EnemyEV::BallAndChain_Basic_Scale.Y));
 		ProjectileScale = Vector2(EnemyEV::BallAndChain_Basic_ProjectileScale.X, EnemyEV::BallAndChain_Basic_ProjectileScale.Y);
 		if (NumChildren() > 0)
-			GetChildAt(0)->TextureColor(Color(EnemyEV::BallAndChain_Basic_Tint.R, EnemyEV::BallAndChain_Basic_Tint.G, EnemyEV::BallAndChain_Basic_Tint.B));
+			TintArmour(Color(EnemyEV::BallAndChain_Basic_Tint.R, EnemyEV::BallAndChain_Basic_Tint.G, EnemyEV::BallAndChain_Basic_Tint.B));
 		MeleeRadius = EnemyEV::BallAndChain_Basic_MeleeRadius;
 		ProjectileRadius = EnemyEV::BallAndChain_Basic_ProjectileRadius;
 		EngageRadius = EnemyEV::BallAndChain_Basic_EngageRadius;
@@ -164,61 +172,18 @@ void EnemyObj_BallAndChain::InitializeOne(EnemyDifficulty difficulty)
 
 void EnemyObj_BallAndChain::InitializeEV()
 {
-	m_cooldownWeights[0] = 40; m_cooldownWeights[1] = 40; m_cooldownWeights[2] = 20;
 	InitializeOne(DifficultyType);
 	/* The balls are created lazily in UpdateEnemy: the level screen is
 	 * attached to the enemy after Initialize. */
 }
 
-void EnemyObj_BallAndChain::PickAction(const int *weights, int count, const Action *actions)
-{
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
-	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
-	}
-	StartAction(actions[count - 1]);
-}
-
-void EnemyObj_BallAndChain::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_WALK_TOWARDS:
-	case ACTION_WALK_AWAY:
-		/* walkTowardsLS/walkAwayLS (lines 163, 167). */
-		HeadingX(m_target->X() >= X() ? (action == ACTION_WALK_TOWARDS ? 1 : -1)
-		                               : (action == ACTION_WALK_TOWARDS ? -1 : 1));
-		CurrentSpeed(Speed);
-		if (!IsAnimating())
-			PlayAnimation(true);
-		m_actionTimer = RandRange(1.25f, 2.75f);
-		break;
-	case ACTION_WALK_STOP:
-		/* walkStopLS (line 171). */
-		StopAnimation();
-		CurrentSpeed(0);
-		m_actionTimer = RandRange(1.0f, 1.5f);
-		break;
-	default:
-		break;
-	}
-}
-
 void EnemyObj_BallAndChain::UpdateEnemy(GameTime *gameTime)
 {
+	if (SpriteName() == "EnemyFlailKnight_Character")
+	{
+		FrameSound(0, 1, "KnightWalk1", "KnightWalk2");
+		FrameSound(1, 6, "KnightWalk1", "KnightWalk2");
+	}
 	/* The level screen may have freed the balls (room transition):
 	 * drop them before touching; the lazy creation rebuilds them. */
 	if (m_ball != nullptr && !m_ball->IsAlive)
@@ -263,29 +228,32 @@ void EnemyObj_BallAndChain::UpdateEnemy(GameTime *gameTime)
 			                                   -m_actualChainRadius / 2, centre));
 	}
 	m_ballAngle += ChainSpeed * 60 * elapsed;
+	if (!IsAnimating() && CurrentSpeed() != 0)
+		PlayAnimation(true);
 }
 
-void EnemyObj_BallAndChain::RunBasicLogic()
+void EnemyObj_BallAndChain::DrawChain(DS2DEngine::Camera2D *camera, float angle, float length, int links)
 {
-	/* EnemyObj_BallAndChain.cs line 204. */
-	static const Action acts[] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP };
-	switch (State)
+	/* Line 335: the links stand evenly from the knight's head to the ball */
+	const float step = length / 10;   /* m_chainLinkDistance: radius / m_numChainLinks */
+	for (int i = 0; i < links; i++)
 	{
-	case STATE_MELEE_ENGAGE:
-	case STATE_PROJECTILE_ENGAGE:
-	case STATE_ENGAGE:
+		m_chain.Position(GetCirclePosition(angle, step * i, Vector2(X(), (float) Bounds().Top())));
+		m_chain.Draw(camera);
+	}
+}
+
+void EnemyObj_BallAndChain::Draw(DS2DEngine::Camera2D *camera)
+{
+	if (!IsKilled && Visible())
 	{
-		static const int w[] = { 60, 20, 20 };
-		PickAction(w, 3, acts);
-		break;
+		if (m_ball != nullptr && m_ball->Visible())
+			DrawChain(camera, m_ballAngle, m_actualChainRadius, 10);
+		if (m_ball2 != nullptr && m_ball2->Visible())
+			DrawChain(camera, (DifficultyType == EXPERT ? -m_ballAngle : m_ballAngle) * ChainSpeed2Modifier,
+			          DifficultyType == EXPERT ? -m_actualChainRadius : m_actualChainRadius, 5);
 	}
-	default: /* WANDER */
-	{
-		static const int w[] = { 0, 0, 100 };
-		PickAction(w, 3, acts);
-		break;
-	}
-	}
+	EnemyObj::Draw(camera);
 }
 
 void EnemyObj_BallAndChain::ResetState()
@@ -294,16 +262,12 @@ void EnemyObj_BallAndChain::ResetState()
 	 * the pointers first, then let the level screen free them. */
 	if (m_ball != nullptr)
 	{
-		m_ball->IsKilled = true;
-		m_ball->Visible(false);
-		m_ball->IsCollidableFlag = false;
+		m_ball->Release();
 		m_ball = nullptr;
 	}
 	if (m_ball2 != nullptr)
 	{
-		m_ball2->IsKilled = true;
-		m_ball2->Visible(false);
-		m_ball2->IsCollidableFlag = false;
+		m_ball2->Release();
 		m_ball2 = nullptr;
 	}
 	/* Line 463: the chain grows again from nothing. */
@@ -330,9 +294,7 @@ void EnemyObj_BallAndChain::Kill(bool giveXP)
 		ProjectileObj *&ball = i == 0 ? m_ball : m_ball2;
 		if (ball == nullptr) continue;
 		Vector2 at = ball->Position();
-		ball->IsKilled = true;
-		ball->Visible(false);
-		ball->IsCollidableFlag = false;
+		ball->Release();
 		ball = nullptr;
 		if (m_levelScreen == nullptr || IsHallucination()) continue;
 		EnemyObj *spike = m_levelScreen->AddEnemyToCurrentRoom(EnemyType::BouncySpike, at, names[DifficultyType]);
@@ -348,10 +310,87 @@ void EnemyObj_BallAndChain::Kill(bool giveXP)
 	EnemyObj::Kill(giveXP);
 }
 
-} // namespace RogueCastle
-
-void RogueCastle::EnemyObj_BallAndChain::StartCooldownMove(int move)
+bool EnemyObj_BallAndChain::InitializeLogic()
 {
-	static const Action moves[3] = { ACTION_WALK_TOWARDS, ACTION_WALK_AWAY, ACTION_WALK_STOP };
-	StartAction(moves[move]);
+	LogicSet walkTowardsLS(this);
+	walkTowardsLS.AddAction(MoveLogicAction(m_target, true));
+	walkTowardsLS.AddAction(DelayLogicAction(1.25f, 2.75f));
+	LogicSet walkAwayLS(this);
+	walkAwayLS.AddAction(MoveLogicAction(m_target, false));
+	walkAwayLS.AddAction(DelayLogicAction(1.25f, 2.75f));
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(StopAnimationLogicAction());
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(1.0f, 1.5f));
+	m_generalBasicLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS);
+	m_generalCooldownLB.AddLogicSet(walkTowardsLS, walkAwayLS, walkStopLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalCooldownLB });
+	SetCooldownLogicBlock(m_generalCooldownLB, 40, 40, 20);
+	return true;
 }
+
+void EnemyObj_BallAndChain::RunBasicLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 60, 20, 20);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_BallAndChain::RunAdvancedLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 60, 20, 20);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_BallAndChain::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 60, 20, 20);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_BallAndChain::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		break;
+	}
+}
+
+} // namespace RogueCastle

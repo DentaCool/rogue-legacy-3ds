@@ -55,6 +55,7 @@ public:
 	 * spell projectiles (which use the projectile invincibility counter
 	 * and their own damage) from the sword. */
 	virtual bool IsSpellProjectile() const { return false; }
+	virtual bool IgnoreInvincibleCounter() const { return false; }
 	/* EnergonProjectileObj.CollisionResponse: the hero's box (its type) met
 	 * this shot; true when the shot is sent back at its shooter */
 	virtual bool Reflect(int playerBoxType, bool airAttacking, bool blocking) { (void) playerBoxType; (void) airAttacking; (void) blocking; return false; }
@@ -62,6 +63,12 @@ public:
 	 * shot without a shooter, nullptr when it is not a killer. boss: a
 	 * miniboss or the last boss, "terrassé par" in the original. */
 	virtual const std::string *KillerName(bool &boss) const { (void) boss; return nullptr; }
+	/* HitPlayer: the attacker takes back a part of the damage (its shots:
+	 * whoever fired them) */
+	virtual void ReturnDamage(int damage) { (void) damage; }
+	/* The boss it comes from is already dead: it no longer hurts */
+	virtual bool OfDeadBoss() const { return false; }
+	virtual float CentreX() const { return TerrainBounds().X + TerrainBounds().Width / 2.0f; }
 	/* The SpellType of a spell projectile (0 otherwise), read by the
 	 * enemies for the Barbarian shout knockback. */
 	virtual uint8_t ProjectileSpell() const { return 0; }

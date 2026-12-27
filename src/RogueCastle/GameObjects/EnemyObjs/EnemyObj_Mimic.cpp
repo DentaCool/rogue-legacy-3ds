@@ -1,5 +1,11 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Mimic.cs. */
 #include "EnemyObj_Mimic.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../../Screens/ProceduralLevelScreen.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -14,6 +20,7 @@ EnemyObj_Mimic::EnemyObj_Mimic(PlayerObj *target, EnemyDifficulty difficulty)
 {
 	/* EnemyObj_Mimic.cs line 310 (constructor). */
 	Type = EnemyType::Mimic;
+	OutlineWidth(0);   // line 314
 	LockFlip = true;   /* line 183: it faces where it was placed until provoked */
 }
 
@@ -143,92 +150,122 @@ void EnemyObj_Mimic::InitializeEV()
 	InitializeOne(DifficultyType);
 }
 
-void EnemyObj_Mimic::StartAction(Action action)
+bool EnemyObj_Mimic::InitializeLogic()
 {
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
+	LogicSet basicWarningLS(this);
+	basicWarningLS.AddAction(ChangeSpriteLogicAction("EnemyMimicShake_Character",false, false));
+	basicWarningLS.AddAction(PlayAnimationLogicAction(false));
+	basicWarningLS.AddAction(ChangeSpriteLogicAction("EnemyMimicIdle_Character", true, false));
+	basicWarningLS.AddAction(DelayLogicAction(3));
+	LogicSet jumpTowardsLS(this);
+	jumpTowardsLS.AddAction(GroundCheckLogicAction());
+	jumpTowardsLS.AddAction(LockFaceDirectionLogicAction(false));
+	jumpTowardsLS.AddAction(MoveLogicAction(m_target, true, 0));
+	jumpTowardsLS.AddAction(LockFaceDirectionLogicAction(true));
+	jumpTowardsLS.AddAction(ChangeSpriteLogicAction("EnemyMimicAttack_Character", true, true));
+	jumpTowardsLS.AddAction(MoveDirectionLogicAction());
+	jumpTowardsLS.AddAction(Play3DSoundLogicAction({ "Chest_Open_Large" }));
+	jumpTowardsLS.AddAction(JumpLogicAction());
+	jumpTowardsLS.AddAction(DelayLogicAction(0.3f));
+	jumpTowardsLS.AddAction(GroundCheckLogicAction());
+	m_generalBasicLB.AddLogicSet(basicWarningLS, jumpTowardsLS);
+	AddLogicBlocks({ &m_generalBasicLB });
+	return true;
+}
 
-	switch (action)
+void EnemyObj_Mimic::RunBasicLogic()
+{
+	switch (State)
 	{
-	case ACTION_SHAKE:
-		/* basicWarningLS (line 188): shake, then idle for 3 s. */
-		ChangeSprite("EnemyMimicShake_Character");
-		PlayAnimation(false);
-		m_endPhase = 1;
-		break;
-	case ACTION_JUMP:
-		/* jumpTowardsLS (line 194): face the player, hop at them. */
-		if (!m_isTouchingGround)
-			return;
-		CurrentSpeed(0);
-		HeadingX(m_target->X() >= X() ? 1 : -1);
-		ChangeSprite("EnemyMimicAttack_Character");
-		PlayAnimation(true);
-		CurrentSpeed(Speed);
-		AccelerationY(-JumpHeight);
-		m_actionTimer = 0.3f;   /* the air time before the ground check */
-		m_endPhase = 1;
-		break;
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
 	default:
+		if (!m_isAttacking)
+			RunLogicBlock(false, m_generalBasicLB, 100, 0);
+		else
+			RunLogicBlock(false, m_generalBasicLB, 0, 100);
 		break;
 	}
 }
 
-void EnemyObj_Mimic::UpdateAction()
+void EnemyObj_Mimic::RunAdvancedLogic()
 {
-	switch (m_action)
+	switch (State)
 	{
-	case ACTION_SHAKE:
-		if (m_actionPhase == 0 && !IsAnimating())
-		{
-			ChangeSprite("EnemyMimicIdle_Character");
-			PlayAnimation(false);
-			m_actionPhase = 1;
-			m_actionTimer = 3.0f;
-		}
-		break;
-	case ACTION_JUMP:
-		/* GroundCheckLogicAction: the hop ends on the landing. */
-		if (m_actionPhase == 0 && m_actionTimer <= 0 && m_isTouchingGround)
-			m_actionPhase = 1;
-		break;
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
 	default:
+		if (!m_isAttacking)
+			RunLogicBlock(false, m_generalBasicLB, 100, 0);
+		else
+			RunLogicBlock(false, m_generalBasicLB, 0, 100);
 		break;
 	}
 }
 
-void EnemyObj_Mimic::UpdateEnemy(GameTime *gameTime)
+void EnemyObj_Mimic::RunExpertLogic()
 {
-	(void) gameTime;
-	/* CollisionResponse (line 296): touching the hero wakes it */
-	if (!m_isAttacking && !IsKilled && m_target != nullptr && Bounds().Intersects(m_target->TerrainBounds()))
-		Provoke();
-	UpdateAction();
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		if (!m_isAttacking)
+			RunLogicBlock(false, m_generalBasicLB, 100, 0);
+		else
+			RunLogicBlock(false, m_generalBasicLB, 0, 100);
+		break;
+	}
+}
+
+void EnemyObj_Mimic::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		if (!m_isAttacking)
+			RunLogicBlock(false, m_generalBasicLB, 100, 0);
+		else
+			RunLogicBlock(false, m_generalBasicLB, 0, 100);
+		break;
+	}
 }
 
 void EnemyObj_Mimic::Provoke()
 {
+	if (m_isAttacking) return;
+	StopLogic();
 	m_isAttacking = true;
-	m_actionActive = false;   /* StopLogicBlock */
 	LockFlip = false;
 }
 
 void EnemyObj_Mimic::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)
 {
-	if (!m_isAttacking) Provoke();   /* line 283 */
+	Provoke();   /* line 283 */
 	EnemyObj::HitEnemy(damage, collisionPt, isPlayer);
 }
 
-void EnemyObj_Mimic::RunBasicLogic()
+void EnemyObj_Mimic::CollisionResponse(CollisionBox *thisBox, CollisionBox *otherBox, int collisionResponseType)
 {
-	/* EnemyObj_Mimic.cs line 177: shake as a warning when the player
-	 * lingers, hop at them when they are close. */
-	/* line 220: it only shakes until hit or touched, then hops at the
-	 * hero whatever the distance */
-	if (!m_actionActive)
-		StartAction(m_isAttacking ? ACTION_JUMP : ACTION_SHAKE);
+	/* line 296: touching the hero wakes it */
+	if (otherBox->PhysicsParent() == (IPhysicsObj *) m_target) Provoke();
+	EnemyObj::CollisionResponse(thisBox, otherBox, collisionResponseType);
+}
+
+void EnemyObj_Mimic::UpdateEnemy(GameTime *)
+{
+	if (SpriteName() == "EnemyMimicAttack_Character")
+		FrameSound(0, 1, "Chest_Snap");
 }
 
 } // namespace RogueCastle

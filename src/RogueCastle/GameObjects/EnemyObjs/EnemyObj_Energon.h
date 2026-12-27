@@ -25,11 +25,6 @@ public:
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
-	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
 	/* EnemyObj_Energon.cs lines 12-14. */
@@ -37,35 +32,25 @@ private:
 	static const unsigned char TYPE_SHIELD = 1;
 	static const unsigned char TYPE_DOWNSWORD = 2;
 
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_WALK_TOWARDS,
-		ACTION_WALK_AWAY,
-		ACTION_WALK_STOP,
-		ACTION_FIRE,
-		ACTION_CHANGE_TYPE
-	};
-
-	void PickAction(const int *weights, int count, const Action *actions);
-	void StartAction(Action action);
-	void StartCooldownMove(int move) override;
-	void UpdateAction();
 	void FireProjectile();
 	void SwitchRandomType();
 	void InitializeOne(EnemyDifficulty difficulty);
 
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
 	unsigned char m_currentAttackType = TYPE_SWORD;
 	/* The see-through weapon over the body: the one its shots answer to */
 	DS2DEngine::SpriteObj *m_shield = nullptr;
 	void SwitchType(unsigned char type);
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalMiniBossLB;
+	LogicBlock m_generalCooldownLB;
 };
 
 } // namespace RogueCastle

@@ -1,5 +1,9 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_IceWizard.cs. */
 #include "EnemyObj_IceWizard.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
 #include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
@@ -162,43 +166,220 @@ void EnemyObj_IceWizard::ResetState()
 
 void EnemyObj_IceWizard::InitializeEV()
 {
-	m_cooldownWeights[0] = 100; m_cooldownWeights[1] = 0; m_cooldownWeights[2] = 0;
 	InitializeOne(DifficultyType);
+}
+
+bool EnemyObj_IceWizard::InitializeLogic()
+{
+	LogicSet moveTowardsLS(this);
+	moveTowardsLS.AddAction(ChangeSpriteLogicAction("EnemyWizardIdle_Character", true, true));
+	moveTowardsLS.AddAction(ChaseLogicAction(m_target, Vector2(-255, -175), Vector2(255, -75), true, MoveDuration));
+	LogicSet moveAwayLS(this);
+	moveAwayLS.AddAction(ChangeSpriteLogicAction("EnemyWizardIdle_Character", true, true));
+	moveAwayLS.AddAction(ChaseLogicAction(m_target, false, 1));
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(ChangeSpriteLogicAction("EnemyWizardIdle_Character", true, true));
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(0.5f));
+	LogicSet castSpellLS(this);
+	castSpellLS.AddAction(MoveLogicAction(m_target, true, 0));
+	castSpellLS.AddAction(LockFaceDirectionLogicAction(true));
+	castSpellLS.AddAction(ChangeSpriteLogicAction("EnemyWizardSpell_Character"));
+	castSpellLS.AddAction(PlayAnimationLogicAction("Start", "BeforeSpell"));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { SummonIceball(); }));
+	castSpellLS.AddAction(DelayLogicAction(SpellDelay));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { ShatterIceball(SpellProjectileCount); }));
+	castSpellLS.AddAction(PlayAnimationLogicAction("CastSpell", "End"), Parallel);
+	castSpellLS.AddAction(DelayLogicAction(0.5f));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { ResetIceball(); }));
+	castSpellLS.AddAction(DelayLogicAction(0.5f));
+	castSpellLS.AddAction(LockFaceDirectionLogicAction(false));
+	castSpellLS.Tag = LogicSetType_ATTACK;
+	LogicSet castSpellExpertLS(this);
+	castSpellExpertLS.AddAction(MoveLogicAction(m_target, true, 0));
+	castSpellExpertLS.AddAction(LockFaceDirectionLogicAction(true));
+	castSpellExpertLS.AddAction(ChangeSpriteLogicAction("EnemyWizardSpell_Character"));
+	castSpellExpertLS.AddAction(PlayAnimationLogicAction("Start", "BeforeSpell"));
+	castSpellExpertLS.AddAction(RunFunctionLogicAction([this] { SummonIceball(); }));
+	castSpellExpertLS.AddAction(DelayLogicAction(SpellDelay));
+	castSpellExpertLS.AddAction(RunFunctionLogicAction([this] { ShatterExpertIceball(SpellProjectileCount); }));
+	castSpellExpertLS.AddAction(DelayLogicAction(0.135f));
+	castSpellExpertLS.AddAction(RunFunctionLogicAction([this] { ShatterExpertIceball(SpellProjectileCount); }));
+	castSpellExpertLS.AddAction(DelayLogicAction(0.135f));
+	castSpellExpertLS.AddAction(RunFunctionLogicAction([this] { ShatterExpertIceball(SpellProjectileCount); }));
+	castSpellExpertLS.AddAction(DelayLogicAction(0.135f));
+	castSpellExpertLS.AddAction(RunFunctionLogicAction([this] { ShatterExpertIceball(SpellProjectileCount); }));
+	castSpellExpertLS.AddAction(DelayLogicAction(0.135f));
+	castSpellExpertLS.AddAction(RunFunctionLogicAction([this] { ShatterExpertIceball(SpellProjectileCount); }));
+	castSpellExpertLS.AddAction(DelayLogicAction(0.135f));
+	castSpellExpertLS.AddAction(RunFunctionLogicAction([this] { ShatterExpertIceball(SpellProjectileCount); }));
+	castSpellExpertLS.AddAction(DelayLogicAction(0.135f));
+	castSpellExpertLS.AddAction(RunFunctionLogicAction([this] { ShatterExpertIceball(SpellProjectileCount); }));
+	castSpellExpertLS.AddAction(PlayAnimationLogicAction("CastSpell", "End"), Parallel);
+	castSpellExpertLS.AddAction(DelayLogicAction(0.5f));
+	castSpellExpertLS.AddAction(RunFunctionLogicAction([this] { ResetIceball(); }));
+	castSpellExpertLS.AddAction(DelayLogicAction(0.5f));
+	castSpellExpertLS.AddAction(LockFaceDirectionLogicAction(false));
+	castSpellExpertLS.Tag = LogicSetType_ATTACK;
+	LogicSet teleportLS(this);
+	teleportLS.AddAction(MoveLogicAction(m_target, true, 0));
+	teleportLS.AddAction(LockFaceDirectionLogicAction(true));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / 30.0f); }));
+	teleportLS.AddAction(ChangeSpriteLogicAction("EnemyWizardTeleportOut_Character", false, false));
+	teleportLS.AddAction(PlayAnimationLogicAction("Start", "BeforeTeleport"));
+	teleportLS.AddAction(DelayLogicAction(TeleportDelay));
+	teleportLS.AddAction(PlayAnimationLogicAction("TeleportStart", "End"));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { IsCollidableFlag = false; }));
+	teleportLS.AddAction(DelayLogicAction(TeleportDuration));
+	teleportLS.AddAction(TeleportLogicAction(m_target, Vector2(-400, -400), Vector2(400, 400)));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { IsCollidableFlag = true; }));
+	teleportLS.AddAction(ChangeSpriteLogicAction("EnemyWizardTeleportIn_Character", true, false));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / 10.0f); }));
+	teleportLS.AddAction(LockFaceDirectionLogicAction(false));
+	teleportLS.AddAction(DelayLogicAction(0.5f));
+	m_generalBasicLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS, castSpellLS, teleportLS);
+	m_generalAdvancedLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS, castSpellLS, teleportLS);
+	m_generalExpertLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS, castSpellExpertLS, teleportLS);
+	m_generalCooldownLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalCooldownLB });
+	SetCooldownLogicBlock(m_generalCooldownLB, 100, 0, 0);
+	return true;
+}
+
+void EnemyObj_IceWizard::RunBasicLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 40, 0, 0, 60, 0);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 100, 0, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100, 0, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_IceWizard::RunAdvancedLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 40, 0, 0, 60, 0);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 100, 0, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100, 0, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_IceWizard::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalExpertLB, 40, 0, 0, 60, 0);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalExpertLB, 100, 0, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalExpertLB, 0, 0, 100, 0, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_IceWizard::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+	default:
+		break;
+	}
 }
 
 void EnemyObj_IceWizard::SummonIceball()
 {
-	/* EnemyObj_IceWizard.cs line 393: the held iceball (the growth tween
-	 * is visual only). */
 	ResetIceball();
-	float facing = Flip() == SpriteEffects::FlipHorizontally ? -1.0f : 1.0f;
-	Vector2 offset(m_spellOffset.X * facing, m_spellOffset.Y);
-	m_iceballSummon = new ProjectileObj("WizardIceSpell_Sprite",
-	                                     Position() + offset, Vector2(1, 0), 0,
-	                                     (int) ProjectileDamage, ProjectileScale, false);
-	m_iceballSummon->IsCollidableFlag = false;
-	m_iceballSummon->Source = this;
+	ProjectileData projData(this);
+	projData.SpriteName = "WizardIceSpell_Sprite";
+	projData.SourceAnchor = m_spellOffset;
+	projData.Speed = Vector2(0, 0);
+	projData.IsWeighted = false;
+	projData.Damage = (int) Damage;
+	projData.CollidesWithTerrain = false;
+	projData.DestroysWithEnemy = false;
+	projData.Scale = IceScale;
+	projData.LockPosition = true;
+	Sound({ "Ice_Wizard_Form" });
+	m_iceballSummon = m_levelScreen->FireProjectile(projData);
 	m_iceballSummon->Held = true;
-	m_levelScreen->AddProjectile(m_iceballSummon);
+	m_iceballSummon->Sprite()->PlayAnimation("Start", "Grown");
 }
 
-void EnemyObj_IceWizard::ShatterIceball()
+void EnemyObj_IceWizard::ShatterIceball(int numIceballs)
 {
-	/* ShatterIceball (line 423): shards all around, 360/count apart; the
-	 * Expert's waves use random angles (line 489). */
-	float facing = Flip() == SpriteEffects::FlipHorizontally ? -1.0f : 1.0f;
-	Vector2 origin = Position() + Vector2(m_spellOffset.X * facing, m_spellOffset.Y);
+	Sound({ "Ice_Wizard_Attack_Glass" });
+	if (m_iceballSummon != nullptr)
+		m_iceballSummon->Sprite()->PlayAnimation("Grown", "End");
+	ProjectileData projData(this);
+	projData.SpriteName = "WizardIceProjectile_Sprite";
+	projData.SourceAnchor = m_spellOffset;
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = (int) Damage;
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
 	float angle = 0;
-	float angleDiff = 360.0f / SpellProjectileCount;
-	for (int i = 0; i < SpellProjectileCount; i++)
+	float angleDiff = 360 / numIceballs;
+	for (int i = 0; i < numIceballs; i++)
 	{
-		if (DifficultyType == EXPERT)
-			angle = (float) (rand() % 361);
-		float rad = angle * PI / 180.0f;
-		Audio::PlaySound("Ice_Wizard_Attack_Glass");   /* EnemyObj_IceWizard.cs line 425 */
-		m_levelScreen->FireProjectile("WizardIceProjectile_Sprite", origin,
-		                              Vector2(cosf(rad), sinf(rad)), ProjectileSpeed,
-		                              (int) ProjectileDamage, ProjectileScale, false, this, 0, true);   /* CollidesWithTerrain (the C# ProjectileData) */
+		projData.Angle = Vector2(angle, angle);
+		ProjectileObj *iceball = m_levelScreen->FireProjectile(projData);
+		iceball->TerrainAfter = 0.15f;
+		angle += angleDiff;
+	}
+}
+
+void EnemyObj_IceWizard::ShatterExpertIceball(int numIceballs)
+{
+	Sound({ "Ice_Wizard_Attack" });
+	if (m_iceballSummon != nullptr)
+		m_iceballSummon->Sprite()->PlayAnimation("Grown", "End");
+	ProjectileData projData(this);
+	projData.SpriteName = "WizardIceProjectile_Sprite";
+	projData.SourceAnchor = m_spellOffset;
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = (int) Damage;
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
+	float angle = 0;
+	float angleDiff = 60;
+	for (int i = 0; i < numIceballs; i++)
+	{
+		angle = CDGMath::RandomInt(0, 360);
+		projData.Angle = Vector2(angle, angle);
+		ProjectileObj *iceball = m_levelScreen->FireProjectile(projData);
+		iceball->TerrainAfter = 0.15f;
 		angle += angleDiff;
 	}
 }
@@ -207,159 +388,25 @@ void EnemyObj_IceWizard::ResetIceball()
 {
 	if (m_iceballSummon != nullptr)
 	{
-		m_iceballSummon->IsKilled = true;
-		m_iceballSummon->Visible(false);
-		m_iceballSummon->IsCollidableFlag = false;
+		m_iceballSummon->Release();
 		m_iceballSummon = nullptr;
-	}
-}
-
-void EnemyObj_IceWizard::PickAction(const int *weights, int count, const Action *actions)
-{
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
-	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
-	}
-	StartAction(actions[count - 1]);
-}
-
-void EnemyObj_IceWizard::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_MOVE_TOWARDS:
-	case ACTION_MOVE_AWAY:
-		/* moveTowardsLS/moveAwayLS (lines 158, 162). */
-		ChangeSprite("EnemyWizardIdle_Character");
-		PlayAnimation(true);
-		HeadingX(m_target->X() >= X() ? (action == ACTION_MOVE_TOWARDS ? 1 : -1)
-		                               : (action == ACTION_MOVE_TOWARDS ? -1 : 1));
-		CurrentSpeed(Speed);
-		m_actionTimer = MoveDuration;
-		break;
-	case ACTION_STOP:
-		/* walkStopLS (line 166). */
-		ChangeSprite("EnemyWizardIdle_Character");
-		PlayAnimation(true);
-		CurrentSpeed(0);
-		m_actionTimer = 0.5f;
-		break;
-	case ACTION_CAST:
-		/* castSpellLS (line 171): channel, shatter, recover. */
-		CurrentSpeed(0);
-		ChangeSprite("EnemyWizardSpell_Character");
-		PlayAnimation("Start", "BeforeSpell", false);
-		m_shatterWavesLeft = DifficultyType == EXPERT ? 8 : 1;
-		m_actionTimer = SpellDelay;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_IceWizard::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_CAST:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			if (m_iceballSummon == nullptr)
-				SummonIceball();   /* the first wave summons, then shatters */
-			ShatterIceball();
-			ResetIceball();
-			m_shatterWavesLeft--;
-			if (m_shatterWavesLeft > 0)
-				m_actionTimer = 0.135f;   /* the Expert's wave interval */
-			else
-			{
-				m_actionPhase = 1;
-				m_actionTimer = 0.5f;
-			}
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0)
-		{
-			ChangeSprite("EnemyWizardIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 2;
-		}
-		break;
-	default:
-		break;
 	}
 }
 
 void EnemyObj_IceWizard::UpdateEnemy(GameTime *gameTime)
 {
-	(void) gameTime;
-	/* The held iceball follows the wizard. */
-	if (m_iceballSummon != nullptr && !m_iceballSummon->IsAlive)
-		m_iceballSummon = nullptr;
+	/* The held spell floats over its hand */
 	if (m_iceballSummon != nullptr)
-	{
-		float facing = Flip() == SpriteEffects::FlipHorizontally ? -1.0f : 1.0f;
-		m_iceballSummon->Position(Position() + Vector2(m_spellOffset.X * facing, m_spellOffset.Y));
-	}
-	UpdateAction();
-}
-
-void EnemyObj_IceWizard::RunBasicLogic()
-{
-	/* EnemyObj_IceWizard.cs line 283: like the fire wizard (the teleport
-	 * LS has weight 0). */
-	static const Action acts[] = { ACTION_MOVE_TOWARDS, ACTION_MOVE_AWAY, ACTION_STOP, ACTION_CAST };
-	switch (State)
-	{
-	case STATE_MELEE_ENGAGE:
-	case STATE_PROJECTILE_ENGAGE:
-	{
-		static const int w[] = { 40, 0, 0, 60 };
-		PickAction(w, 4, acts);
-		break;
-	}
-	case STATE_ENGAGE:
-	{
-		static const int w[] = { 100, 0, 0, 0 };
-		PickAction(w, 4, acts);
-		break;
-	}
-	default: /* WANDER */
-	{
-		static const int w[] = { 0, 0, 100, 0 };
-		PickAction(w, 4, acts);
-		break;
-	}
-	}
+		m_iceballSummon->Position(Vector2(X() + (Flip() == SpriteEffects::None ? m_spellOffset.X : -m_spellOffset.X), Y() + m_spellOffset.Y));
+	if (ParticleTick(gameTime))
+		m_levelScreen->Effects().DisplayIceParticleEffect(this);
 }
 
 void EnemyObj_IceWizard::Kill(bool giveXP)
 {
-	/* EnemyObj_IceWizard.cs Kill: the held spell goes with its caster */
+	StopLogic();
 	ResetIceball();
 	EnemyObj::Kill(giveXP);
 }
 
 } // namespace RogueCastle
-
-void RogueCastle::EnemyObj_IceWizard::StartCooldownMove(int move)
-{
-	static const Action moves[3] = { ACTION_MOVE_TOWARDS, ACTION_MOVE_AWAY, ACTION_STOP };
-	StartAction(moves[move]);
-}

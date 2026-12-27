@@ -1,5 +1,9 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_EarthWizard.cs. */
 #include "EnemyObj_EarthWizard.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
 #include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
@@ -24,7 +28,9 @@ EnemyObj_EarthWizard::EnemyObj_EarthWizard(PlayerObj *target, EnemyDifficulty di
 
 EnemyObj_EarthWizard::~EnemyObj_EarthWizard()
 {
-	CancelEarthSpell();
+	DropSpike();
+	ResetFireball();
+	ResetIceball();
 }
 
 /* The difficulty blocks of InitializeEV only differ by their EV names
@@ -154,263 +160,437 @@ void EnemyObj_EarthWizard::InitializeOne(EnemyDifficulty difficulty)
 	}
 }
 
-void EnemyObj_EarthWizard::ResetState()
-{
-	/* A room transition interrupts any cast: release the held summon
-	 * (it survives the transition, its owner may never update again). */
-	CancelEarthSpell();
-	EnemyObj::ResetState();
-}
-
 void EnemyObj_EarthWizard::InitializeEV()
 {
-	m_cooldownWeights[0] = 100; m_cooldownWeights[1] = 0; m_cooldownWeights[2] = 0;
 	InitializeOne(DifficultyType);
 }
 
-void EnemyObj_EarthWizard::CancelEarthSpell()
+bool EnemyObj_EarthWizard::InitializeLogic()
 {
-	/* CancelEarthSpell (line 456): free the channel marker. */
-	if (m_earthSummon != nullptr)
-	{
-		m_earthSummon->IsKilled = true;
-		m_earthSummon->Visible(false);
-		m_earthSummon->IsCollidableFlag = false;
-		m_earthSummon = nullptr;
-	}
-}
-
-void EnemyObj_EarthWizard::CastFireball()
-{
-	/* The miniboss fire cast (line 213): fireballs at the player from
-	 * the spell offset. */
-	float facing = Flip() == SpriteEffects::FlipHorizontally ? -1.0f : 1.0f;
-	Vector2 origin = Position() + Vector2(m_spellOffset.X * facing, m_spellOffset.Y);
-	float angle = atan2f(m_target->Y() - origin.Y, m_target->X() - origin.X) * 180.0f / PI;
-	float rad = angle * PI / 180.0f;
-	m_levelScreen->FireProjectile("WizardFireballProjectile_Sprite", origin,
-	                              Vector2(cosf(rad), sinf(rad)), ProjectileSpeed,
-	                              (int) ProjectileDamage, ProjectileScale, false, this, 0, true);   /* CollidesWithTerrain (the C# ProjectileData) */
-}
-
-void EnemyObj_EarthWizard::PickAction(const int *weights, int count, const Action *actions)
-{
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
-	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
-	}
-	StartAction(actions[count - 1]);
-}
-
-void EnemyObj_EarthWizard::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_MOVE_TOWARDS:
-	case ACTION_MOVE_AWAY:
-		/* moveTowardsLS/moveAwayLS (lines 178, 181). */
-		ChangeSprite("EnemyWizardIdle_Character");
-		PlayAnimation(true);
-		HeadingX(m_target->X() >= X() ? (action == ACTION_MOVE_TOWARDS ? 1 : -1)
-		                               : (action == ACTION_MOVE_TOWARDS ? -1 : 1));
-		CurrentSpeed(Speed);
-		m_actionTimer = MoveDuration;
-		break;
-	case ACTION_STOP:
-		/* walkStopLS (line 184). */
-		ChangeSprite("EnemyWizardIdle_Character");
-		PlayAnimation(true);
-		CurrentSpeed(0);
-		m_actionTimer = 0.5f;
-		break;
-	case ACTION_CAST_EARTH:
-		/* castSpellLS (line 188): channel under the player, then the
-		 * spike erupts there for SpellDuration. */
-		CurrentSpeed(0);
-		ChangeSprite("EnemyWizardSpell_Character");
-		PlayAnimation("Start", "BeforeSpell", false);
-		/* CastEarthSpellIn (line 475): the channel marker on the
-		 * player's feet (it follows the player, line 567). */
-		CancelEarthSpell();
-		m_earthSummon = new ProjectileObj("WizardEarthSpellCast_Sprite",
-		                                  m_target->Position(), Vector2(1, 0), 0,
-		                                  (int) ProjectileDamage, ProjectileScale, false);
-		m_earthSummon->IsCollidableFlag = false;
-		m_earthSummon->Source = this;
-	m_earthSummon->Held = true;
-		m_levelScreen->AddProjectile(m_earthSummon);
-		m_actionTimer = 0.5f;   /* CastEarthSpellIn, then CastEarthSpellOut */
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 3;
-		break;
-	case ACTION_CAST_FIRE:
-		/* castMiniBossFireSpellLS (line 206): three fireballs. */
-		CurrentSpeed(0);
-		ChangeSprite("EnemyWizardSpell_Character");
-		PlayAnimation("Start", "BeforeSpell", false);
-		m_fireCastsLeft = 3;
-		m_actionTimer = SpellFireDelay;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_EarthWizard::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_CAST_EARTH:
-		/* The channel marker tracks the player's feet (line 567); the
-		 * level screen may have freed it (room transition). */
-		if (m_earthSummon != nullptr && !m_earthSummon->IsAlive)
-			m_earthSummon = nullptr;
-		if (m_earthSummon != nullptr)
-			m_earthSummon->Position(m_target->Position());
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			/* CastEarthSpellOut: the marker grows. */
-			m_actionPhase = 1;
-			m_actionTimer = SpellDelay;
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0)
-		{
-			/* CastEarthSpell (line 549): the spike at the player's
-			 * position, alive for SpellDuration (the C# cancels it with
-			 * a delayed RunFunction). */
-				Audio::PlaySound("Earth_Wizard_Attack");   /* EnemyObj_EarthWizard.cs line 556 */
-			CancelEarthSpell();
-			ProjectileObj *spike = new ProjectileObj("WizardEarthSpell_Sprite",
-			                                         m_target->Position(), Vector2(1, 0), 0,
-			                                         (int) ProjectileDamage, ProjectileScale, false);
-			spike->LifeSpan = SpellDuration;
-			spike->Source = this;
-			m_levelScreen->AddProjectile(spike);
-			m_actionPhase = 2;
-			m_actionTimer = 0.5f;
-		}
-		else if (m_actionPhase == 2 && m_actionTimer <= 0)
-		{
-			ChangeSprite("EnemyWizardIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 3;
-		}
-		break;
-	case ACTION_CAST_FIRE:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			CastFireball();
-			m_fireCastsLeft--;
-			m_actionTimer = SpellFireInterval;
-			if (m_fireCastsLeft == 0)
-				m_actionPhase = 1;
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0)
-		{
-			ChangeSprite("EnemyWizardIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 2;
-		}
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_EarthWizard::UpdateEnemy(GameTime *gameTime)
-{
-	(void) gameTime;
-	UpdateAction();
+	LogicSet moveTowardsLS(this);
+	moveTowardsLS.AddAction(ChangeSpriteLogicAction("EnemyWizardIdle_Character", true, true));
+	moveTowardsLS.AddAction(ChaseLogicAction(m_target, Vector2(-255, -175), Vector2(255, -75), true, MoveDuration));
+	LogicSet moveAwayLS(this);
+	moveAwayLS.AddAction(ChangeSpriteLogicAction("EnemyWizardIdle_Character", true, true));
+	moveAwayLS.AddAction(ChaseLogicAction(m_target, false, 1));
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(ChangeSpriteLogicAction("EnemyWizardIdle_Character", true, true));
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(0.5f));
+	LogicSet castSpellLS(this);
+	castSpellLS.AddAction(MoveLogicAction(m_target, true, 0));
+	castSpellLS.AddAction(LockFaceDirectionLogicAction(true));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { CancelEarthSpell(); }));
+	castSpellLS.AddAction(ChangeSpriteLogicAction("EnemyWizardSpell_Character"));
+	castSpellLS.AddAction(PlayAnimationLogicAction("Start", "BeforeSpell"));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { CastEarthSpellIn(); }));
+	castSpellLS.AddAction(DelayLogicAction(0.5f));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { CastEarthSpellOut(); }));
+	castSpellLS.AddAction(DelayLogicAction(SpellDelay));
+	castSpellLS.AddAction(PlayAnimationLogicAction("CastSpell", "End"), Parallel);
+	castSpellLS.AddAction(DelayLogicAction(0.2f));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { CastEarthSpell(); }));
+	castSpellLS.AddAction(DelayLogicAction(0.2f));
+	castSpellLS.AddAction(RunFunctionLogicAction([this] { CancelEarthSpellIn(); }));
+	castSpellLS.AddAction(DelayLogicAction(0.5f));
+	castSpellLS.AddAction(LockFaceDirectionLogicAction(false));
+	castSpellLS.Tag = LogicSetType_ATTACK;
+	LogicSet castMiniBossFireSpellLS(this);
+	castMiniBossFireSpellLS.AddAction(MoveLogicAction(m_target, true, 0));
+	castMiniBossFireSpellLS.AddAction(LockFaceDirectionLogicAction(true));
+	castMiniBossFireSpellLS.AddAction(ChangeSpriteLogicAction("EnemyWizardSpell_Character"));
+	castMiniBossFireSpellLS.AddAction(PlayAnimationLogicAction("Start", "BeforeSpell"));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { SummonFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireDelay));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(SpellFireInterval));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { ResetFireball(); }));
+	castMiniBossFireSpellLS.AddAction(RunFunctionLogicAction([this] { CastFireball(); }));
+	castMiniBossFireSpellLS.AddAction(DelayLogicAction(0.5f));
+	castMiniBossFireSpellLS.AddAction(LockFaceDirectionLogicAction(false));
+	castMiniBossFireSpellLS.Tag = LogicSetType_ATTACK;
+	LogicSet CastMiniBossIceSpellLS(this);
+	CastMiniBossIceSpellLS.AddAction(MoveLogicAction(m_target, true, 0));
+	CastMiniBossIceSpellLS.AddAction(LockFaceDirectionLogicAction(true));
+	CastMiniBossIceSpellLS.AddAction(ChangeSpriteLogicAction("EnemyWizardSpell_Character"));
+	CastMiniBossIceSpellLS.AddAction(PlayAnimationLogicAction("Start", "BeforeSpell"));
+	CastMiniBossIceSpellLS.AddAction(RunFunctionLogicAction([this] { SummonIceball(); }));
+	CastMiniBossIceSpellLS.AddAction(DelayLogicAction(SpellDelay));
+	CastMiniBossIceSpellLS.AddAction(RunFunctionLogicAction([this] { ShatterIceball(SpellIceProjectileCount); }));
+	CastMiniBossIceSpellLS.AddAction(PlayAnimationLogicAction("CastSpell", "End"), Parallel);
+	CastMiniBossIceSpellLS.AddAction(DelayLogicAction(0.5f));
+	CastMiniBossIceSpellLS.AddAction(RunFunctionLogicAction([this] { ResetIceball(); }));
+	CastMiniBossIceSpellLS.AddAction(DelayLogicAction(0.5f));
+	CastMiniBossIceSpellLS.AddAction(LockFaceDirectionLogicAction(false));
+	CastMiniBossIceSpellLS.Tag = LogicSetType_ATTACK;
+	LogicSet teleportLS(this);
+	teleportLS.AddAction(MoveLogicAction(m_target, true, 0));
+	teleportLS.AddAction(LockFaceDirectionLogicAction(true));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / 30.0f); }));
+	teleportLS.AddAction(ChangeSpriteLogicAction("EnemyWizardTeleportOut_Character", false, false));
+	teleportLS.AddAction(PlayAnimationLogicAction("Start", "BeforeTeleport"));
+	teleportLS.AddAction(DelayLogicAction(TeleportDelay));
+	teleportLS.AddAction(PlayAnimationLogicAction("TeleportStart", "End"));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { IsCollidableFlag = false; }));
+	teleportLS.AddAction(DelayLogicAction(TeleportDuration));
+	teleportLS.AddAction(TeleportLogicAction(m_target, Vector2(-400, -400), Vector2(400, 400)));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { IsCollidableFlag = true; }));
+	teleportLS.AddAction(ChangeSpriteLogicAction("EnemyWizardTeleportIn_Character", true, false));
+	teleportLS.AddAction(RunFunctionLogicAction([this] { AnimationDelay(1 / 10.0f); }));
+	teleportLS.AddAction(LockFaceDirectionLogicAction(false));
+	teleportLS.AddAction(DelayLogicAction(0.5f));
+	m_generalBasicLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS, castSpellLS, teleportLS);
+	m_generalAdvancedLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS, castSpellLS, teleportLS);
+	m_generalExpertLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS, castSpellLS, teleportLS);
+	m_generalMiniBossLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS, castSpellLS, castMiniBossFireSpellLS, CastMiniBossIceSpellLS, teleportLS);
+	m_generalCooldownLB.AddLogicSet(moveTowardsLS, moveAwayLS, walkStopLS);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalMiniBossLB, &m_generalCooldownLB });
+	SetCooldownLogicBlock(m_generalCooldownLB, 100, 0, 0);
+	return true;
 }
 
 void EnemyObj_EarthWizard::RunBasicLogic()
 {
-	/* EnemyObj_EarthWizard.cs line 328 (the teleport LS has weight 0,
-	 * like the other wizards). */
-	static const Action acts[] = { ACTION_MOVE_TOWARDS, ACTION_MOVE_AWAY, ACTION_STOP, ACTION_CAST_EARTH };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
-	{
-		static const int w[] = { 40, 0, 0, 60 };
-		PickAction(w, 4, acts);
+		RunLogicBlock(true, m_generalBasicLB, 40, 0, 0, 60, 0);
 		break;
-	}
 	case STATE_ENGAGE:
-	{
-		static const int w[] = { 100, 0, 0, 0 };
-		PickAction(w, 4, acts);
+		RunLogicBlock(true, m_generalBasicLB, 100, 0, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100, 0, 0);
+		break;
+	default:
 		break;
 	}
-	default: /* WANDER */
+}
+
+void EnemyObj_EarthWizard::RunAdvancedLogic()
+{
+	switch (State)
 	{
-		static const int w[] = { 0, 0, 100, 0 };
-		PickAction(w, 4, acts);
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 40, 0, 0, 60, 0);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 100, 0, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100, 0, 0);
+		break;
+	default:
 		break;
 	}
+}
+
+void EnemyObj_EarthWizard::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 40, 0, 0, 60, 0);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalBasicLB, 100, 0, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 0, 100, 0, 0);
+		break;
+	default:
+		break;
 	}
 }
 
 void EnemyObj_EarthWizard::RunMinibossLogic()
 {
-	/* Line 373: move, earth spike, fireballs, ice shards (the ice cast
-	 * of the original is not ported). */
-	static const Action acts[] = { ACTION_MOVE_TOWARDS, ACTION_MOVE_AWAY, ACTION_STOP,
-	                               ACTION_CAST_EARTH, ACTION_CAST_FIRE };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
-	{
-		static const int w[] = { 34, 0, 0, 33, 33 };
-		PickAction(w, 5, acts);
+		RunLogicBlock(true, m_generalMiniBossLB, 34, 0, 0, 22, 22, 22, 0);
 		break;
-	}
 	case STATE_ENGAGE:
-	{
-		static const int w[] = { 100, 0, 0, 0, 0 };
-		PickAction(w, 5, acts);
+		RunLogicBlock(true, m_generalMiniBossLB, 100, 0, 0, 0, 0, 0, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalMiniBossLB, 60, 10, 30, 0, 0, 0, 0);
+		break;
+	default:
 		break;
 	}
-	default: /* WANDER */
+}
+
+void EnemyObj_EarthWizard::CastFireball()
+{
+	ProjectileData projData(this);
+	projData.SpriteName = "WizardFireballProjectile_Sprite";
+	projData.SourceAnchor = m_spellOffset;
+	projData.Target = m_target;
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = (int) Damage;
+	projData.CollidesWithTerrain = false;
+	projData.Scale = MiniBossFireballSize;
+	if (DifficultyType == ADVANCED)
+		projData.AngleOffset = CDGMath::RandomInt(-25, 25);
+	if (DifficultyType == EXPERT)
+		projData.SpriteName = "GhostBossProjectile_Sprite";
+	Sound({ "FireWizard_Attack_01", "FireWizard_Attack_02", "FireWizard_Attack_03", "FireWizard_Attack_04" });
+	ProjectileObj *fireball = m_levelScreen->FireProjectile(projData);
+	fireball->Rotation(0);
+	fireball->TerrainAfter = 0.15f;
+}
+
+void EnemyObj_EarthWizard::SummonFireball()
+{
+	ResetFireball();
+	ProjectileData projData(this);
+	projData.SpriteName = "WizardFireballProjectile_Sprite";
+	projData.SourceAnchor = m_spellOffset;
+	projData.Target = m_target;
+	projData.Speed = Vector2(0, 0);
+	projData.IsWeighted = false;
+	projData.Damage = (int) Damage;
+	projData.CollidesWithTerrain = false;
+	projData.Scale = MiniBossFireballSize;
+	if (DifficultyType == EXPERT)
+		projData.SpriteName = "GhostBossProjectile_Sprite";
+	Sound({ "Fire_Wizard_Form" });
+	m_fireballSummon = m_levelScreen->FireProjectile(projData);
+	m_fireballSummon->Sprite()->AnimationDelay(1 / 10.0f);
+	m_fireballSummon->Rotation(0);
+	m_fireballSummon->Held = true;
+	m_fireballSummon->Grow();
+}
+
+void EnemyObj_EarthWizard::ResetFireball()
+{
+	if (m_fireballSummon != nullptr)
 	{
-		static const int w[] = { 60, 10, 30, 0, 0 };
-		PickAction(w, 5, acts);
-		break;
+		m_fireballSummon->Release();
+		m_fireballSummon = nullptr;
 	}
+}
+
+void EnemyObj_EarthWizard::SummonIceball()
+{
+	ResetIceball();
+	ProjectileData projData(this);
+	projData.SpriteName = "WizardIceSpell_Sprite";
+	projData.SourceAnchor = m_spellOffset;
+	projData.Speed = Vector2(0, 0);
+	projData.IsWeighted = false;
+	projData.Damage = (int) Damage;
+	projData.CollidesWithTerrain = false;
+	projData.Scale = MiniBossIceSize;
+	Sound({ "Ice_Wizard_Form" });
+	m_iceballSummon = m_levelScreen->FireProjectile(projData);
+	m_iceballSummon->Held = true;
+	m_iceballSummon->Sprite()->PlayAnimation("Start", "Grown");
+}
+
+void EnemyObj_EarthWizard::ShatterIceball(int numIceballs)
+{
+	Sound({ "Ice_Wizard_Attack_Glass" });
+	if (m_iceballSummon != nullptr)
+		m_iceballSummon->Sprite()->PlayAnimation("Grown", "End");
+	ProjectileData projData(this);
+	projData.SpriteName = "WizardIceProjectile_Sprite";
+	projData.SourceAnchor = m_spellOffset;
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = (int) Damage;
+	projData.CollidesWithTerrain = false;
+	projData.Scale = MiniBossIceSize;
+	float angle = 0;
+	float angleDiff = 360 / numIceballs;
+	for (int i = 0; i < numIceballs; i++)
+	{
+		projData.Angle = Vector2(angle, angle);
+		ProjectileObj *iceball = m_levelScreen->FireProjectile(projData);
+		iceball->TerrainAfter = 0.15f;
+		angle += angleDiff;
 	}
+}
+
+void EnemyObj_EarthWizard::ResetIceball()
+{
+	if (m_iceballSummon != nullptr)
+	{
+		m_iceballSummon->Release();
+		m_iceballSummon = nullptr;
+	}
+}
+
+void EnemyObj_EarthWizard::Portal::Update(float elapsed)
+{
+	/* 0.5 s: Back.EaseOut to open, straight to close */
+	if (time < 0.5f)
+	{
+		time = fminf(time + elapsed, 0.5f);
+		const float t = time / 0.5f;
+		if (opening)
+		{
+			const float u = t - 1, grown = u * u * (2.70158f * u + 1.70158f) + 1;
+			sprite.Scale(Vector2(grown * scale, grown));
+		}
+		else
+			sprite.Scale(from * (1 - t));
+	}
+	GameTime step;
+	step.ElapsedGameTime = elapsed;
+	sprite.Update(&step);
+}
+
+void EnemyObj_EarthWizard::DropSpike()
+{
+	if (m_earthProjectile == nullptr) return;
+	m_earthProjectile->Release();
+	m_earthProjectile = nullptr;
+}
+
+void EnemyObj_EarthWizard::CancelEarthSpell()
+{
+	/* line 456: the spike goes back into the ground */
+	m_earthTimer = 0;
+	m_earthSummonOut.Close();
+	if (m_earthProjectile == nullptr || !m_earthProjectile->IsCollidableFlag) return;
+	Sound({ "Earth_Wizard_Fall" });
+	m_earthProjectile->Sprite()->PlayAnimation("Grown", "End", false);
+	m_earthProjectile->IsCollidableFlag = false;
+}
+
+void EnemyObj_EarthWizard::CastEarthSpellIn()
+{
+	Sound({ "Earth_Wizard_Form" });
+	m_earthSummonIn.Open(1);
+}
+
+void EnemyObj_EarthWizard::CastEarthSpellOut()
+{
+	/* line 483: on the first ground under the hero */
+	Vector2 at(m_target->X(), m_earthSummonOut.sprite.Y());
+	const Rectangle below((int) m_target->X(), (int) m_target->Y(), 2, 720);
+	int closest = INT_MAX;
+	for (TerrainObj *obj : m_levelScreen->CurrentRoom()->TerrainObjList())
+	{
+		const Rectangle ground = obj->TerrainBounds();
+		const int distance = ground.Top() - m_target->TerrainBounds().Bottom();
+		if (CollisionMath::Intersects(below, ground) && distance < closest)
+		{
+			closest = distance;
+			at.Y = (float) ground.Top();
+		}
+	}
+	for (const Slope &slope : m_levelScreen->CurrentRoom()->SlopeList())
+	{
+		const float k = 0.70710678f;
+		if (at.X < slope.x - slope.height * k || at.X > slope.x + slope.width * k) continue;
+		const float y = slope.y + fabsf(at.X - slope.x);
+		const int distance = (int) y - m_target->TerrainBounds().Bottom();
+		if (distance < -40 || distance >= closest) continue;
+		closest = distance;
+		at.Y = y;
+	}
+	m_earthSummonOut.sprite.Position(at);
+	m_earthSummonOut.Open(ProjectileScale.X);
+}
+
+void EnemyObj_EarthWizard::CastEarthSpell()
+{
+	/* line 549: the hero does not break it, nor does the shout */
+	DropSpike();
+	m_earthProjectile = new ProjectileObj("WizardEarthSpell_Sprite", m_earthSummonOut.sprite.Position(), Vector2(1, 0), 0,
+	                                      (int) Damage, ProjectileScale, false);
+	m_earthProjectile->Source = this;
+	m_earthProjectile->Demented = Demented;
+	m_earthProjectile->Held = m_earthProjectile->IgnoreBoundsCheck = true;
+	m_earthProjectile->CanBeFusRohDahed = false;
+	m_earthProjectile->Sprite()->AnimationDelay(1 / 20.0f);
+	m_earthProjectile->Sprite()->PlayAnimation("Start", "Grown", false);
+	m_levelScreen->AddProjectile(m_earthProjectile);
+	Sound({ "Earth_Wizard_Attack" });
+	m_earthTimer = SpellDuration;
+}
+
+void EnemyObj_EarthWizard::UpdateEnemy(GameTime *gameTime)
+{
+	const float elapsed = (float) gameTime->ElapsedGameTime;
+	const Vector2 hand(X() + (Flip() == SpriteEffects::None ? m_spellOffset.X : -m_spellOffset.X), Y() + m_spellOffset.Y);
+	m_earthSummonIn.sprite.Position(hand);
+	m_earthSummonIn.Update(elapsed);
+	m_earthSummonOut.Update(elapsed);
+	if (m_fireballSummon != nullptr) m_fireballSummon->Position(hand);
+	if (m_iceballSummon != nullptr) m_iceballSummon->Position(hand);
+	if (m_earthTimer > 0 && (m_earthTimer -= elapsed) <= 0) CancelEarthSpell();
+	if (m_earthProjectile != nullptr && !m_earthProjectile->IsCollidableFlag && !m_earthProjectile->Sprite()->IsAnimating()) DropSpike();
+	if (!ParticleTick(gameTime)) return;
+	if (DifficultyType == MINIBOSS && m_effectCycle == 1) m_levelScreen->Effects().DisplayFireParticleEffect(this);
+	else if (DifficultyType == MINIBOSS && m_effectCycle == 2) m_levelScreen->Effects().DisplayIceParticleEffect(this);
+	else m_levelScreen->Effects().DisplayEarthParticleEffect(this);
+	m_effectCycle = (m_effectCycle + 1) % 3;
+}
+
+void EnemyObj_EarthWizard::Draw(Camera2D *camera)
+{
+	if (!IsKilled)
+	{
+		if (m_earthSummonIn.sprite.ScaleX() != 0) m_earthSummonIn.sprite.Draw(camera);
+		if (m_earthSummonOut.sprite.ScaleX() != 0) m_earthSummonOut.sprite.Draw(camera);
+	}
+	EnemyObj::Draw(camera);
 }
 
 void EnemyObj_EarthWizard::Kill(bool giveXP)
 {
-	/* EnemyObj_EarthWizard.cs Kill: the held spell goes with its caster */
-	CancelEarthSpell();
+	StopLogic();
+	DropSpike();
+	ResetFireball();
+	ResetIceball();
 	EnemyObj::Kill(giveXP);
 }
 
-} // namespace RogueCastle
-
-void RogueCastle::EnemyObj_EarthWizard::StartCooldownMove(int move)
+void EnemyObj_EarthWizard::ResetState()
 {
-	static const Action moves[3] = { ACTION_MOVE_TOWARDS, ACTION_MOVE_AWAY, ACTION_STOP };
-	StartAction(moves[move]);
+	DropSpike();
+	m_earthTimer = 0;
+	m_earthSummonIn.time = m_earthSummonOut.time = 1;
+	m_earthSummonIn.sprite.Scale(Vector2());
+	m_earthSummonOut.sprite.Scale(Vector2());
+	ResetFireball();
+	ResetIceball();
+	EnemyObj::ResetState();
 }
+
+} // namespace RogueCastle

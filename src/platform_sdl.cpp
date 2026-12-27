@@ -260,6 +260,9 @@ static void AudioCallback(void *, Uint8 *stream, int len)
 	audioFn((int16_t *) stream, len / 2);
 }
 
+void plat_background(void (*fn)(void *), void *arg) { fn(arg); }
+void plat_background_wait(void) {}
+
 int plat_audio_open(int rate, plat_audio_fn fn)
 {
 	if (getenv("RL_NO_AUDIO") != NULL || SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return 0;

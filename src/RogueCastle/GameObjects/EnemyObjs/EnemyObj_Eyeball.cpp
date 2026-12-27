@@ -1,5 +1,10 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Eyeball.cs. */
 #include "EnemyObj_Eyeball.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -14,11 +19,6 @@ namespace RogueCastle
 using namespace DS2DEngine;
 
 static const float PI = 3.14159265358979323846f;
-
-static float RandRange(float a, float b)
-{
-	return a + (b - a) * ((float) rand() / (float) RAND_MAX);
-}
 
 EnemyObj_Eyeball::EnemyObj_Eyeball(PlayerObj *target, EnemyDifficulty difficulty)
 	: EnemyObj("EnemyEyeballIdle_Character", target, difficulty)
@@ -62,7 +62,7 @@ void EnemyObj_Eyeball::InitializeOne(EnemyDifficulty difficulty)
 		ProjectileDamage = Damage;
 		KnockBack = Vector2(EnemyEV::Eyeball_Miniboss_KnockBack.X, EnemyEV::Eyeball_Miniboss_KnockBack.Y);
 		PupilOffset(0);   /* EnemyObj_Eyeball.cs line 202 */
-		m_pupilOffsetTarget = 0;
+		m_pupilTo = 0;
 		m_resetSpriteName = "EnemyEyeballBossEye_Character";   /* line 204 */
 		break;
 	case EXPERT:
@@ -154,329 +154,322 @@ void EnemyObj_Eyeball::InitializeEV()
 	InitializeOne(DifficultyType);
 }
 
-void EnemyObj_Eyeball::FireAtAngle(float angleDeg)
+bool EnemyObj_Eyeball::InitializeLogic()
 {
-	float rad = angleDeg * PI / 180.0f;
-	Vector2 heading(cosf(rad), sinf(rad));
-	m_levelScreen->FireProjectile("EyeballProjectile_Sprite", Position(), heading,
-	                              ProjectileSpeed, (int) ProjectileDamage,
-	                              ProjectileScale, false, this);
+	ProjectileData projData(this);
+	projData.SpriteName = "EyeballProjectile_Sprite";
+	projData.SourceAnchor = Vector2();
+	projData.Target = m_target;
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = Damage;
+	projData.CollidesWithTerrain = false;
+	projData.Scale = ProjectileScale;
+	LogicSet fireProjectileBasicLS(this);
+	fireProjectileBasicLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballFire_Character", true, true));
+	fireProjectileBasicLS.AddAction(DelayLogicAction(FireballDelay));
+	fireProjectileBasicLS.AddAction(Play3DSoundLogicAction({ "Eyeball_ProjectileAttack" }));
+	fireProjectileBasicLS.AddAction(FireProjectileLogicAction(projData));
+	fireProjectileBasicLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballIdle_Character", false, false));
+	fireProjectileBasicLS.AddAction(DelayLogicAction(1.0f, 3.0f));
+	fireProjectileBasicLS.Tag = LogicSetType_ATTACK;
+	LogicSet fireProjectileAdvancedLS(this);
+	fireProjectileAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballFire_Character", true, true));
+	fireProjectileAdvancedLS.AddAction(DelayLogicAction(FireballDelay));
+	fireProjectileAdvancedLS.AddAction(Play3DSoundLogicAction({ "EyeballFire1" }));
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	fireProjectileAdvancedLS.AddAction(DelayLogicAction(0.15f));
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	fireProjectileAdvancedLS.AddAction(DelayLogicAction(0.15f));
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	fireProjectileAdvancedLS.AddAction(DelayLogicAction(0.15f));
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	fireProjectileAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballIdle_Character", false, false));
+	fireProjectileAdvancedLS.AddAction(DelayLogicAction(0.75f, 2.0f));
+	fireProjectileAdvancedLS.Tag = LogicSetType_ATTACK;
+	LogicSet fireProjectileExpertLS(this);
+	fireProjectileExpertLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballFire_Character", true, true));
+	fireProjectileExpertLS.AddAction(DelayLogicAction(FireballDelay));
+	fireProjectileExpertLS.AddAction(Play3DSoundLogicAction({ "EyeballFire1" }));
+	fireProjectileExpertLS.AddAction(DelayLogicAction(0.1f));
+	ThrowThreeProjectiles(fireProjectileExpertLS);
+	fireProjectileExpertLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballIdle_Character", false, false));
+	fireProjectileExpertLS.AddAction(DelayLogicAction(1.0f, 3.0f));
+	fireProjectileExpertLS.Tag = LogicSetType_ATTACK;
+	LogicSet fireProjectileCardinalSpinLS(this);
+	fireProjectileCardinalSpinLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballBossFire_Character", true, true));
+	fireProjectileCardinalSpinLS.AddAction(RunFunctionLogicAction([this] { MovePupil(0); }));
+	fireProjectileCardinalSpinLS.AddAction(RunFunctionLogicAction([this] { m_pupil->ChangeSprite("EnemyEyeballBossPupilFire_Sprite"); }));
+	fireProjectileCardinalSpinLS.AddAction(DelayLogicAction(FireballDelay));
+	fireProjectileCardinalSpinLS.AddAction(Play3DSoundLogicAction({ "EyeballFire1" }));
+	fireProjectileCardinalSpinLS.AddAction(DelayLogicAction(0.1f));
+	fireProjectileCardinalSpinLS.AddAction(RunFunctionLogicAction([this] { ThrowCardinalProjectiles(0, true, 0); }));
+	fireProjectileCardinalSpinLS.AddAction(DelayLogicAction(3.15f));
+	fireProjectileCardinalSpinLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballBossEye_Character", false, false));
+	fireProjectileCardinalSpinLS.AddAction(RunFunctionLogicAction([this] { m_pupil->ChangeSprite("EnemyEyeballBossPupil_Sprite"); }));
+	fireProjectileCardinalSpinLS.AddAction(RunFunctionLogicAction([this] { MovePupil(30); }));
+	fireProjectileCardinalSpinLS.Tag = LogicSetType_ATTACK;
+	LogicSet fireProjectileCardinalSpinNeoLS(this);
+	fireProjectileCardinalSpinNeoLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballBossFire_Character", true, true));
+	fireProjectileCardinalSpinNeoLS.AddAction(RunFunctionLogicAction([this] { MovePupil(0); }));
+	fireProjectileCardinalSpinNeoLS.AddAction(RunFunctionLogicAction([this] { m_pupil->ChangeSprite("EnemyEyeballBossPupilFire_Sprite"); }));
+	fireProjectileCardinalSpinNeoLS.AddAction(DelayLogicAction(FireballDelay));
+	fireProjectileCardinalSpinNeoLS.AddAction(Play3DSoundLogicAction({ "EyeballFire1" }));
+	fireProjectileCardinalSpinNeoLS.AddAction(DelayLogicAction(0.1f));
+	fireProjectileCardinalSpinNeoLS.AddAction(RunFunctionLogicAction([this] { ThrowCardinalProjectiles(0, true, 0); }));
+	fireProjectileCardinalSpinNeoLS.AddAction(DelayLogicAction(3.0f));
+	fireProjectileCardinalSpinNeoLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballBossEye_Character", false, false));
+	fireProjectileCardinalSpinNeoLS.AddAction(RunFunctionLogicAction([this] { m_pupil->ChangeSprite("EnemyEyeballBossPupil_Sprite"); }));
+	fireProjectileCardinalSpinNeoLS.AddAction(RunFunctionLogicAction([this] { MovePupil(30); }));
+	fireProjectileCardinalSpinNeoLS.Tag = LogicSetType_ATTACK;
+	LogicSet fireProjectileSprayLS(this);
+	fireProjectileSprayLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballBossFire_Character", true, true));
+	fireProjectileSprayLS.AddAction(RunFunctionLogicAction([this] { MovePupil(0); }));
+	fireProjectileSprayLS.AddAction(RunFunctionLogicAction([this] { m_pupil->ChangeSprite("EnemyEyeballBossPupilFire_Sprite"); }));
+	fireProjectileSprayLS.AddAction(DelayLogicAction(FireballDelay));
+	fireProjectileSprayLS.AddAction(Play3DSoundLogicAction({ "EyeballFire1" }));
+	fireProjectileSprayLS.AddAction(DelayLogicAction(0.1f));
+	fireProjectileSprayLS.AddAction(RunFunctionLogicAction([this] { ThrowSprayProjectiles(true); }));
+	fireProjectileSprayLS.AddAction(DelayLogicAction(1.6f));
+	fireProjectileSprayLS.AddAction(RunFunctionLogicAction([this] { ThrowSprayProjectiles(true); }));
+	fireProjectileSprayLS.AddAction(DelayLogicAction(1.6f));
+	fireProjectileSprayLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballBossEye_Character", false, false));
+	fireProjectileSprayLS.AddAction(RunFunctionLogicAction([this] { m_pupil->ChangeSprite("EnemyEyeballBossPupil_Sprite"); }));
+	fireProjectileSprayLS.AddAction(RunFunctionLogicAction([this] { MovePupil(30); }));
+	fireProjectileSprayLS.Tag = LogicSetType_ATTACK;
+	LogicSet fireProjectileRandomLS(this);
+	fireProjectileRandomLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballBossFire_Character", true, true));
+	fireProjectileRandomLS.AddAction(RunFunctionLogicAction([this] { MovePupil(0); }));
+	fireProjectileRandomLS.AddAction(RunFunctionLogicAction([this] { m_pupil->ChangeSprite("EnemyEyeballBossPupilFire_Sprite"); }));
+	fireProjectileRandomLS.AddAction(DelayLogicAction(FireballDelay));
+	fireProjectileRandomLS.AddAction(Play3DSoundLogicAction({ "EyeballFire1" }));
+	fireProjectileRandomLS.AddAction(DelayLogicAction(0.1f));
+	fireProjectileRandomLS.AddAction(RunFunctionLogicAction([this] { ThrowRandomProjectiles(); }));
+	fireProjectileRandomLS.AddAction(DelayLogicAction(0.575f));
+	fireProjectileRandomLS.AddAction(RunFunctionLogicAction([this] { ThrowRandomProjectiles(); }));
+	fireProjectileRandomLS.AddAction(DelayLogicAction(0.575f));
+	fireProjectileRandomLS.AddAction(RunFunctionLogicAction([this] { ThrowRandomProjectiles(); }));
+	fireProjectileRandomLS.AddAction(DelayLogicAction(0.575f));
+	fireProjectileRandomLS.AddAction(RunFunctionLogicAction([this] { ThrowRandomProjectiles(); }));
+	fireProjectileRandomLS.AddAction(DelayLogicAction(0.575f));
+	fireProjectileRandomLS.AddAction(RunFunctionLogicAction([this] { ThrowRandomProjectiles(); }));
+	fireProjectileRandomLS.AddAction(DelayLogicAction(0.575f));
+	fireProjectileRandomLS.AddAction(ChangeSpriteLogicAction("EnemyEyeballBossEye_Character", false, false));
+	fireProjectileRandomLS.AddAction(RunFunctionLogicAction([this] { m_pupil->ChangeSprite("EnemyEyeballBossPupil_Sprite"); }));
+	fireProjectileRandomLS.AddAction(RunFunctionLogicAction([this] { MovePupil(30); }));
+	fireProjectileRandomLS.Tag = LogicSetType_ATTACK;
+	LogicSet doNothing(this);
+	doNothing.AddAction(DelayLogicAction(0.2f, 0.5f));
+	m_generalBasicLB.AddLogicSet(fireProjectileBasicLS, doNothing);
+	m_generalAdvancedLB.AddLogicSet(fireProjectileAdvancedLS, doNothing);
+	m_generalExpertLB.AddLogicSet(fireProjectileExpertLS, doNothing);
+	m_generalMiniBossLB.AddLogicSet(fireProjectileCardinalSpinLS, fireProjectileSprayLS, fireProjectileRandomLS, doNothing);
+	m_generalCooldownLB.AddLogicSet(doNothing);
+	m_generalNeoLB.AddLogicSet(fireProjectileCardinalSpinNeoLS, fireProjectileSprayLS, fireProjectileRandomLS, doNothing);
+	AddLogicBlocks({ &m_generalNeoLB, &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalMiniBossLB, &m_generalCooldownLB });
+	SetCooldownLogicBlock(m_generalCooldownLB, 100);
+	return true;
 }
 
-void EnemyObj_Eyeball::FireAtTarget(float angleOffsetDeg)
+void EnemyObj_Eyeball::ThrowRandomProjectiles()
 {
-	/* ProjectileManager.cs line 75: aim at the target, plus the angle
-	 * offset (subtracted when the source faces left). */
-	float angle = atan2f(m_target->Y() - Y(), m_target->X() - X()) * 180.0f / PI;
-	if (Flip() == SpriteEffects::FlipHorizontally)
-		angle -= angleOffsetDeg;
-	else
-		angle += angleOffsetDeg;
-	FireAtAngle(angle);
-}
-
-/* ThrowThreeProjectiles (EnemyObj_Eyeball.cs line 368): a 0/+45/-45 fan. */
-void EnemyObj_Eyeball::ThrowFan(float angleOffsetDeg)
-{
-	FireAtTarget(angleOffsetDeg);
-	FireAtTarget(angleOffsetDeg + 45.0f);
-	FireAtTarget(angleOffsetDeg - 45.0f);
-}
-
-/* ThrowSprayProjectiles (line 525): 13 shots, 30 degrees apart. */
-void EnemyObj_Eyeball::ThrowSprayVolley(int startDeg)
-{
-	for (int i = 0; i <= 360; i += 30)
-		FireAtAngle(startDeg + i);
-}
-
-/* ThrowRandomProjectiles (line 580): one random angle per 45-degree sector. */
-void EnemyObj_Eyeball::ThrowRandomShots()
-{
-	for (int sector = 0; sector < 360; sector += 45)
-		FireAtAngle(RandRange((float) sector, (float) sector + 44.0f));
-}
-
-void EnemyObj_Eyeball::PickAction(const int *weights, int count, const Action *actions)
-{
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
+	ProjectileData RandomBullet(this);
+	RandomBullet.SpriteName = "EyeballProjectile_Sprite";
+	RandomBullet.SourceAnchor = Vector2();
+	RandomBullet.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	RandomBullet.IsWeighted = false;
+	RandomBullet.Damage = Damage;
+	RandomBullet.Angle = Vector2(0, 0);
+	RandomBullet.CollidesWithTerrain = false;
+	RandomBullet.Scale = ProjectileScale;
 	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
+		RandomBullet.Angle = Vector2(0, 44);
+		m_levelScreen->FireProjectile(RandomBullet);
+		RandomBullet.Angle = Vector2(45, 89);
+		m_levelScreen->FireProjectile(RandomBullet);
+		RandomBullet.Angle = Vector2(90, 134);
+		m_levelScreen->FireProjectile(RandomBullet);
+		RandomBullet.Angle = Vector2(135, 179);
+		m_levelScreen->FireProjectile(RandomBullet);
+		RandomBullet.Angle = Vector2(180, 224);
+		m_levelScreen->FireProjectile(RandomBullet);
+		RandomBullet.Angle = Vector2(225, 269);
+		m_levelScreen->FireProjectile(RandomBullet);
+		RandomBullet.Angle = Vector2(270, 314);
+		m_levelScreen->FireProjectile(RandomBullet);
+		RandomBullet.Angle = Vector2(315, 359);
+		m_levelScreen->FireProjectile(RandomBullet);
 	}
-	StartAction(actions[count - 1]);
-}
-
-void EnemyObj_Eyeball::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_shotsLeft = 0;
-	m_endPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_NOTHING:
-		/* doNothing (line 339): just a short pause. */
-		m_actionTimer = RandRange(0.2f, 0.5f);
-		break;
-	case ACTION_FIRE:
-		/* fireProjectileBasicLS/AdvancedLS/ExpertLS (lines 224, 234, 251):
-		 * windup with the fire sprite, then the shots, then idle. */
-		ChangeSprite(DifficultyType == MINIBOSS ? "EnemyEyeballBossFire_Character"
-		                                       : "EnemyEyeballFire_Character");
-		PlayAnimation(true);
-		m_actionTimer = FireballDelay;
-		if (DifficultyType == ADVANCED)
-			m_shotsLeft = 4;          /* four shots, 0.15 s apart */
-		else if (DifficultyType == EXPERT)
-			m_shotsLeft = 4;          /* four three-shot fans, 0.1 s apart */
-		else
-			m_shotsLeft = 1;
-		m_fireInterval = DifficultyType == EXPERT ? 0.1f : 0.15f;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 1;   /* phase 1 is the idle delay after the shots */
-		break;
-	case ACTION_CARDINAL_SPIN:
-		/* fireProjectileCardinalSpinLS (line 263). */
-		ChangeSprite("EnemyEyeballBossFire_Character");
-		PlayAnimation(true);
-		m_pupilOffsetTarget = 0;   /* LockEyeball */
-		m_pupil->ChangeSprite("EnemyEyeballBossPupilFire_Sprite");
-		m_actionTimer = FireballDelay;
-		m_flipper = (rand() % 2 == 0) ? -1 : 1;   /* CDGMath.RandomPlusMinus */
-		m_fanIndex = 0;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	case ACTION_SPRAY:
-		/* fireProjectileSprayLS (line 299): volleys every 0.8 s. */
-		ChangeSprite("EnemyEyeballBossFire_Character");
-		PlayAnimation(true);
-		m_pupilOffsetTarget = 0;
-		m_pupil->ChangeSprite("EnemyEyeballBossPupilFire_Sprite");
-		m_actionTimer = FireballDelay;
-		m_sprayVolley = 0;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	case ACTION_RANDOM:
-		/* fireProjectileRandomLS (line 316): five random shots. */
-		ChangeSprite("EnemyEyeballBossFire_Character");
-		PlayAnimation(true);
-		m_pupilOffsetTarget = 0;
-		m_pupil->ChangeSprite("EnemyEyeballBossPupilFire_Sprite");
-		m_actionTimer = FireballDelay;
-		m_randomShots = 5;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Eyeball::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_FIRE:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			Audio::PlaySound("Eyeball_ProjectileAttack");   /* EnemyObj_Eyeball.cs line 227 */
-			/* Fire the volley, wait between shots (line 239/386). */
-			if (DifficultyType == EXPERT)
-				ThrowFan(0);
-			else
-				FireAtTarget(0);
-			m_shotsLeft--;
-			if (m_shotsLeft > 0)
-				m_actionTimer = m_fireInterval;
-			else
-			{
-				ChangeSprite(DifficultyType == MINIBOSS ? "EnemyEyeballBossEye_Character"
-				                                       : "EnemyEyeballIdle_Character");
-				PlayAnimation(true);
-				m_actionPhase = 1;
-				/* Line 230/248/258: the idle delay after the attack. */
-				if (DifficultyType == ADVANCED)
-					m_actionTimer = RandRange(0.75f, 2.0f);
-				else
-					m_actionTimer = RandRange(1.0f, 3.0f);
-			}
-		}
-		break;
-	case ACTION_CARDINAL_SPIN:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			m_actionPhase = 1;
-			m_actionTimer = 0.1f;   /* line 269 */
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0)
-		{
-			/* ThrowCardinalProjectiles (line 429): four shots per step,
-			 * 10 degrees further each time, 17 steps (line 271). */
-			float step = m_fanIndex * 10.0f * m_flipper;
-			FireAtAngle(-10.0f + step);
-			FireAtAngle(80.0f + step);
-			FireAtAngle(170.0f + step);
-			FireAtAngle(260.0f + step);
-			m_fanIndex++;
-			if (m_fanIndex >= 17)
-			{
-				m_actionPhase = 2;
-				m_actionTimer = 3.15f;   /* line 272 */
-			}
-			else
-				m_actionTimer = 0.12f;
-		}
-		else if (m_actionPhase == 2 && m_actionTimer <= 0)
-		{
-			/* Back to the boss eye (line 273). */
-			ChangeSprite("EnemyEyeballBossEye_Character");
-			PlayAnimation(true);
-			m_pupil->ChangeSprite("EnemyEyeballBossPupil_Sprite");
-			m_pupilOffsetTarget = 30;   /* UnlockEyeball */
-			m_actionPhase = 3;
-		}
-		break;
-	case ACTION_SPRAY:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			m_actionPhase = 1;
-			m_actionTimer = 0.1f;
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0)
-		{
-			/* Volleys at 0, 0.8, 1.6 and 2.4 s (line 307 + the tween in
-			 * ThrowSprayProjectiles). */
-			ThrowSprayVolley(m_sprayVolley % 2 == 0 ? 10 : 20);
-			m_sprayVolley++;
-			if (m_sprayVolley >= 4)
-			{
-				ChangeSprite("EnemyEyeballBossEye_Character");
-				PlayAnimation(true);
-				m_pupil->ChangeSprite("EnemyEyeballBossPupil_Sprite");
-				m_pupilOffsetTarget = 30;
-				m_actionPhase = 2;
-			}
-			else
-				m_actionTimer = 0.8f;
-		}
-		break;
-	case ACTION_RANDOM:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			m_actionPhase = 1;
-			m_actionTimer = 0.1f;
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0)
-		{
-			/* Five random shots, 0.575 s apart (line 325). */
-			ThrowRandomShots();
-			m_randomShots--;
-			if (m_randomShots <= 0)
-			{
-				ChangeSprite("EnemyEyeballBossEye_Character");
-				PlayAnimation(true);
-				m_pupil->ChangeSprite("EnemyEyeballBossPupil_Sprite");
-				m_pupilOffsetTarget = 30;
-				m_actionPhase = 2;
-			}
-			else
-				m_actionTimer = 0.575f;
-		}
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Eyeball::UpdateEnemy(GameTime *gameTime)
-{
-	/* EnemyObj_Eyeball.cs line 700: the pupil looks at the player. */
-	float angle = atan2f(m_target->Y() - Y(), m_target->X() - X());
-	m_pupil->X(cosf(angle) * m_pupilOffset);
-	m_pupil->Y(sinf(angle) * m_pupilOffset);
-
-	/* LockEyeball/UnlockEyeball tween PupilOffset over 0.5 s. */
-	float elapsed = (float) gameTime->ElapsedGameTime;
-	float step = 30.0f / 0.5f * elapsed;   /* 30 units in 0.5 s */
-	float current = (float) m_pupilOffset;
-	float target = (float) m_pupilOffsetTarget;
-	if (current < target)
-		m_pupilOffset = (int) (current + (step < target - current ? step : target - current));
-	else if (current > target)
-		m_pupilOffset = (int) (current - (step < current - target ? step : current - target));
-	UpdateAction();
 }
 
 void EnemyObj_Eyeball::RunBasicLogic()
 {
-	/* EnemyObj_Eyeball.cs line 620: fire when engaged, pause when
-	 * wandering (m_generalBasicLB, 100/0). */
-	static const Action acts[] = { ACTION_FIRE, ACTION_NOTHING };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
 	case STATE_ENGAGE:
-	{
-		static const int w[] = { 100, 0 };
-		PickAction(w, 2, acts);
+		RunLogicBlock(true, m_generalBasicLB, 100, 0);
 		break;
-	}
-	default: /* WANDER */
-	{
-		static const int w[] = { 0, 100 };
-		PickAction(w, 2, acts);
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 100);
 		break;
-	}
+	default:
+		break;
 	}
 }
 
 void EnemyObj_Eyeball::RunAdvancedLogic()
 {
-	/* Line 637: same sets, the Advanced difficulty fires four shots. */
-	RunBasicLogic();
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalAdvancedLB, 100, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalAdvancedLB, 0, 100);
+		break;
+	default:
+		break;
+	}
 }
 
 void EnemyObj_Eyeball::RunExpertLogic()
 {
-	/* Line 654: same sets, the Expert difficulty fires four fans. */
-	RunBasicLogic();
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalExpertLB, 100, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalExpertLB, 0, 100);
+		break;
+	default:
+		break;
+	}
 }
 
 void EnemyObj_Eyeball::RunMinibossLogic()
 {
-	/* Line 671: Khidr alternates the cardinal spin, the spray and random
-	 * shots (40, 20, 40, 0). */
-	static const Action acts[] = { ACTION_CARDINAL_SPIN, ACTION_SPRAY, ACTION_RANDOM, ACTION_NOTHING };
-	static const int w[] = { 40, 20, 40, 0 };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
 	case STATE_ENGAGE:
 	case STATE_WANDER:
-		PickAction(w, 4, acts);
+		if (!IsNeo)
+			RunLogicBlock(true, m_generalMiniBossLB, 40, 20, 40, 0);
+		else
+			RunLogicBlock(false, m_generalNeoLB, 53, 12, 35, 0);
 		break;
 	default:
 		break;
 	}
+}
+
+void EnemyObj_Eyeball::ThrowThreeProjectiles(LogicSet &ls)
+{
+	ProjectileData expertData(this);
+	expertData.SpriteName = "EyeballProjectile_Sprite";
+	expertData.Target = m_target;
+	expertData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	expertData.Damage = (int) Damage;
+	expertData.CollidesWithTerrain = false;
+	expertData.Scale = ProjectileScale;
+	for (int i = 0; i <= 3; i++)
+	{
+		for (float offset : { 0.0f, 45.0f, -45.0f })
+		{
+			expertData.AngleOffset = offset;
+			ls.AddAction(FireProjectileLogicAction(expertData));
+		}
+		ls.AddAction(DelayLogicAction(0.1f));
+	}
+}
+
+void EnemyObj_Eyeball::ThrowCardinalProjectiles(int startProjIndex, bool randomizeFlipper, int flipper)
+{
+	/* ThrowCardinalProjectiles / ThrowCardinalProjectilesNeo: four shots at
+	 * right angles, turning, one round every 0.12 s */
+	if (startProjIndex >= (IsNeo ? 13 : 17)) return;
+	ProjectileData cardinalData(this);
+	cardinalData.SpriteName = "EyeballProjectile_Sprite";
+	cardinalData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	cardinalData.Damage = (int) Damage;
+	cardinalData.Scale = ProjectileScale;
+	cardinalData.CollidesWithTerrain = false;
+	if (randomizeFlipper)
+		flipper = CDGMath::RandomPlusMinus();
+	for (int angle = -10; angle <= 260; angle += 90)
+	{
+		cardinalData.AngleOffset = (float) (angle + startProjIndex * (IsNeo ? 17 : 10) * flipper);
+		m_levelScreen->FireProjectile(cardinalData);
+	}
+	m_cardinalIndex = startProjIndex + 1;
+	m_cardinalFlipper = flipper;
+	m_cardinalTimer = 0.12f;
+}
+
+void EnemyObj_Eyeball::ThrowSprayProjectiles(bool firstShot)
+{
+	ProjectileData starData(this);
+	starData.SpriteName = "EyeballProjectile_Sprite";
+	starData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	starData.Damage = (int) Damage;
+	starData.CollidesWithTerrain = false;
+	starData.Scale = ProjectileScale;
+	for (int i = 0; i <= 360; i += 30)
+	{
+		starData.AngleOffset = (float) ((firstShot ? 10 : 20) + i);
+		m_levelScreen->FireProjectile(starData);
+	}
+	if (firstShot) m_sprayTimer = 0.8f;
+}
+
+void EnemyObj_Eyeball::MovePupil(float to)
+{
+	/* LockEyeball / UnlockEyeball: 0.5 s, Quad.EaseInOut */
+	m_pupilFrom = m_pupilOffset;
+	m_pupilTo = to;
+	m_pupilTime = 0;
+}
+
+void EnemyObj_Eyeball::ChangeToBossPupil()
+{
+	/* EnemyObj_Eyeball.cs line 518 */
+	m_pupil->ChangeSprite("EnemyEyeballBossPupil_Sprite");
+	m_pupil->Scale(Vector2(0.9f, 0.9f));
+}
+
+void EnemyObj_Eyeball::UpdateEnemy(GameTime *gameTime)
+{
+	const float elapsed = (float) gameTime->ElapsedGameTime;
+	FrameSound(0, 2, "Eyeball_Prefire");   /* m_squishSound */
+	if (m_pupilTime < 0.5f)
+	{
+		m_pupilTime = fminf(m_pupilTime + elapsed, 0.5f);
+		const float t = m_pupilTime / 0.5f;
+		m_pupilOffset = m_pupilFrom + (m_pupilTo - m_pupilFrom) * (t < 0.5f ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t));
+	}
+	/* EnemyObj_Eyeball.cs line 700: the pupil looks at the player. */
+	const float angle = atan2f(m_target->Y() - Y(), m_target->X() - X());
+	m_pupil->X(cosf(angle) * (int) m_pupilOffset);
+	m_pupil->Y(sinf(angle) * (int) m_pupilOffset);
+	/* The original's delayed calls */
+	if (m_cardinalTimer > 0 && (m_cardinalTimer -= elapsed) <= 0)
+		ThrowCardinalProjectiles(m_cardinalIndex, false, m_cardinalFlipper);
+	if (m_sprayTimer > 0 && (m_sprayTimer -= elapsed) <= 0)
+		ThrowSprayProjectiles(false);
+}
+
+void EnemyObj_Eyeball::ResetState()
+{
+	m_cardinalTimer = m_sprayTimer = 0;
+	EnemyObj::ResetState();
 }
 
 } // namespace RogueCastle

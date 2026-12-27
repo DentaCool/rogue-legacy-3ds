@@ -7,6 +7,7 @@
 #define ROGUE_CASTLE_ENEMY_OBJ_FAIRY_H
 
 #include "EnemyObj.h"
+#include "../../../DS2DEngine/Consts.h"
 
 namespace RogueCastle
 {
@@ -14,39 +15,20 @@ namespace RogueCastle
 class EnemyObj_Fairy : public EnemyObj
 {
 public:
+	void CollisionResponse(DS2DEngine::CollisionBox *thisBox, DS2DEngine::CollisionBox *otherBox,
+	                       int collisionResponseType) override
+	{
+		if (collisionResponseType != Consts::COLLISIONRESPONSE_TERRAIN)   /* it flies through the walls */
+			EnemyObj::CollisionResponse(thisBox, otherBox, collisionResponseType);
+	}
 	EnemyObj_Fairy(PlayerObj *target, EnemyDifficulty difficulty);
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
 	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_CHASE,
-		ACTION_AWAY,
-		ACTION_STOP,
-		ACTION_FIRE
-	};
-
-	void PickAction(const int *weights, int count, const Action *actions);
-	void StartAction(Action action);
-	void StartCooldownMove(int move) override;
-	void UpdateAction();
 	void InitializeOne(EnemyDifficulty difficulty);
-
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
 
 	/* EnemyObj_Fairy.cs lines 21, 45-48 (the miniboss's summons). */
 	float AttackDelay = 0.5f;
@@ -56,6 +38,20 @@ private:
 	float m_summonTimerNeo = 3;
 	int m_numHits = 1;
 	void CreateFairy(EnemyDifficulty difficulty);
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void ThrowFourProjectiles(bool useBossProjectile);
+	void ThrowEightProjectiles(LogicSet &ls);
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalMiniBossLB;
+	LogicBlock m_generalCooldownLB;
+	LogicBlock m_generalNeoLB;
 };
 
 } // namespace RogueCastle

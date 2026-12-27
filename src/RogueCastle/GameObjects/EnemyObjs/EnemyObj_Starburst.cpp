@@ -1,5 +1,10 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Starburst.cs. */
 #include "EnemyObj_Starburst.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
 #include "../Player/PlayerObj.h"
@@ -147,100 +152,186 @@ void EnemyObj_Starburst::InitializeEV()
 	InitializeOne(DifficultyType);
 }
 
-void EnemyObj_Starburst::StartAction(Action action)
+bool EnemyObj_Starburst::InitializeLogic()
 {
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_FIRE:
-		/* fireProjectileBasicLS (line 196): a pause, the volley, then
-		 * back to idle. */
-		ChangeSprite("EnemyStarburstAttack_Character");
-		PlayAnimation(true);
-		m_actionTimer = FireballDelay;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		m_endPhase = 2;
-		break;
-	case ACTION_NOTHING:
-		/* doNothing (line 294). */
-		m_actionTimer = 0.2f + 0.3f * ((float) rand() / (float) RAND_MAX);
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Starburst::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_FIRE:
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			/* The volley: the cross (0/-90/90/180), the advanced's
-			 * rotated cross (45/135/-45/-135), the expert's eight. */
-			static const float cross[4] = { 0, -90, 90, 180 };
-			static const float rotated[4] = { 45, 135, -45, -135 };
-			static const float eight[8] = { 45, -45, 135, -135, -90, 90, 180, 0 };
-			const float *angles = cross;
-			int count = 4;
-			if (DifficultyType == EXPERT)
-			{
-				angles = eight;
-				count = 8;
-			}
-			else if (DifficultyType == ADVANCED || DifficultyType == MINIBOSS)
-				angles = rotated;
-			Audio::PlaySound("Eyeball_ProjectileAttack");   /* EnemyObj_Starburst.cs line 162 */
-			for (int i = 0; i < count; i++)
-			{
-				float rad = angles[i] * PI / 180.0f;
-				m_levelScreen->FireProjectile("TurretProjectile_Sprite", Position(),
-				                              Vector2(cosf(rad), sinf(rad)), ProjectileSpeed,
-				                              (int) ProjectileDamage, ProjectileScale,
-				                              false, this, 0, true);   /* CollidesWithTerrain (the C# ProjectileData) */
-			}
-			ChangeSprite("EnemyStarburstIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 1;
-			m_actionTimer = 1.0f;   /* DelayLogicAction(1.0f, 1.0f) */
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0)
-			m_actionPhase = 2;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_Starburst::UpdateEnemy(GameTime *gameTime)
-{
-	(void) gameTime;
-	UpdateAction();
+	ProjectileData projData(this);
+	projData.SpriteName = "TurretProjectile_Sprite";
+	projData.SourceAnchor = Vector2();
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = false;
+	projData.Damage = Damage;
+	projData.CollidesWithTerrain = true;
+	projData.Scale = ProjectileScale;
+	LogicSet fireProjectileBasicLS(this);
+	projData.Angle = Vector2(0, 0);
+	fireProjectileBasicLS.AddAction(RunFunctionLogicAction([this] { FireAnimation(); }));
+	fireProjectileBasicLS.AddAction(DelayLogicAction(FireballDelay));
+	fireProjectileBasicLS.AddAction(Play3DSoundLogicAction({ "Eyeball_ProjectileAttack" }));
+	fireProjectileBasicLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-90, -90);
+	fireProjectileBasicLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(90, 90);
+	fireProjectileBasicLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(180, 180);
+	fireProjectileBasicLS.AddAction(FireProjectileLogicAction(projData));
+	fireProjectileBasicLS.AddAction(ChangeSpriteLogicAction("EnemyStarburstIdle_Character", true, true));
+	fireProjectileBasicLS.AddAction(DelayLogicAction(1.0f, 1.0f));
+	fireProjectileBasicLS.Tag = LogicSetType_ATTACK;
+	LogicSet fireProjectileAdvancedLS(this);
+	projData.Angle = Vector2(45, 45);
+	fireProjectileAdvancedLS.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(45); }));
+	fireProjectileAdvancedLS.AddAction(RunFunctionLogicAction([this] { FireAnimation(); }));
+	fireProjectileAdvancedLS.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(45); }));
+	fireProjectileAdvancedLS.AddAction(DelayLogicAction(FireballDelay));
+	fireProjectileAdvancedLS.AddAction(Play3DSoundLogicAction({ "Eyeball_ProjectileAttack" }));
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-45, -45);
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(135, 135);
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-135, -135);
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-90, -90);
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(90, 90);
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(180, 180);
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(0, 0);
+	fireProjectileAdvancedLS.AddAction(FireProjectileLogicAction(projData));
+	fireProjectileAdvancedLS.AddAction(ChangeSpriteLogicAction("EnemyStarburstIdle_Character", true, true));
+	fireProjectileAdvancedLS.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(45); }));
+	fireProjectileAdvancedLS.AddAction(DelayLogicAction(1.0f, 1.0f));
+	fireProjectileAdvancedLS.Tag = LogicSetType_ATTACK;
+	LogicSet fireProjectileExpertLS(this);
+	projData.Angle = Vector2(45, 45);
+	projData.CollidesWithTerrain = false;
+	projData.SpriteName = "GhostProjectile_Sprite";
+	fireProjectileExpertLS.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(45); }));
+	fireProjectileExpertLS.AddAction(RunFunctionLogicAction([this] { FireAnimation(); }));
+	fireProjectileExpertLS.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(45); }));
+	fireProjectileExpertLS.AddAction(DelayLogicAction(FireballDelay));
+	fireProjectileExpertLS.AddAction(Play3DSoundLogicAction({ "Eyeball_ProjectileAttack" }));
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-45, -45);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(135, 135);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-135, -135);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-90, -90);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(90, 90);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(180, 180);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(0, 0);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	fireProjectileExpertLS.AddAction(ChangeSpriteLogicAction("EnemyStarburstIdle_Character", true, true));
+	fireProjectileExpertLS.AddAction(DelayLogicAction(1.0f, 1.0f));
+	fireProjectileExpertLS.AddAction(RunFunctionLogicAction([this] { FireAnimation(); }));
+	fireProjectileExpertLS.AddAction(Play3DSoundLogicAction({ "Eyeball_ProjectileAttack" }));
+	projData.Angle = Vector2(25, 25);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-25, -25);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(115, 115);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-115, -115);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-70, -70);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(70, 70);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(160, 160);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-160, -160);
+	fireProjectileExpertLS.AddAction(FireProjectileLogicAction(projData));
+	fireProjectileExpertLS.AddAction(ChangeSpriteLogicAction("EnemyStarburstIdle_Character", true, true));
+	fireProjectileExpertLS.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(45); }));
+	fireProjectileExpertLS.AddAction(DelayLogicAction(1.25f, 1.25f));
+	fireProjectileExpertLS.Tag = LogicSetType_ATTACK;
+	LogicSet doNothing(this);
+	doNothing.AddAction(DelayLogicAction(0.5f, 0.5f));
+	m_generalBasicLB.AddLogicSet(fireProjectileBasicLS, doNothing);
+	m_generalAdvancedLB.AddLogicSet(fireProjectileAdvancedLS, doNothing);
+	m_generalExpertLB.AddLogicSet(fireProjectileExpertLS, doNothing);
+	m_generalMiniBossLB.AddLogicSet(fireProjectileAdvancedLS, doNothing);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB, &m_generalMiniBossLB });
+	return true;
 }
 
 void EnemyObj_Starburst::RunBasicLogic()
 {
-	/* EnemyObj_Starburst.cs line 322: fire when engaged, rest when
-	 * wandering. */
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
 	case STATE_PROJECTILE_ENGAGE:
 	case STATE_ENGAGE:
-		if (!m_actionActive)
-			StartAction(ACTION_FIRE);
+		RunLogicBlock(true, m_generalBasicLB, 100, 0);
 		break;
-	default: /* WANDER */
-		if (!m_actionActive)
-			StartAction(ACTION_NOTHING);
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalBasicLB, 0, 100);
+		break;
+	default:
 		break;
 	}
+}
+
+void EnemyObj_Starburst::RunAdvancedLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalAdvancedLB, 100, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalAdvancedLB, 0, 100);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Starburst::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+		RunLogicBlock(true, m_generalExpertLB, 100, 0);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalExpertLB, 0, 100);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Starburst::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+	case STATE_PROJECTILE_ENGAGE:
+	case STATE_ENGAGE:
+	case STATE_WANDER:
+		RunLogicBlock(true, m_generalMiniBossLB, 60, 40, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_Starburst::FireAnimation()
+{
+	ChangeSprite("EnemyStarburstAttack_Character");
+	GetChildAt(0)->PlayAnimation(true);
+	GetChildAt(1)->PlayAnimation(false);
 }
 
 } // namespace RogueCastle

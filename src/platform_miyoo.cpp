@@ -176,6 +176,9 @@ static void AudioCallback(void *, uint8_t *stream, int len)
 	audioFn((int16_t *) stream, len / 2);
 }
 
+void plat_background(void (*fn)(void *), void *arg) { fn(arg); }
+void plat_background_wait(void) {}
+
 int plat_audio_open(int rate, plat_audio_fn fn)
 {
 	if (dlopen == NULL || dlsym == NULL)

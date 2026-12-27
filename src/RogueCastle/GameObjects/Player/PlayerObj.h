@@ -5,6 +5,7 @@
 #ifndef ROGUE_CASTLE_PLAYER_OBJ_H
 #define ROGUE_CASTLE_PLAYER_OBJ_H
 
+#include "../../../DS2DEngine/FrameSoundObj.h"
 #include "../../../DS2DEngine/GameObjs/PhysicsObjContainer.h"
 #include "../../Save/SaveGame.h"
 #include "../../../DS2DEngine/Physics/PhysicsManager.h"
@@ -12,6 +13,7 @@
 #include "../../Types/PlayerPart.h"
 #include "../../Types/ClassType.h"
 #include "../TerrainObj.h"
+#include <memory>
 
 namespace RogueCastle
 {
@@ -19,6 +21,9 @@ namespace RogueCastle
 class PlayerObj : public DS2DEngine::PhysicsObjContainer
 {
 public:
+	~PlayerObj() override { delete m_swearBubble; }
+	/* PlayerObj.cs line 3706: the body, without the sword and the cape */
+	Rectangle Bounds() const override { return TerrainBounds(); }
 	/* PlayerObj.cs line 31: the state constants. */
 	static const int STATE_IDLE = 0;
 	static const int STATE_WALKING = 1;
@@ -73,7 +78,10 @@ public:
 
 	/* PlayerObj.cs HitPlayer (line 2245): damage, knockback, invincibility
 	 * and the hurt state; death TODO with the death animation. */
-	void HitPlayer(int damage, Vector2 attackPosition);
+	void HitPlayer(int damage, float attackerX, DS2DEngine::IPhysicsObj *attacker = nullptr);
+	/* The Revive item or the Death Defy skill saved him: GameFlow shows
+	 * DeathDefiedScreen */
+	bool DeathDefied = false;
 	/* The last thing that hurt the hero, for the game over text:
 	 * 0 unknown, 1 an enemy, 2 a boss, 3 a shot without a shooter, 4 a trap */
 	/* A challenge rematch (ChallengeBossRoomObj): the hero does not die,
@@ -107,6 +115,7 @@ public:
 	int MaxWeight() const;           /* PlayerObj.cs line 3838 */
 	float TotalCritChance() const;      /* PlayerObj.cs line 3951 */
 	float TotalCriticalDamage() const;  /* line 3968 */
+	float TotalDamageReturn() const;    /* line 4087 */
 	int TotalVampBonus() const;         /* line 4014: hp per kill */
 	int ManaGain() const;               /* line 3920: mp per kill */
 	/* The double jump and air dash runes and equipment (line 4030) */
@@ -120,12 +129,23 @@ public:
 	float m_invincibleCounter = 0;
 	/* Damage blink (the C# blinks red through the OutlineColour). */
 	void Blink(Color colour, float blinkTime);
+	/* The heir's own head, chest and shoulder pieces (PlayerObj.cs line
+	 * 427), and no blade for the spellsword (his is made of light) */
+	static void WearPieces(DS2DEngine::ObjContainer *body, const Lineage::Heir &hero);
+	/* ColourSwapShader: the face never takes the helmet's colour, the lich's is
+	 * white and the assassin's black. To call after the body's Draw. */
+	static void DrawFace(DS2DEngine::Camera2D *camera, DS2DEngine::ObjContainer *body, const Lineage::Heir &hero);
+	void ShowColours();
+	float ShoutMagnitude = 3;   /* the shock wave of the shout, 3 when it is over */
+	float m_swordFade = 1;   /* seconds since the spellsword's blade began to show */   /* the parts: their own colour or the blink */
 	float m_blinkCounter = 0;
 	Color m_blinkColour = Color(255, 0, 0);
 	DS2DEngine::SpriteObj *m_swearBubble = nullptr;   /* Tourettes */
 	float m_swearBubbleCounter = 0;
+	float m_ambilevousTimer = 0.4f, m_wizardSparkleCounter = 0.2f, m_assassinSmokeTimer = 0.15f;
 	bool m_onOneWay = false;
 	float m_prevBottom = 0;   /* the feet before this frame's move */   /* standing on a platform open underneath */
+	void Draw(DS2DEngine::Camera2D *camera) override;
 	void DrawSwearBubble(DS2DEngine::Camera2D *camera);   /* Tourettes */
 	Color m_partColour[PlayerPart::Light + 1];   /* the armour tints (UpdateEquipmentColours) */
 
@@ -140,6 +160,10 @@ public:
 	/* The quantum translocater: the placed marker. */
 	bool m_translocatorActive = false;
 	Vector2 m_translocatorPos = Vector2(0, 0);
+	std::unique_ptr<DS2DEngine::ObjContainer> m_translocatorSprite;   /* his black silhouette there */
+	float m_translocatorTime = 0;
+	void DrawTranslocator(DS2DEngine::Camera2D *camera);
+	bool AssassinActive() const { return m_assassinSpecialActive; }
 	/* The rapid daggers: the queued throws (Tween.RunFunction calls). */
 	int m_rapidDaggerQueue = 0;
 	float m_rapidDaggerTimer = 0;
@@ -169,6 +193,24 @@ public:
 	 * default knight until the manor unlocks them. */
 	int TotalDoubleJumps = 0;
 	int TotalAirDashes = 0;
+	/* Flight: the runes and capes (seconds in the air), the dragon without
+	 * limit; the Knight Prince's statue form; the spelunker's lamp */
+	float TotalFlightTime = 0;
+	float m_flightCounter = 0;
+	bool m_isFlying = false;
+	bool IsFlying() const { return m_isFlying; }
+	bool IsDragon() const { return m_stats != nullptr && m_stats->hero.classType == ClassType::Dragon; }
+	void StartFlying(int state);
+	void StopFlying(int state);
+	void ToggleDragonFlight();
+	void ActivateTanooki();
+	void DeactivateTanooki();
+	void StopAllSpells();
+	float m_tanookiDrainCounter = 0;
+	bool m_lightOn = false;
+	bool LightOn() const { return m_lightOn; }
+	float m_rapidSpellCastDelay = 0;
+	float m_dragonManaRechargeCounter = 0;
 	float m_dropThroughGroundTimer = 0;
 	float m_dropThroughGroundDuration = 0.1f;   /* PlayerObj.cs line 99 */
 	const std::vector<DS2DEngine::IPhysicsObj *> *m_attachedTerrain = nullptr;
@@ -236,6 +278,8 @@ private:
 
 	DS2DEngine::SpriteObj *m_playerHead = nullptr;
 	DS2DEngine::SpriteObj *m_playerLegs = nullptr;
+	void PlayAttackSound();
+	DS2DEngine::FrameSoundObj m_walkDownSound, m_walkUpSound;
 };
 
 } // namespace RogueCastle

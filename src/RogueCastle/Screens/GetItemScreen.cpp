@@ -91,6 +91,7 @@ namespace RogueCastle
 			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "uiExtraSpritesheet") && ok;
 		m_bg = Make("BlueprintFoundBG_Sprite");
 		// The translated "found" texts are on the language sheet
+		SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "titlesSpritesheet");
 		if (!SpriteSystem::SpriteLibrary::ContainsSprite(Text::Loc::Sprite("BlueprintFoundText_Sprite").c_str()))
 			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "languageSpritesheet") && ok;
 		m_found = Make(Text::Loc::Sprite("BlueprintFoundText_Sprite").c_str());   // Game.ChangeBitmapLanguage
@@ -172,6 +173,12 @@ void GetItemScreen::Open(const GetItem::Reward &reward, float camX, float camY, 
 			m_found->ChangeSprite(Text::Loc::Sprite("ItemFoundText_Sprite").c_str());
 			m_texts[0] = Text::Loc::Get(SpecialItemLocID(reward.x));
 			break;
+		case GetItem::FountainPiece:
+			/* GetItemScreen.cs line 209: a rematch's piece of the medallion */
+			m_items[0]->ChangeSprite("MedallionPiece" + std::to_string(reward.x - ItemDropType::FountainPiece1 + 1) + "_Sprite");
+			m_found->ChangeSprite(Text::Loc::Sprite("ItemFoundText_Sprite").c_str());
+			m_texts[0] = Text::Loc::Get(reward.x == ItemDropType::FountainPiece5 ? "LOC_ID_GET_ITEM_SCREEN_8" : "LOC_ID_GET_ITEM_SCREEN_9");
+			break;
 		default:
 			m_found->ChangeSprite(Text::Loc::Sprite("StatFoundText_Sprite").c_str());
 			m_items[0]->ChangeSprite(StatSprite(reward.x));
@@ -223,11 +230,7 @@ void GetItemScreen::Open(const GetItem::Reward &reward, float camX, float camY, 
 		// BackBufferOpacity: up to 50% black
 		int dim = (int) (256 * (1 - 0.5f * Clamp01(land / 0.5f) * out));
 		if (dim < 256)
-			for (size_t i = 0; i < (size_t) SCREEN_W * SCREEN_H; i++)
-			{
-				uint32_t c = frame[i];
-				frame[i] = 0xFF000000u | (((c & 0xFF00FFu) * dim >> 8) & 0xFF00FFu) | (((c & 0xFF00u) * dim >> 8) & 0xFF00u);
-			}
+			gfx_dim(0, SCREEN_H, dim);
 
 		if (land >= 0)
 		{

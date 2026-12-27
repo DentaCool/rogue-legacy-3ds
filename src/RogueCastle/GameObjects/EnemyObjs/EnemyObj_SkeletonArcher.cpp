@@ -1,5 +1,9 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_SkeletonArcher.cs. */
 #include "EnemyObj_SkeletonArcher.h"
+#include <climits>
+#include "../../../DS2DEngine/Consts.h"
+#include "../../../DS2DEngine/CollisionMath.h"
+#include "../../../DS2DEngine/CDGMath.h"
 #include "../ProjectileObj.h"
 #include "../../EVs/EnemyEV.h"
 #include "../../Types/EnemyType.h"
@@ -15,11 +19,6 @@ namespace RogueCastle
 using namespace DS2DEngine;
 
 static const float PI = 3.14159265358979323846f;
-
-static float RandRange(float a, float b)
-{
-	return a + (b - a) * ((float) rand() / (float) RAND_MAX);
-}
 
 EnemyObj_SkeletonArcher::EnemyObj_SkeletonArcher(PlayerObj *target, EnemyDifficulty difficulty)
 	: EnemyObj("EnemySkeletonArcherIdle_Character", target, difficulty)
@@ -151,172 +150,286 @@ void EnemyObj_SkeletonArcher::InitializeOne(EnemyDifficulty difficulty)
 void EnemyObj_SkeletonArcher::InitializeEV()
 {
 	InitializeOne(DifficultyType);
+	if (NumChildren() > 1)   /* EnemyObj_SkeletonArcher.cs line 403 */
+		GetChildAt(1)->TextureColor(GetChildAt(0)->TextureColor());
 }
 
-void EnemyObj_SkeletonArcher::FireArrow(float angleDeg)
+bool EnemyObj_SkeletonArcher::InitializeLogic()
 {
-	/* The ProjectileData (line 193): a weighted arrow at a fixed angle
-	 * (negative degrees = upward). */
-	float rad = angleDeg * PI / 180.0f;
-	ProjectileObj *arrow = m_levelScreen->FireProjectile("ArrowProjectile_Sprite", Position(),
-	                              Vector2(cosf(rad), sinf(rad)), ProjectileSpeed,
-	                              (int) ProjectileDamage, ProjectileScale, true, this, 0, true);   /* CollidesWithTerrain (the C# ProjectileData) */
-	arrow->RotationSpeed = 0;
-	arrow->FollowArc = true;
-}
-
-/* The arrow fans per difficulty and shot (the C# sets projData.Angle
- * before each FireProjectileLogicAction). */
-static float ArrowAngle(int actionKind, int shotIndex, int difficulty)
-{
-	/* actionKind: 0 = straight, 1 = high arch, 2 = arch. */
-	static const float angles[3][4][3] = {
-		/* straight: basic, advanced, expert */
-		{ { -20, 0, 0 }, { -20, -50, 0 }, { -35, -15, -55 } },
-		/* high arch */
-		{ { -70, 0, 0 }, { -55, -85, 0 }, { -90, -85, -95 } },
-		/* arch */
-		{ { -50, 0, 0 }, { -50, -75, 0 }, { -60, -75, -45 } },
-	};
-	int d = difficulty == 0 ? 0 : (difficulty == 1 ? 1 : 2);
-	return angles[actionKind][d][shotIndex];
-}
-
-void EnemyObj_SkeletonArcher::PickAction(const int *weights, int count, const Action *actions)
-{
-	int total = 0;
-	for (int i = 0; i < count; i++)
-		total += weights[i];
-	int pick = rand() % (total > 0 ? total : 1);
-	for (int i = 0; i < count; i++)
-	{
-		pick -= weights[i];
-		if (pick < 0)
-		{
-			StartAction(actions[i]);
-			return;
-		}
-	}
-	StartAction(actions[count - 1]);
-}
-
-void EnemyObj_SkeletonArcher::StartAction(Action action)
-{
-	m_action = action;
-	m_actionActive = true;
-	m_actionPhase = 0;
-	m_endPhase = 0;
-
-	switch (action)
-	{
-	case ACTION_STOP:
-		/* walkStopLS (line 147). */
-		ChangeSprite("EnemySkeletonArcherIdle_Character");
-		PlayAnimation(true);
-		CurrentSpeed(0);
-		m_actionTimer = RandRange(0.2f, 0.75f);
-		break;
-	case ACTION_FIRE_STRAIGHT:
-	case ACTION_FIRE_HIGH_ARCH:
-	case ACTION_FIRE_ARCH:
-		/* fireStraight/fireHighArch/fireArch (lines 166, 330, 267):
-		 * the windup, the arrows, the recovery. */
-		CurrentSpeed(0);
-		HeadingX(m_target->X() >= X() ? 1 : -1);
-		Audio::PlaySound("SkeletonArcher_Load");   /* EnemyObj_SkeletonArcher.cs line 171 */
-		ChangeSprite("EnemySkeletonArcherAttack_Character");
-		PlayAnimation("Start", "BeginAttack", false);
-		m_actionTimer = m_fireDelay;
-		m_runCooldown = true;
-		m_cooldownTimer = CooldownTime;
-		switch (DifficultyType)
-		{
-		case EXPERT: m_shotsLeft = 3; break;
-		case ADVANCED: m_shotsLeft = 2; break;
-		default: m_shotsLeft = 1; break;
-		}
-		m_endPhase = 2;
-		break;
-	default:
-		break;
-	}
-}
-
-void EnemyObj_SkeletonArcher::UpdateAction()
-{
-	switch (m_action)
-	{
-	case ACTION_FIRE_STRAIGHT:
-	case ACTION_FIRE_HIGH_ARCH:
-	case ACTION_FIRE_ARCH:
-	{
-		int kind = m_action == ACTION_FIRE_STRAIGHT ? 0
-		         : (m_action == ACTION_FIRE_HIGH_ARCH ? 1 : 2);
-		if (m_actionPhase == 0 && m_actionTimer <= 0)
-		{
-			/* The arrows all leave together (the C# fires them back to
-			 * back with no delay between). */
-			int diff = DifficultyType == BASIC ? 0 : (DifficultyType == ADVANCED ? 1 : 2);
-			Audio::PlaySound("SkeletonArcher_Attack_01", "SkeletonArcher_Attack_02", "SkeletonArcher_Attack_03");   /* EnemyObj_SkeletonArcher.cs line 175 */
-			for (int i = 0; i < m_shotsLeft; i++)
-				FireArrow(ArrowAngle(kind, i, diff));
-			PlayAnimation("Attack", "EndAttack", false);
-			m_actionPhase = 1;
-			m_actionTimer = 1.0f;   /* the two 0.5 s delays */
-		}
-		else if (m_actionPhase == 1 && m_actionTimer <= 0 && !IsAnimating())
-		{
-			ChangeSprite("EnemySkeletonArcherIdle_Character");
-			PlayAnimation(true);
-			m_actionPhase = 2;
-		}
-		break;
-	}
-	default:
-		break;
-	}
-}
-
-void EnemyObj_SkeletonArcher::UpdateEnemy(GameTime *gameTime)
-{
-	(void) gameTime;
-	UpdateAction();
+	LogicSet walkStopLS(this);
+	walkStopLS.AddAction(ChangeSpriteLogicAction("EnemySkeletonArcherIdle_Character", true, true));
+	walkStopLS.AddAction(MoveLogicAction(m_target, true, 0));
+	walkStopLS.AddAction(DelayLogicAction(0.2f, 0.75f));
+	ProjectileData projData(this);
+	projData.SpriteName = "ArrowProjectile_Sprite";
+	projData.SourceAnchor = Vector2(10,-20);
+	projData.Speed = Vector2(ProjectileSpeed, ProjectileSpeed);
+	projData.IsWeighted = true;
+	projData.Damage = Damage;
+	projData.CollidesWithTerrain = true;
+	projData.Scale = ProjectileScale;
+	projData.FollowArc = true;
+	LogicSet fireStraightProjectile(this);
+	fireStraightProjectile.AddAction(ChangeSpriteLogicAction("EnemySkeletonArcherAttack_Character", false, false));
+	projData.Angle = Vector2(-20, -20);
+	fireStraightProjectile.AddAction(RunFunctionLogicAction([=] { AngleArcher(projData.Angle.X); }));
+	fireStraightProjectile.AddAction(LockFaceDirectionLogicAction(true));
+	fireStraightProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Load" }));
+	fireStraightProjectile.AddAction(PlayAnimationLogicAction("Start", "BeginAttack"));
+	fireStraightProjectile.AddAction(DelayLogicAction(m_fireDelay));
+	fireStraightProjectile.AddAction(FireProjectileLogicAction(projData));
+	fireStraightProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Attack_01", "SkeletonArcher_Attack_02", "SkeletonArcher_Attack_03" }));
+	fireStraightProjectile.AddAction(PlayAnimationLogicAction("Attack", "EndAttack"));
+	fireStraightProjectile.AddAction(DelayLogicAction(0.5f));
+	fireStraightProjectile.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(0); }));
+	fireStraightProjectile.AddAction(DelayLogicAction(0.5f));
+	fireStraightProjectile.AddAction(LockFaceDirectionLogicAction(false));
+	LogicSet fireStraightAdvancedProjectile(this);
+	fireStraightAdvancedProjectile.AddAction(ChangeSpriteLogicAction("EnemySkeletonArcherAttack_Character", false, false));
+	projData.Angle = Vector2(-20, -20);
+	fireStraightAdvancedProjectile.AddAction(RunFunctionLogicAction([=] { AngleArcher(projData.Angle.X); }));
+	fireStraightAdvancedProjectile.AddAction(LockFaceDirectionLogicAction(true));
+	fireStraightAdvancedProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Load" }));
+	fireStraightAdvancedProjectile.AddAction(PlayAnimationLogicAction("Start", "BeginAttack"));
+	fireStraightAdvancedProjectile.AddAction(DelayLogicAction(m_fireDelay));
+	projData.Angle = Vector2(-20, -20);
+	fireStraightAdvancedProjectile.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-50, -50);
+	fireStraightAdvancedProjectile.AddAction(FireProjectileLogicAction(projData));
+	fireStraightAdvancedProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Attack_01", "SkeletonArcher_Attack_02", "SkeletonArcher_Attack_03" }));
+	fireStraightAdvancedProjectile.AddAction(PlayAnimationLogicAction("Attack", "EndAttack"));
+	fireStraightAdvancedProjectile.AddAction(DelayLogicAction(0.5f));
+	fireStraightAdvancedProjectile.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(0); }));
+	fireStraightAdvancedProjectile.AddAction(DelayLogicAction(0.5f));
+	fireStraightAdvancedProjectile.AddAction(LockFaceDirectionLogicAction(false));
+	LogicSet fireStraightExpertProjectile(this);
+	fireStraightExpertProjectile.AddAction(ChangeSpriteLogicAction("EnemySkeletonArcherAttack_Character", false, false));
+	projData.Angle = Vector2(-35, -35);
+	fireStraightExpertProjectile.AddAction(RunFunctionLogicAction([=] { AngleArcher(projData.Angle.X); }));
+	fireStraightExpertProjectile.AddAction(LockFaceDirectionLogicAction(true));
+	fireStraightExpertProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Load" }));
+	fireStraightExpertProjectile.AddAction(PlayAnimationLogicAction("Start", "BeginAttack"));
+	fireStraightExpertProjectile.AddAction(DelayLogicAction(m_fireDelay));
+	projData.Angle = Vector2(-35, -35);
+	fireStraightExpertProjectile.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-15, -15);
+	fireStraightExpertProjectile.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-55, -55);
+	fireStraightExpertProjectile.AddAction(FireProjectileLogicAction(projData));
+	fireStraightExpertProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Attack_01", "SkeletonArcher_Attack_02", "SkeletonArcher_Attack_03" }));
+	fireStraightExpertProjectile.AddAction(PlayAnimationLogicAction("Attack", "EndAttack"));
+	fireStraightExpertProjectile.AddAction(DelayLogicAction(0.5f));
+	fireStraightExpertProjectile.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(0); }));
+	fireStraightExpertProjectile.AddAction(DelayLogicAction(0.5f));
+	fireStraightExpertProjectile.AddAction(LockFaceDirectionLogicAction(false));
+	LogicSet fireArchProjectile(this);
+	fireArchProjectile.AddAction(ChangeSpriteLogicAction("EnemySkeletonArcherAttack_Character", false, false));
+	projData.Angle = Vector2(-50, -50);
+	fireArchProjectile.AddAction(RunFunctionLogicAction([=] { AngleArcher(projData.Angle.X); }));
+	fireArchProjectile.AddAction(LockFaceDirectionLogicAction(true));
+	fireArchProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Load" }));
+	fireArchProjectile.AddAction(PlayAnimationLogicAction("Start", "BeginAttack"));
+	fireArchProjectile.AddAction(DelayLogicAction(m_fireDelay));
+	projData.Angle = Vector2(-50, -50);
+	fireArchProjectile.AddAction(FireProjectileLogicAction(projData));
+	fireArchProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Attack_01", "SkeletonArcher_Attack_02", "SkeletonArcher_Attack_03" }));
+	fireArchProjectile.AddAction(PlayAnimationLogicAction("Attack", "EndAttack"));
+	fireArchProjectile.AddAction(DelayLogicAction(0.5f));
+	fireArchProjectile.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(0); }));
+	fireArchProjectile.AddAction(DelayLogicAction(0.5f));
+	fireArchProjectile.AddAction(LockFaceDirectionLogicAction(false));
+	LogicSet fireArchAdvancedProjectile(this);
+	fireArchAdvancedProjectile.AddAction(ChangeSpriteLogicAction("EnemySkeletonArcherAttack_Character", false, false));
+	projData.Angle = Vector2(-50, -50);
+	fireArchAdvancedProjectile.AddAction(RunFunctionLogicAction([=] { AngleArcher(projData.Angle.X); }));
+	fireArchAdvancedProjectile.AddAction(LockFaceDirectionLogicAction(true));
+	fireArchAdvancedProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Load" }));
+	fireArchAdvancedProjectile.AddAction(PlayAnimationLogicAction("Start", "BeginAttack"));
+	fireArchAdvancedProjectile.AddAction(DelayLogicAction(m_fireDelay));
+	projData.Angle = Vector2(-50, -50);
+	fireArchAdvancedProjectile.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-75, -75);
+	fireArchAdvancedProjectile.AddAction(FireProjectileLogicAction(projData));
+	fireArchAdvancedProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Attack_01", "SkeletonArcher_Attack_02", "SkeletonArcher_Attack_03" }));
+	fireArchAdvancedProjectile.AddAction(PlayAnimationLogicAction("Attack", "EndAttack"));
+	fireArchAdvancedProjectile.AddAction(DelayLogicAction(0.5f));
+	fireArchAdvancedProjectile.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(0); }));
+	fireArchAdvancedProjectile.AddAction(DelayLogicAction(0.5f));
+	fireArchAdvancedProjectile.AddAction(LockFaceDirectionLogicAction(false));
+	LogicSet fireArchExpertProjectile(this);
+	fireArchExpertProjectile.AddAction(ChangeSpriteLogicAction("EnemySkeletonArcherAttack_Character", false, false));
+	projData.Angle = Vector2(-60, -60);
+	fireArchExpertProjectile.AddAction(RunFunctionLogicAction([=] { AngleArcher(projData.Angle.X); }));
+	fireArchExpertProjectile.AddAction(LockFaceDirectionLogicAction(true));
+	fireArchExpertProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Load" }));
+	fireArchExpertProjectile.AddAction(PlayAnimationLogicAction("Start", "BeginAttack"));
+	fireArchExpertProjectile.AddAction(DelayLogicAction(m_fireDelay));
+	projData.Angle = Vector2(-60, -60);
+	fireArchExpertProjectile.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-75, -75);
+	fireArchExpertProjectile.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-45, -45);
+	fireArchExpertProjectile.AddAction(FireProjectileLogicAction(projData));
+	fireArchExpertProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Attack_01", "SkeletonArcher_Attack_02", "SkeletonArcher_Attack_03" }));
+	fireArchExpertProjectile.AddAction(PlayAnimationLogicAction("Attack", "EndAttack"));
+	fireArchExpertProjectile.AddAction(DelayLogicAction(0.5f));
+	fireArchExpertProjectile.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(0); }));
+	fireArchExpertProjectile.AddAction(DelayLogicAction(0.5f));
+	fireArchExpertProjectile.AddAction(LockFaceDirectionLogicAction(false));
+	LogicSet fireHighArchProjectile(this);
+	fireHighArchProjectile.AddAction(ChangeSpriteLogicAction("EnemySkeletonArcherAttack_Character", false, false));
+	projData.Angle = Vector2(-70, -70);
+	fireHighArchProjectile.AddAction(RunFunctionLogicAction([=] { AngleArcher(projData.Angle.X); }));
+	fireHighArchProjectile.AddAction(LockFaceDirectionLogicAction(true));
+	fireHighArchProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Load" }));
+	fireHighArchProjectile.AddAction(PlayAnimationLogicAction("Start", "BeginAttack"));
+	fireHighArchProjectile.AddAction(DelayLogicAction(m_fireDelay));
+	projData.Angle = Vector2(-70, -70);
+	fireHighArchProjectile.AddAction(FireProjectileLogicAction(projData));
+	fireHighArchProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Attack_01", "SkeletonArcher_Attack_02", "SkeletonArcher_Attack_03" }));
+	fireHighArchProjectile.AddAction(PlayAnimationLogicAction("Attack", "EndAttack"));
+	fireHighArchProjectile.AddAction(DelayLogicAction(0.5f));
+	fireHighArchProjectile.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(0); }));
+	fireHighArchProjectile.AddAction(DelayLogicAction(0.5f));
+	fireHighArchProjectile.AddAction(LockFaceDirectionLogicAction(false));
+	LogicSet fireHighArchAdvancedProjectile(this);
+	fireHighArchAdvancedProjectile.AddAction(ChangeSpriteLogicAction("EnemySkeletonArcherAttack_Character", false, false));
+	projData.Angle = Vector2(-55, -55);
+	fireHighArchAdvancedProjectile.AddAction(RunFunctionLogicAction([=] { AngleArcher(projData.Angle.X); }));
+	fireHighArchAdvancedProjectile.AddAction(LockFaceDirectionLogicAction(true));
+	fireHighArchAdvancedProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Load" }));
+	fireHighArchAdvancedProjectile.AddAction(PlayAnimationLogicAction("Start", "BeginAttack"));
+	fireHighArchAdvancedProjectile.AddAction(DelayLogicAction(m_fireDelay));
+	projData.Angle = Vector2(-55, -55);
+	fireHighArchAdvancedProjectile.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-85, -85);
+	fireHighArchAdvancedProjectile.AddAction(FireProjectileLogicAction(projData));
+	fireHighArchAdvancedProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Attack_01", "SkeletonArcher_Attack_02", "SkeletonArcher_Attack_03" }));
+	fireHighArchAdvancedProjectile.AddAction(PlayAnimationLogicAction("Attack", "EndAttack"));
+	fireHighArchAdvancedProjectile.AddAction(DelayLogicAction(0.5f));
+	fireHighArchAdvancedProjectile.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(0); }));
+	fireHighArchAdvancedProjectile.AddAction(DelayLogicAction(0.5f));
+	fireHighArchAdvancedProjectile.AddAction(LockFaceDirectionLogicAction(false));
+	LogicSet fireHighArchExpertProjectile(this);
+	fireHighArchExpertProjectile.AddAction(ChangeSpriteLogicAction("EnemySkeletonArcherAttack_Character", false, false));
+	projData.Angle = Vector2(-90, -90);
+	fireHighArchExpertProjectile.AddAction(RunFunctionLogicAction([=] { AngleArcher(projData.Angle.X); }));
+	fireHighArchExpertProjectile.AddAction(LockFaceDirectionLogicAction(true));
+	fireHighArchExpertProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Load" }));
+	fireHighArchExpertProjectile.AddAction(PlayAnimationLogicAction("Start", "BeginAttack"));
+	fireHighArchExpertProjectile.AddAction(DelayLogicAction(m_fireDelay));
+	projData.Angle = Vector2(-90, -90);
+	fireHighArchExpertProjectile.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-85, -85);
+	fireHighArchExpertProjectile.AddAction(FireProjectileLogicAction(projData));
+	projData.Angle = Vector2(-95, -95);
+	fireHighArchExpertProjectile.AddAction(FireProjectileLogicAction(projData));
+	fireHighArchExpertProjectile.AddAction(Play3DSoundLogicAction({ "SkeletonArcher_Attack_01", "SkeletonArcher_Attack_02", "SkeletonArcher_Attack_03" }));
+	fireHighArchExpertProjectile.AddAction(PlayAnimationLogicAction("Attack", "EndAttack"));
+	fireHighArchExpertProjectile.AddAction(DelayLogicAction(0.5f));
+	fireHighArchExpertProjectile.AddAction(RunFunctionLogicAction([this] { GetChildAt(1)->Rotation(0); }));
+	fireHighArchExpertProjectile.AddAction(DelayLogicAction(0.5f));
+	fireHighArchExpertProjectile.AddAction(LockFaceDirectionLogicAction(false));
+	m_generalBasicLB.AddLogicSet(walkStopLS, fireStraightProjectile, fireHighArchProjectile, fireArchProjectile);
+	m_generalAdvancedLB.AddLogicSet(walkStopLS, fireStraightAdvancedProjectile, fireHighArchAdvancedProjectile, fireArchAdvancedProjectile);
+	m_generalExpertLB.AddLogicSet(walkStopLS, fireStraightExpertProjectile, fireHighArchExpertProjectile, fireArchExpertProjectile);
+	AddLogicBlocks({ &m_generalBasicLB, &m_generalAdvancedLB, &m_generalExpertLB });
+	return true;
 }
 
 void EnemyObj_SkeletonArcher::RunBasicLogic()
 {
-	/* EnemyObj_SkeletonArcher.cs line 408: the LB is
-	 * {walkStop, fireStraight, fireHighArch, fireArch}; the weights
-	 * follow the state (the arrows fly straightest when the player is
-	 * far, highest up close). */
-	static const Action acts[] = { ACTION_STOP, ACTION_FIRE_STRAIGHT, ACTION_FIRE_HIGH_ARCH, ACTION_FIRE_ARCH };
 	switch (State)
 	{
 	case STATE_MELEE_ENGAGE:
-	{
-		static const int w[] = { 20, 50, 15, 15 };
-		PickAction(w, 4, acts);
+		RunLogicBlock(false, m_generalBasicLB, 20, 50, 15,15);
 		break;
-	}
 	case STATE_PROJECTILE_ENGAGE:
-	{
-		static const int w[] = { 20, 15, 50, 15 };
-		PickAction(w, 4, acts);
+		RunLogicBlock(false, m_generalBasicLB, 20, 15, 50, 15);
 		break;
-	}
 	case STATE_ENGAGE:
-	{
-		static const int w[] = { 20, 15, 15, 50 };
-		PickAction(w, 4, acts);
+		RunLogicBlock(false, m_generalBasicLB, 20, 15, 15, 50);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(false, m_generalBasicLB, 100, 0, 0, 0);
+		break;
+	default:
 		break;
 	}
-	default: /* WANDER */
+}
+
+void EnemyObj_SkeletonArcher::RunAdvancedLogic()
+{
+	switch (State)
 	{
-		static const int w[] = { 100, 0, 0, 0 };
-		PickAction(w, 4, acts);
+	case STATE_MELEE_ENGAGE:
+		RunLogicBlock(false, m_generalAdvancedLB, 20, 50, 15, 15);
+		break;
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(false, m_generalAdvancedLB, 20, 15, 50, 15);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(false, m_generalAdvancedLB, 20, 15, 15, 50);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(false, m_generalAdvancedLB, 100, 0, 0, 0);
+		break;
+	default:
 		break;
 	}
+}
+
+void EnemyObj_SkeletonArcher::RunExpertLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+		RunLogicBlock(false, m_generalExpertLB, 20, 15, 50, 15);
+		break;
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(false, m_generalExpertLB, 20, 50, 15, 15);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(false, m_generalExpertLB, 20, 15, 15, 50);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(false, m_generalExpertLB, 100, 0, 0, 0);
+		break;
+	default:
+		break;
 	}
+}
+
+void EnemyObj_SkeletonArcher::RunMinibossLogic()
+{
+	switch (State)
+	{
+	case STATE_MELEE_ENGAGE:
+		RunLogicBlock(false, m_generalBasicLB, 20, 50, 15, 15);
+		break;
+	case STATE_PROJECTILE_ENGAGE:
+		RunLogicBlock(false, m_generalBasicLB, 20, 15, 50, 15);
+		break;
+	case STATE_ENGAGE:
+		RunLogicBlock(false, m_generalBasicLB, 20, 15, 15, 50);
+		break;
+	case STATE_WANDER:
+		RunLogicBlock(false, m_generalBasicLB, 100, 0, 0, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void EnemyObj_SkeletonArcher::AngleArcher(float angle)
+{
+	GetChildAt(1)->Rotation(Flip() == SpriteEffects::None ? angle : -angle);
+}
+
+void EnemyObj_SkeletonArcher::ResetState()
+{
+	GetChildAt(1)->Rotation(0);
+	EnemyObj::ResetState();
 }
 
 } // namespace RogueCastle

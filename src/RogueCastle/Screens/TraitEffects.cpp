@@ -13,6 +13,7 @@ namespace RogueCastle
 {
 	namespace
 	{
+#ifndef __3DS__
 		// The castle view: world 1320x720 at zoom 0.5, rows 60-419
 		const int TOP = 60, BOTTOM = 420;
 
@@ -30,6 +31,7 @@ namespace RogueCastle
 		{
 			return RGB(R(a) + ((R(b) - R(a)) * t >> 8), G(a) + ((G(b) - G(a)) * t >> 8), B(a) + ((B(b) - B(a)) * t >> 8));
 		}
+#endif
 	}
 
 	TraitEffects::~TraitEffects()
@@ -37,10 +39,15 @@ namespace RogueCastle
 		delete m_grain;
 	}
 
-	void TraitEffects::World(uint32_t *frame, const Lineage::Heir &hero, bool glasses, bool dungeon, float px, float py)
+	void TraitEffects::World(uint32_t *frame, const Lineage::Heir &hero, bool glasses, bool dungeon, bool lamp, float px, float py)
 	{
 		bool near = !glasses && hero.HasTrait(TraitType::NearSighted);
 		bool far = !glasses && !near && hero.HasTrait(TraitType::FarSighted);
+#ifdef __3DS__
+		(void) frame;
+		if (near || far) gfx_effect_blur(px, py, 41 * (near ? 15 : 8) * 0.5f, near);
+		if (!lamp && (dungeon || hero.HasTrait(TraitType::Glaucoma))) gfx_effect_darkness(px, py, 41 * 12 * 0.5f);
+#else
 		if (near || far)
 		{
 			// A 5x5 box blur of the view (GaussianBlur), mixed in by the
@@ -87,7 +94,7 @@ namespace RogueCastle
 			}
 		}
 
-		if (dungeon || hero.HasTrait(TraitType::Glaucoma))
+		if (!lamp && (dungeon || hero.HasTrait(TraitType::Glaucoma)))
 		{
 			// ShadowFX: black at 0.7 minus the hero's light (LightSource
 			// x12). The C# overlay covers the WHOLE screen - the letterbox
@@ -105,6 +112,7 @@ namespace RogueCastle
 					c = RGB(R(c) * keep >> 8, G(c) * keep >> 8, B(c) * keep >> 8);
 				}
 		}
+#endif
 	}
 
 	void TraitEffects::Screen(uint32_t *frame, const Lineage::Heir &hero, bool glasses, DS2DEngine::Camera2D *camera, double dt)
@@ -113,12 +121,16 @@ namespace RogueCastle
 		if (hero.HasTrait(TraitType::ColorBlind))
 		{
 			// HSVEffect, saturation 0: the grey of each pixel
+#ifdef __3DS__
+			gfx_effect_grey();
+#else
 			for (int i = 0; i < SCREEN_W * SCREEN_H; i++)
 			{
 				uint32_t c = frame[i];
 				int l = (R(c) * 77 + G(c) * 150 + B(c) * 29) >> 8;
 				frame[i] = RGB(l, l, l);
 			}
+#endif
 		}
 		else if (hero.HasTrait(TraitType::Nostalgic))
 		{
@@ -139,6 +151,9 @@ namespace RogueCastle
 				m_grain->Draw(camera);
 			}
 			(void) dt;
+#ifdef __3DS__
+			gfx_effect_sepia();
+#else
 			for (int i = 0; i < SCREEN_W * SCREEN_H; i++)
 			{
 				uint32_t c = frame[i];
@@ -146,6 +161,7 @@ namespace RogueCastle
 				int r = l + (R(c) - l) / 5 + 25, g = l + (G(c) - l) / 5 + 25, b = l + (B(c) - l) / 5 + 25;
 				frame[i] = RGB(r * 180 / 255, g * 150 / 255, b * 80 / 255);
 			}
+#endif
 		}
 	}
 }

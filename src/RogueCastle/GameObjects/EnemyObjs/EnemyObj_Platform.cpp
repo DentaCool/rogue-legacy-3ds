@@ -1,5 +1,6 @@
 /* Port of RogueCastle/src/Game Objects/EnemyObjs/EnemyObj_Platform.cs. */
 #include "EnemyObj_Platform.h"
+#include "../../Screens/ProceduralLevelScreen.h"
 #include "../../Types/EnemyType.h"
 #include "../../Types/TraitType.h"
 #include "../Player/PlayerObj.h"
@@ -126,7 +127,7 @@ void EnemyObj_Platform::UpdateEnemy(GameTime *gameTime)
 
 void EnemyObj_Platform::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)
 {
-	(void) damage; (void) collisionPt; (void) isPlayer;
+	(void) damage; (void) isPlayer;
 	if (rl_trace())
 		fprintf(stderr, "platform hit: air %d extended %d frame %d/%d\n", m_target != nullptr && m_target->IsAirAttacking,
 		        (int) m_isExtended, CurrentFrame(), TotalFrames());
@@ -135,8 +136,10 @@ void EnemyObj_Platform::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)
 		return;
 	if (m_isExtended || m_foldTimer > 0)   // folded back completely first
 		return;
-	Audio::PlaySound("EnemyHit1", "EnemyHit2", "EnemyHit3");
+	Audio::PlaySound({ "EnemyHit1", "EnemyHit2", "EnemyHit3", "EnemyHit4", "EnemyHit5", "EnemyHit6" });
 	Blink(Color(255, 0, 0), 0.1f);
+	if (m_levelScreen != nullptr)
+		m_levelScreen->Effects().DisplayEnemyImpactEffect(collisionPt);
 	m_isExtended = true;
 	m_blinkedWarning = false;
 	PlayAnimation("StartRetract", "EndRetract");

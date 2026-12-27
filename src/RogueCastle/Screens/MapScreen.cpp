@@ -216,11 +216,15 @@ namespace RogueCastle
 	void MapScreen::Draw(uint32_t *frame, const Levels::Castle &castle, bool alzheimers)
 	{
 		gfx_begin(frame);
+		const int BOTTOM = GFX_DUAL_SCREEN ? 432 : SCREEN_H;   // the last visible row
 		// The level screen at 30% under the map
-		for (size_t i = 0; i < (size_t) SCREEN_W * SCREEN_H; i++)
+		gfx_dim(0, SCREEN_H, 77);
+		if (GFX_DUAL_SCREEN)
 		{
-			uint32_t c = frame[i];
-			frame[i] = 0xFF000000u | (((c & 0xFF00FFu) * 77 >> 8) & 0xFF00FFu) | (((c & 0xFF00u) * 77 >> 8) & 0xFF00u);
+			// The map has the whole second screen, its middle where the
+			// frame's is; the legend and the keys go to the top one
+			gfx_view(GFX_BOTTOM_SCREEN, 1, SCREEN_W / 2 - 160, SCREEN_H / 2 - 120);
+			gfx_fill(SCREEN_W / 2 - 160, SCREEN_H / 2 - 120, 320, 240, 0xFF101018u);
 		}
 
 		// Map pixel (mx, my) -> screen: the player sits in the middle.
@@ -239,6 +243,12 @@ namespace RogueCastle
 			DrawRooms(castle, SCREEN_W / 2.0f - m_playerX / SCALE_X + m_offsetX,
 				SCREEN_H / 2.0f - m_playerY / SCALE_Y + m_offsetY, 1);
 
+		if (GFX_DUAL_SCREEN)
+		{
+			if (m_isTeleporter) DrawTeleporters(castle);
+			DrawTopLegend(frame);
+			return;
+		}
 		// Help texts at the bottom
 		std::string close = WithButton(Text::Loc::Get("LOC_ID_MAP_SCREEN_1_NEW"), "[Input:9]", "SELECT");
 		if (m_isTeleporter)
@@ -248,15 +258,15 @@ namespace RogueCastle
 			 * the player marker (MapObj DrawTeleportersOnly). */
 			DrawTeleporters(castle);
 			m_font.DrawOutlined(frame, Text::Loc::Get(Text::Loc::Port::TeleporterHelp),
-				SCREEN_W / 2, SCREEN_H - 50, 0.26f, WHITE, BLACK, 1, Text::Align::Centre);
-			m_font.DrawOutlined(frame, close.c_str(), SCREEN_W / 2, SCREEN_H - 30, 0.26f, GOLD, BLACK, 1, Text::Align::Centre);
+				SCREEN_W / 2, BOTTOM - 50, 0.26f, WHITE, BLACK, 1, Text::Align::Centre);
+			m_font.DrawOutlined(frame, close.c_str(), SCREEN_W / 2, BOTTOM - 30, 0.26f, GOLD, BLACK, 1, Text::Align::Centre);
 		}
 		else
 		{
 			std::string centre = WithButton(Text::Loc::Get("LOC_ID_MAP_SCREEN_2_NEW"), "[Input:0]", "A");
-			m_font.DrawOutlined(frame, Text::Loc::Get("LOC_ID_MAP_SCREEN_3"), SCREEN_W / 2, SCREEN_H - 70, 0.26f, WHITE, BLACK, 1, Text::Align::Centre);
-			m_font.DrawOutlined(frame, centre.c_str(), SCREEN_W / 2, SCREEN_H - 50, 0.26f, WHITE, BLACK, 1, Text::Align::Centre);
-			m_font.DrawOutlined(frame, close.c_str(), SCREEN_W / 2, SCREEN_H - 30, 0.26f, GOLD, BLACK, 1, Text::Align::Centre);
+			m_font.DrawOutlined(frame, Text::Loc::Get("LOC_ID_MAP_SCREEN_3"), 25, 84, 0.28f, WHITE, BLACK, 1);
+			m_font.DrawOutlined(frame, centre.c_str(), 25, 103, 0.28f, WHITE, BLACK, 1);
+			m_font.DrawOutlined(frame, close.c_str(), 25, 122, 0.28f, WHITE, BLACK, 1);
 		}
 
 		// The legend (MapScreen.cs LoadContent): a plate at the bottom
@@ -265,21 +275,21 @@ namespace RogueCastle
 		if (m_legendPlate != nullptr)
 		{
 			const float pw = m_legendPlate->SpriteRect().Width * 0.375f, ph = m_legendPlate->SpriteRect().Height * 0.29f;
-			const float px = SCREEN_W - pw - 10, py = SCREEN_H - ph - 10;
+			const float px = SCREEN_W - pw - 10, py = 420 - ph - 8;   // the play area's corner
 			m_legendPlate->Position(Vector2(px, py));
 			m_legendPlate->Scale(Vector2(0.375f, 0.29f));
 			m_legendPlate->Draw(&m_camera);
 			const uint32_t TITLE = 0xFFD5D5ADu;   // Color(213, 213, 173)
-			m_font.DrawOutlined(frame, Text::Loc::Get("LOC_ID_MAP_SCREEN_5"), (int) (px + pw / 2), (int) (py + 10),
-				0.13f, TITLE, BLACK, 1, Text::Align::Centre);
+			m_font.DrawOutlined(frame, Text::Loc::Get("LOC_ID_MAP_SCREEN_5"), (int) (px + pw / 2), (int) (py + 5),
+				0.3f, TITLE, BLACK, 1, Text::Align::Centre);
 			static const char *const ids[] = { "LOC_ID_MAP_SCREEN_6", "LOC_ID_MAP_SCREEN_7", "LOC_ID_MAP_SCREEN_8",
 				"LOC_ID_MAP_SCREEN_9", "LOC_ID_MAP_SCREEN_10", "LOC_ID_MAP_SCREEN_11", "LOC_ID_MAP_SCREEN_12" };
 			SpriteObj *const icons[] = { m_player, m_boss, m_chestLocked, m_chestFairy, m_chestOpened, m_teleporter, m_bonus };
-			const float step = 13.0f;
+			const float step = 14.5f;
 			for (int i = 0; i < 7; i++)
 			{
 				if (icons[i] == nullptr) continue;
-				float iy = py + 26 + step * i;
+				float iy = py + 28 + step * i;
 				Vector2 keep = icons[i]->Position(), keepScale = icons[i]->Scale();
 				icons[i]->Scale(Vector2(0.5f, 0.5f));   // the 20x20 map icons, legend size
 				icons[i]->Position(Vector2(px + 14, iy));
@@ -287,8 +297,8 @@ namespace RogueCastle
 				icons[i]->Draw(&m_camera);
 				icons[i]->Position(keep);
 				icons[i]->Scale(keepScale);
-				m_font.DrawOutlined(frame, Text::Loc::Get(ids[i]), (int) (px + 34), (int) (iy - 4),
-					0.13f, WHITE, BLACK, 1, Text::Align::Left);
+				m_font.DrawOutlined(frame, Text::Loc::Get(ids[i]), (int) (px + 34), (int) (iy - 5),
+					0.26f, WHITE, BLACK, 1, Text::Align::Left);
 			}
 		}
 	}
@@ -352,6 +362,7 @@ namespace RogueCastle
 		{
 			if (!m_visited[i] && !m_spelunker) continue;
 			const Levels::PlacedRoom &r = castle.rooms[i];
+			if (r.name == "Start" || r.name == "Compass") continue;   // the original never shows the courtyard
 			SpriteObj *s = RoomSprite(r.width / 1320, r.height / 720);
 			if (s == nullptr) continue;   // too large a room is not added
 			float sw = s->SpriteRect().Width, sh = s->SpriteRect().Height;
@@ -393,7 +404,7 @@ namespace RogueCastle
 			}
 			// The teleporter rooms (the icons double as the destinations of
 			// the teleporter screen)
-			if (r.name == "Linker" || r.name == "EntranceBoss" || r.name == "CastleEntrance")
+			if (r.name == "Linker" || r.name == "CastleEntrance")   // the boss icon stands for the EntranceBoss one
 			{
 				m_teleporter->Position(centreIcon(r.x + r.width / 2.0f, r.y + r.height / 2.0f,
 					m_teleporter->SpriteRect().Width, m_teleporter->SpriteRect().Height) + Vector2(ox, oy));
@@ -423,6 +434,68 @@ namespace RogueCastle
 			m_player->Position(Vector2(ox + (m_playerX / SCALE_X - 4) * k, oy + (m_playerY / SCALE_Y - 4) * k));
 			m_player->Draw(&m_camera);
 		}
+	}
+
+	// The 3DS's top screen while the map is open: the legend and the keys,
+	// in its own 400x240 pixels
+	void MapScreen::DrawTopLegend(uint32_t *frame)
+	{
+		gfx_view(GFX_TOP_SCREEN, 1, 0, 0);
+		const float px = 8, py = 6, pw = 218, ph = 228;
+		if (m_legendPlate != nullptr)
+		{
+			m_legendPlate->Position(Vector2(px, py));
+			m_legendPlate->Scale(Vector2(pw / m_legendPlate->SpriteRect().Width, ph / m_legendPlate->SpriteRect().Height));
+			m_legendPlate->Draw(&m_camera);
+		}
+		m_font.DrawOutlined(frame, Text::Loc::Get("LOC_ID_MAP_SCREEN_5"), px + pw / 2, py + 14, 0.4f, 0xFFD5D5ADu, BLACK, 1, Text::Align::Centre);
+		static const char *const ids[] = { "LOC_ID_MAP_SCREEN_6", "LOC_ID_MAP_SCREEN_7", "LOC_ID_MAP_SCREEN_8",
+			"LOC_ID_MAP_SCREEN_9", "LOC_ID_MAP_SCREEN_10", "LOC_ID_MAP_SCREEN_11", "LOC_ID_MAP_SCREEN_12" };
+		SpriteObj *const icons[] = { m_player, m_boss, m_chestLocked, m_chestFairy, m_chestOpened, m_teleporter, m_bonus };
+		for (int i = 0; i < 7; i++)
+		{
+			const float y = py + 46 + 23 * i;
+			if (icons[i] != nullptr)
+			{
+				const Vector2 keep = icons[i]->Position(), keepScale = icons[i]->Scale();
+				icons[i]->Scale(Vector2(1, 1));
+				icons[i]->Position(Vector2(px + 20, y));
+				icons[i]->Opacity(1);
+				icons[i]->Draw(&m_camera);
+				icons[i]->Position(keep);
+				icons[i]->Scale(keepScale);
+			}
+			m_font.DrawOutlined(frame, Text::Loc::Get(ids[i]), px + 50, y - 1, 0.32f, WHITE, BLACK, 1);
+		}
+		// The keys, in the column on the right
+		float y = 24;
+		auto text = [&](const std::string &t, uint32_t colour)
+		{
+			const std::string w = m_font.Wrap(t, 0.32f, 156);
+			m_font.DrawOutlined(frame, w.c_str(), 313, y, 0.32f, colour, BLACK, 1, Text::Align::Centre);
+			for (char c : w) if (c == '\n') y += m_font.LineSpacing() * 0.32f;
+			y += m_font.LineSpacing() * 0.32f + 14;
+		};
+		if (m_isTeleporter) text(Text::Loc::Get(Text::Loc::Port::TeleporterHelp), WHITE);
+		else
+		{
+			text(Text::Loc::Get("LOC_ID_MAP_SCREEN_3"), WHITE);
+			text(WithButton(Text::Loc::Get("LOC_ID_MAP_SCREEN_2_NEW"), "[Input:0]", "A"), WHITE);
+		}
+		text(WithButton(Text::Loc::Get("LOC_ID_MAP_SCREEN_1_NEW"), "[Input:9]", "SELECT"), GOLD);
+		gfx_view(GFX_WORLD_VIEW);
+	}
+
+	// The second screen: the map around the player, under the HUD
+	void MapScreen::DrawBottom(const Levels::Castle &castle, float playerX, float playerY, double dt, bool alzheimers)
+	{
+		m_time += dt;
+		m_playerX = playerX;
+		m_playerY = playerY;
+		if (alzheimers)
+			m_font.DrawOutlined(gfx_frame(), "?????", 160, 130, 0.8f, WHITE, BLACK, 2, Text::Align::Centre);
+		else
+			DrawRooms(castle, 160 - playerX / SCALE_X, 150 - playerY / SCALE_Y, 1);
 	}
 
 	// The minimap (ProceduralLevelScreen: MapObj in Rectangle(1320 - 250,

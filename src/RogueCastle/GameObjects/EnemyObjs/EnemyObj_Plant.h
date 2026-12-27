@@ -19,31 +19,22 @@ public:
 
 protected:
 	void InitializeEV() override;
+
+private:
+	void Spit(float angleDeg);
+	void InitializeOne(EnemyDifficulty difficulty);
+	/* the original's logic */
+	bool InitializeLogic() override;
 	void RunBasicLogic() override;
 	void RunAdvancedLogic() override;
 	void RunExpertLogic() override;
 	void RunMinibossLogic() override;
-	void UpdateEnemy(GameTime *gameTime) override;
-
-private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_SPIT
-	};
-
-	void StartAction(Action action);
-	void UpdateAction();
-	void Spit(float angleDeg);
-	void InitializeOne(EnemyDifficulty difficulty);
-
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalMiniBossLB;
+	LogicBlock m_generalCooldownLB;
+	LogicBlock m_generalCooldownExpertLB;
 };
 
 } // namespace RogueCastle

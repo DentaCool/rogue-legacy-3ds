@@ -22,9 +22,10 @@ namespace RogueCastle
 	{
 	public:
 		~TraitEffects();
+		// lamp: the upgraded spelunker's light is on, no darkness
 		// hero: the traits; glasses: SpecialItem == Glasses; px, py: the
 		// hero on screen
-		void World(uint32_t *frame, const Lineage::Heir &hero, bool glasses, bool dungeon, float px, float py);
+		void World(uint32_t *frame, const Lineage::Heir &hero, bool glasses, bool dungeon, bool lamp, float px, float py);
 		void Screen(uint32_t *frame, const Lineage::Heir &hero, bool glasses, DS2DEngine::Camera2D *camera, double dt);
 
 	private:

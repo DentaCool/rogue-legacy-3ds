@@ -9,6 +9,7 @@
 #include <vector>
 
 #include <cctype>
+#include <cmath>
 
 #include "../../Audio/Audio.h"
 #include "../../SpriteSystem/SpriteLibrary.h"
@@ -49,7 +50,7 @@ namespace RogueCastle
 
 	DialogueScreen::~DialogueScreen()
 	{
-		delete m_box; delete m_continue; delete m_plate; delete m_highlight;
+		delete m_box; delete m_continue; delete m_end; delete m_plate; delete m_highlight;
 	}
 
 	bool DialogueScreen::LoadContent(const char *assetsDir)
@@ -61,6 +62,7 @@ namespace RogueCastle
 		m_box->Position(Vector2(BOX_X, BOX_Y));
 		m_continue = Make("ContinueTextIcon_Sprite");
 		m_continue->Scale(Vector2(2, 2));
+		m_end = Make(SpriteSystem::SpriteLibrary::ContainsSprite("EndTextIcon_Sprite") ? "EndTextIcon_Sprite" : "ContinueTextIcon_Sprite");
 		m_plate = Make("GameOverStatPlate_Sprite");
 		m_plate->Position(Vector2(1320 / 2, 720 / 2));
 		m_highlight = Make("DialogueChoiceHighlight_Sprite");
@@ -117,7 +119,6 @@ namespace RogueCastle
 		const char *arg0, const char *arg1)
 	{
 		if (rl_trace()) fprintf(stderr, "dialogue: open %s\n", name);
-		m_scrambledPage = -1;
 		m_entry = Find(name);
 		m_choice = Find(choice);
 		m_female = isFemale;
@@ -127,7 +128,39 @@ namespace RogueCastle
 		m_selected = 0;
 		m_choosing = false;
 		m_time = 0;
+		m_closing = -1;
+		if (m_entry != nullptr)
+		{
+			Audio::PlaySound("DialogOpen");
+			StartPage();
+		}
 		return m_entry != nullptr;
+	}
+
+	size_t DialogueScreen::Cut(const std::string &text, int letters)
+	{
+		size_t i = 0;
+		for (; i < text.size(); i++)
+			if ((text[i] & 0xC0) != 0x80 && letters-- == 0) break;
+		return i;
+	}
+
+	void DialogueScreen::StartPage()
+	{
+		m_words = Text(m_entry->pages[m_page].text);
+		const std::string *args[] = { &m_arg0, &m_arg1 };
+		for (int a = 0; a < 2; a++)
+		{
+			const char mark[] = { '{', (char) ('0' + a), '}', 0 };
+			if (args[a]->empty()) continue;
+			for (size_t at = m_words.find(mark); at != std::string::npos; at = m_words.find(mark))
+				m_words.replace(at, 3, *args[a]);
+		}
+		if (Dyslexia) m_words = RandomizeSentence(m_words);
+		m_letters = 0;
+		for (char c : m_words) m_letters += (c & 0xC0) != 0x80;
+		m_typed = 0;
+		m_typeCounter = 0;
 	}
 
 	DialogueScreen::Result DialogueScreen::Update(uint32_t pressed, double dt)
@@ -135,6 +168,33 @@ namespace RogueCastle
 		if (m_entry == nullptr) return Result::Closed;
 		if (rl_trace() && (pressed & (BTN_A | BTN_B))) fprintf(stderr, "dialogue: A/B at page %d, time %.2f\n", m_page, m_time);
 		m_time += dt;
+		if (m_closing >= 0)
+		{
+			m_closing += (float) dt;
+			if (m_closing < 0.3f) return Result::Open;
+			m_entry = nullptr;
+			return m_choosing ? m_selected == 0 ? Result::Confirmed : Result::Cancelled : Result::Closed;
+		}
+		if (Typing())
+		{
+			// TextObj.Draw: at most one letter a frame. The original times the
+			// page by the length of its text's name, not of the text.
+			m_typeCounter -= (float) dt;
+			if (m_typeCounter <= 0)
+			{
+				m_typeCounter = strlen(m_entry->pages[m_page].text) * 0.03f / m_letters;
+				m_typed++;
+				Audio::PlaySound("dialogue_tap");
+			}
+		}
+		// The question comes with the last page (Update, line 353)
+		if (m_choice != nullptr && !m_choosing && m_page == m_entry->count - 1)
+		{
+			m_typed = -1;
+			m_choosing = true;
+			Audio::PlaySound("DialogOpenBump");
+		}
+		if (m_time < 0.5) return Result::Open;   // m_inputDelayTimer
 		if (m_choosing)
 		{
 			if (pressed & (BTN_UP | BTN_DOWN))
@@ -145,31 +205,91 @@ namespace RogueCastle
 			if (pressed & (BTN_A | BTN_B))
 			{
 				if (rl_trace()) fprintf(stderr, "dialogue: choice %d\n", m_selected);
-				m_entry = nullptr;
-				Audio::PlaySound(m_selected == 0 ? "ShopMenuConfirm" : "ShopMenuCancel");
-				return m_selected == 0 ? Result::Confirmed : Result::Cancelled;
+				m_closing = 0;
+				Audio::PlaySound(m_selected == 0 ? "DialogueMenuConfirm" : "DialogueMenuCancel");
+				Audio::PlaySound("DialogMenuClose");
 			}
 			return Result::Open;
 		}
 		if (pressed & (BTN_A | BTN_B))
 		{
 			if (rl_trace()) fprintf(stderr, "dialogue: page %d of %d\n", m_page + 1, m_entry->count);
-			if (++m_page >= m_entry->count)
+			if (Typing()) m_typed = -1;   // StopTypeWriting(true)
+			else if (m_page + 1 < m_entry->count)
 			{
-				if (m_choice != nullptr)
-				{
-					if (rl_trace()) fprintf(stderr, "dialogue: choosing\n");
-					m_choosing = true;
-					m_page = m_entry->count - 1;
-				}
-				else
-				{
-					m_entry = nullptr;
-					return Result::Closed;
-				}
+				m_page++;
+				StartPage();
+			}
+			else
+			{
+				m_closing = 0;
+				Audio::PlaySound("DialogMenuClose");
 			}
 		}
 		return Result::Open;
+	}
+
+	// The small arrow, a square on the last page; it bobs
+	void DialogueScreen::DrawContinue(float x, float y, float scale)
+	{
+		if (m_choosing || Typing()) return;
+		DS2DEngine::SpriteObj *icon = m_page + 1 < m_entry->count ? m_continue : m_end;
+		icon->Position(Vector2(x, y + sinf((float) m_time * 20) * scale));
+		icon->Scale(Vector2(scale, scale));
+		icon->Draw(&m_camera);
+	}
+
+	// The 3DS: in the top screen's own 400x240 pixels, the letters twice as
+	// large; the box grows with the text
+	void DialogueScreen::DrawPixels(uint32_t *frame, const char *speaker, float shown)
+	{
+		gfx_view(GFX_TOP_SCREEN, 1, 0, 0);
+		const Vector2 centre = m_camera.Position();
+		const float zoom = m_camera.Zoom(), boxW = 392, room = boxW - 40;
+		m_camera.Position(Vector2(SCREEN_W / 2, SCREEN_H / 2));
+		m_camera.Zoom(1);
+		float scale = 0.4f, textH = 0;
+		std::string text;
+		for (;; scale -= 0.02f)
+		{
+			text = m_font.Wrap(m_words.c_str(), scale, room);
+			int lines = 1;
+			for (char c : text) lines += c == '\n';
+			textH = m_font.LineSpacing() * scale * lines;
+			if (textH <= 96 || scale < 0.28f) break;
+		}
+		const float boxH = fmaxf(textH + 46, 84);
+		const Vector2 boxScale = m_box->Scale(), boxAt = m_box->Position();
+		m_box->Scale(Vector2(1, 1));
+		m_box->Scale(Vector2(boxW / m_box->Width(), boxH / m_box->Height()));
+		const float rise = (1 - shown) * 40;
+		if (m_typed >= 0) text.resize(Cut(text, m_typed));
+		const uint32_t alpha = (uint32_t) (shown * 255) << 24;
+		m_box->Opacity(shown);
+		m_box->Position(Vector2(200, 4 + boxH / 2 - rise));
+		m_box->Draw(&m_camera);
+		m_box->Scale(boxScale);
+		m_box->Position(boxAt);
+		m_font.DrawOutlined(frame, speaker, 22, 9 - rise, 0.42f, alpha | (SPEAKER & 0xFFFFFF), alpha, 1);
+		m_font.DrawOutlined(frame, text.c_str(), 22, 31 - rise, scale, alpha | 0xFFFFFF, alpha, 1);
+		if (m_closing < 0) DrawContinue(358, boxH - 16, 1);
+		if (m_choosing && m_choice != nullptr && m_closing < 0)
+		{
+			const Vector2 plateAt = m_plate->Position();
+			const float y = 190;
+			m_plate->Scale(Vector2(0.9f, 0.65f));
+			m_plate->Position(Vector2(200, y));
+			m_plate->Draw(&m_camera);
+			m_plate->Scale(Vector2(1, 1));
+			m_plate->Position(plateAt);
+			m_highlight->Position(Vector2(200, m_selected == 0 ? y - 17 : y + 14));
+			m_highlight->Draw(&m_camera);
+			m_font.DrawOutlined(frame, Text(m_choice->pages[0].speaker), 200, y - 30, 0.4f, WHITE, BLACK, 1, Text::Align::Centre);
+			m_font.DrawOutlined(frame, Text(m_choice->pages[0].text), 200, y + 1, 0.4f, WHITE, BLACK, 1, Text::Align::Centre);
+		}
+		m_camera.Position(centre);
+		m_camera.Zoom(zoom);
+		gfx_view(GFX_WORLD_VIEW);
 	}
 
 	void DialogueScreen::Draw(uint32_t *frame)
@@ -177,33 +297,30 @@ namespace RogueCastle
 		if (m_entry == nullptr) return;
 		gfx_begin(frame);
 		const Dialogue::Page &page = m_entry->pages[m_page];
+		// OnEnter / HandleInput: the box fades and slides in and out in 0.3 s,
+		// the game behind goes half dark
+		const float in = fminf((float) m_time / 0.3f, 1), out = m_closing < 0 ? 0 : fminf(m_closing / 0.3f, 1);
+		const float shown = (in < 0.5f ? 2 * in * in : 1 - 2 * (1 - in) * (1 - in)) * (1 - out * out);
+		gfx_dim(0, SCREEN_H, 256 - (int) (128 * in * (1 - out)));
+		if (GFX_DUAL_SCREEN)
+		{
+			DrawPixels(frame, Text(page.speaker), shown);
+			return;
+		}
+		const float y = BOX_Y - (1 - shown) * (out > 0 ? 150 : 50);
+		const uint32_t alpha = (uint32_t) (shown * 255) << 24;
+		m_box->Opacity(shown);
+		m_box->Position(Vector2(BOX_X, y));
 		m_box->Draw(&m_camera);
 		const float w = m_box->Width(), h = m_box->Height();
 		// speaker at (-W/2.2, -H/1.6), text at (-W/2.15, -H/3.5) from the box centre
-		m_font.DrawOutlined(frame, Text(page.speaker), SX(BOX_X - w / 2.2f), SY(BOX_Y - h / 1.6f), 0.34f, SPEAKER, BLACK, 1);
-		const char *pageText = Text(page.text);
-		std::string formatted = pageText;
-		if (m_arg0.empty() == false)
-			for (size_t at = formatted.find("{0}"); at != std::string::npos; at = formatted.find("{0}"))
-				formatted.replace(at, 3, m_arg0);
-		if (m_arg1.empty() == false)
-			for (size_t at = formatted.find("{1}"); at != std::string::npos; at = formatted.find("{1}"))
-				formatted.replace(at, 3, m_arg1);
-		pageText = formatted.c_str();
-		if (Dyslexia)
-		{
-			if (m_scrambledPage != m_page) { m_scrambled = RandomizeSentence(pageText); m_scrambledPage = m_page; }
-			pageText = m_scrambled.c_str();
-		}
-		std::string text = m_font.Wrap(pageText, 0.28f, w * 0.5f * 0.9f);
-		m_font.DrawOutlined(frame, text.c_str(), SX(BOX_X - w / 2.15f), SY(BOX_Y - h / 3.5f), 0.28f, WHITE, BLACK, 1);
-		if (!m_choosing && ((int) (m_time * 3)) % 2 == 0)
-		{
-			m_continue->Position(Vector2(BOX_X + w / 2 - 60, BOX_Y + h / 2 - 40));
-			m_continue->Draw(&m_camera);
-		}
+		m_font.DrawOutlined(frame, Text(page.speaker), SX(BOX_X - w / 2.2f), SY(y - h / 1.6f), 0.34f, alpha | (SPEAKER & 0xFFFFFF), alpha, 1);
+		std::string text = m_font.Wrap(m_words.c_str(), 0.28f, w * 0.5f * 0.9f);
+		if (m_typed >= 0) text.resize(Cut(text, m_typed));
+		m_font.DrawOutlined(frame, text.c_str(), SX(BOX_X - w / 2.15f), SY(y - h / 3.5f), 0.28f, alpha | 0xFFFFFF, alpha, 1);
+		if (m_closing < 0) DrawContinue(BOX_X + w / 2 - 60, BOX_Y + h / 2 - 40, 2);
 
-		if (m_choosing && m_choice != nullptr)
+		if (m_choosing && m_choice != nullptr && m_closing < 0)
 		{
 			// The choice plate in the middle: "Confirmer" over "Annuler"
 			m_plate->Draw(&m_camera);

@@ -1,5 +1,9 @@
 /* Port of RogueCastle/src/Game Objects/Player/PlayerObj.cs. */
 #include "PlayerObj.h"
+#include "../../Types/SpecialItemType.h"
+#include "../../../DS2DEngine/CDGMath.h"
+#include "../ItemDropObj.h"
+#include "../../Cheats/Cheats.h"
 #include "../../../debugflags.h"
 #include "../../Equipment/EquipmentData.h"
 #include "../../../Text/Loc.h"
@@ -19,11 +23,14 @@
 #include "../EnemyObjs/EnemyObj.h"
 #include "../../Screens/ProceduralLevelScreen.h"
 #include "../../Lineage/Lineage.h"
+#include "../../../SpriteSystem/SpriteLibrary.h"
 #include "../../Skills/SkillTree.h"
 #include "../../../Audio/Audio.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <map>
 
 namespace RogueCastle
 {
@@ -40,6 +47,7 @@ PlayerObj::PlayerObj()
 	/* PlayerObj.cs line 397 / 340. */
 	Scale(Vector2(2, 2));
 	ForceDraw(true);
+	OutlineWidth(2);
 	CollisionTypeTag(2);   /* GameTypes.CollisionType_PLAYER */
 	IsWeightedFlag = true;
 	IsCollidableFlag = true;
@@ -82,7 +90,8 @@ float PlayerObj::TotalMovementSpeed()
 	Equipment::Totals equip = m_stats->equipment.ComputeTotals();
 	float classMod = m_stats->hero.classType == ClassType::Ninja || m_stats->hero.classType == ClassType::Ninja2 ? PlayerEV::NINJA_MOVESPEED_MOD : 0;
 	/* Hyperactive is already in Speed (GameFlow) */
-	return Speed * (1 + equip.secondary[EquipmentSecondaryDataType::MoveSpeed]
+	const float flight = State == STATE_FLYING || State == STATE_DRAGON ? GameEV::FLIGHT_SPEED_MOD : 0;
+	return Speed * (1 + flight + equip.secondary[EquipmentSecondaryDataType::MoveSpeed]
 		+ equip.runes[EquipmentAbilityType::MovementSpeed] * GameEV::RUNE_MOVEMENTSPEED_MOD + classMod);
 }
 
@@ -92,6 +101,101 @@ void PlayerObj::ChangeSprite(const std::string &spriteName)
 	UpdateEquipmentObjs();
 }
 
+void PlayerObj::WearPieces(DS2DEngine::ObjContainer *body, const Lineage::Heir &hero)
+{
+	const int head = hero.classType == ClassType::Dragon ? PlayerPart::DragonHelm : hero.classType == ClassType::Traitor ? PlayerPart::IntroHelm : hero.headPiece;
+	const int pieces[][2] = { { PlayerPart::Head, head }, { PlayerPart::Chest, hero.chestPiece },
+		{ PlayerPart::ShoulderA, hero.shoulderPiece }, { PlayerPart::ShoulderB, hero.shoulderPiece } };
+	for (const auto &p : pieces)
+	{
+		if (p[0] >= body->NumChildren()) continue;
+		std::string name = body->GetChildAt(p[0])->SpriteName();
+		const size_t end = name.find('_');
+		if (end == std::string::npos || end == 0) continue;
+		name.replace(end - 1, 1, std::to_string(p[1]));
+		if (name != body->GetChildAt(p[0])->SpriteName() && SpriteSystem::SpriteLibrary::ContainsSprite(name))
+			body->GetChildAt(p[0])->ChangeSprite(name);
+	}
+	const bool light = hero.classType == ClassType::SpellSword || hero.classType == ClassType::SpellSword2;
+	for (int part : { PlayerPart::Sword1, PlayerPart::Sword2 })
+		if (part < body->NumChildren()) body->GetChildAt(part)->Opacity(light ? 0 : 1);
+	for (int i = 0; i < body->NumChildren(); i++)
+		body->GetChildAt(i)->OutlineColour(light ? Color(255, 255, 255) : Color(0, 0, 0));
+}
+
+struct SkinRun { short x, y, w, h; bool dark; };   /* texels, from the picture's corner */
+static const std::vector<SkinRun> &SkinOf(const Texture *sheet, const Rectangle &src)
+{
+	static std::map<std::pair<int, int>, std::vector<SkinRun>> known;   /* by place in the player's sheet */
+	auto it = known.find({ src.X, src.Y });
+	if (it != known.end()) return it->second;
+	std::vector<SkinRun> &runs = known[{ src.X, src.Y }];
+	auto skin = [&](int x, int y)
+	{
+		const uint32_t p = gfx_texel(sheet, src.X + x, src.Y + y) & 0xFFFFFFu;
+		return p == 0xE7AF83u ? 1 : p == 0xC76D70u ? 2 : 0;   /* m_skinColour1, 2 */
+	};
+	for (int y = 0; y < src.Height; y++)
+		for (int x = 0; x < src.Width; x++)
+		{
+			const int kind = skin(x, y);
+			if (kind == 0) continue;
+			int end = x + 1;
+			while (end < src.Width && skin(end, y) == kind) end++;
+			bool joined = false;
+			for (SkinRun &r : runs)
+				if (r.x == x && r.w == end - x && r.y + r.h == y && r.dark == (kind == 2)) { r.h++; joined = true; break; }
+			if (!joined) runs.push_back({ (short) x, (short) y, (short) (end - x), 1, kind == 2 });
+			x = end - 1;
+		}
+	return runs;
+}
+
+void PlayerObj::DrawFace(Camera2D *camera, DS2DEngine::ObjContainer *body, const Lineage::Heir &hero)
+{
+	/* line 3448: the head once more, over the arms, then what goes over it */
+	if (!body->Visible() || body->NumChildren() <= PlayerPart::Extra) return;
+	SpriteObj *head = static_cast<SpriteObj *>(body->GetChildAt(PlayerPart::Head));
+	const Texture *sheet = SpriteSystem::SpriteLibrary::GetSprite(head->SpriteName());
+	if (sheet == nullptr || !head->Visible()) return;
+	head->Draw(camera);
+	const bool lich = hero.classType == ClassType::Lich || hero.classType == ClassType::Lich2;
+	const bool assassin = hero.classType == ClassType::Assassin || hero.classType == ClassType::Assassin2;
+	const Color tint = head->TextureColor();
+	if (lich || assassin || tint.R != 255 || tint.G != 255 || tint.B != 255)
+	{
+		static Texture white = {};
+		if (white.px == nullptr)
+		{
+			white.w = white.h = 64;
+			white.shift = 1;
+			white.stride = 32;
+			white.px = (uint32_t *) malloc(32 * 32 * 4);
+			memset(white.px, 255, 32 * 32 * 4);
+			gfx_upload_texture(&white);
+		}
+		const Rectangle src = head->SpriteRect();
+		const Vector2 anchor = head->Anchor();
+		const float opacity = head->Opacity() < 0 ? 0 : head->Opacity() > 1 ? 1 : head->Opacity();
+		for (const SkinRun &r : SkinOf(sheet, src))
+		{
+			Color c = assassin ? Color(0, 0, 0) : lich ? (r.dark ? Color(198, 198, 198) : Color(255, 255, 255)) : r.dark ? Color(199, 109, 112) : Color(231, 175, 131);
+			c.A = (unsigned char) (255 * opacity + 0.5f);
+			const float left = head->Flip() == SpriteEffects::FlipHorizontally ? (float) (src.Width - r.x - r.w) : (float) r.x;
+			camera->Draw(&white, head->AbsPosition(), Rectangle(0, 0, r.w, r.h), c, (body->Rotation() + head->Rotation()) * 3.14159265f / 180,
+				Vector2(anchor.X - left, anchor.Y - r.y), body->Scale() * head->Scale(), SpriteEffects::None);
+		}
+	}
+	for (int part : { PlayerPart::Bowtie, PlayerPart::Glasses, PlayerPart::Extra })
+		body->GetChildAt(part)->Draw(camera);
+}
+
+void PlayerObj::Draw(Camera2D *camera)
+{
+	PhysicsObjContainer::Draw(camera);
+	if (m_stats != nullptr && State != STATE_TANOOKI) DrawFace(camera, this, m_stats->hero);
+}
+
 void PlayerObj::UpdateEquipmentObjs()
 {
 	/* PlayerObj.cs line 455 (UpdateEquipmentObjs): the class piece (shield,
@@ -99,8 +203,20 @@ void PlayerObj::UpdateEquipmentObjs()
 	 * female parts and the dragon's wings. */
 	if (NumChildren() <= PlayerPart::Light)
 		return;   /* container smaller than expected: nothing to toggle */
+	if (State == STATE_TANOOKI)
+		return;   /* the statue is a single picture */
 	int cls = m_stats != nullptr ? m_stats->hero.classType : ClassType::Knight;
 	const std::string name = SpriteName();
+	if (m_stats != nullptr)
+	{
+		WearPieces(this, m_stats->hero);
+		if ((cls == ClassType::SpellSword || cls == ClassType::SpellSword2) && m_activeLS == LS_NONE)
+		{
+			if (State == STATE_WALKING) GetChildAt(PlayerPart::Arms)->ChangeSprite("PlayerWalkingArmsSpellSword_Sprite");
+			else if (State == STATE_JUMPING && !IsAirAttacking && !IsKilled)
+				GetChildAt(PlayerPart::Arms)->ChangeSprite(AccelerationY() < 0 ? "PlayerFallingArmsSpellSword_Sprite" : "PlayerJumpingArmsSpellSword_Sprite");
+		}
+	}
 	auto extra = [&](const char *part) {
 		std::string partName = name;
 		size_t at = partName.find("_Character");
@@ -115,7 +231,8 @@ void PlayerObj::UpdateEquipmentObjs()
 	else if (cls == ClassType::Barbarian || cls == ClassType::Barbarian2) extra("Horns_Sprite");
 	else GetChildAt(PlayerPart::Extra)->Visible(false);
 
-	GetChildAt(PlayerPart::Light)->Visible(false);
+	GetChildAt(PlayerPart::Light)->Opacity(0.3f);   /* the upgraded spelunker's lamp (line 482) */
+	GetChildAt(PlayerPart::Light)->Visible(m_lightOn && cls == ClassType::Banker2);
 	GetChildAt(PlayerPart::Glasses)->Visible(m_stats != nullptr && m_stats->SpecialItem == 8 /* SpecialItemType.Glasses */);
 	GetChildAt(PlayerPart::Hair)->Visible(m_stats == nullptr || !m_stats->hero.HasTrait(TraitType::Baldness));
 	bool female = m_stats != nullptr && m_stats->hero.isFemale;
@@ -168,6 +285,13 @@ void PlayerObj::ExecuteLogicSet(ActiveLS ls)
 	 * (PlayerObj.cs InitializeLogic line 276), one step at a time:
 	 * each PlayAnimation step completes before the next one runs. */
 	m_activeLS = ls;
+	const uint8_t cls = m_stats != nullptr ? m_stats->hero.classType : 0;
+	if (cls == ClassType::SpellSword || cls == ClassType::SpellSword2)
+	{
+		/* FadeSword (line 3495): a white blade, there for 0.3 s */
+		m_swordFade = 0;
+		m_partColour[PlayerPart::Sword1] = m_partColour[PlayerPart::Sword2] = Color(255, 255, 255);
+	}
 	m_lsStep = 0;
 	UpdateLogicSet();
 }
@@ -185,13 +309,7 @@ void PlayerObj::UpdateLogicSet()
 		switch (m_lsStep)
 		{
 		case 0:   /* ChangeSprite + AnimationDelay + PlayAnimation(2, 4) */
-			/* PlayerObj.cs line 2150: lower or higher with the gonad traits */
-			if (m_stats != nullptr && m_stats->hero.HasTrait(TraitType::Hypergonadism))
-				Audio::PlaySound("Player_Attack01_Low", "Player_Attack02_Low");
-			else if (m_stats != nullptr && m_stats->hero.HasTrait(TraitType::Hypogonadism))
-				Audio::PlaySound("Player_Attack01_High", "Player_Attack02_High");
-			else
-				Audio::PlaySound("Player_Attack01", "Player_Attack02");   /* the attack LogicSets */
+			PlayAttackSound();
 			ChangeSprite("PlayerAttacking3_Character");
 			UpdateEquipmentObjs();
 			AnimationDelay(1.0f / (20 + (m_stats != nullptr ? m_stats->skills.ModifierAmount(Skills::SkillType::Attack_Speed_Up) : 0)));   /* line 246 */
@@ -214,6 +332,7 @@ void PlayerObj::UpdateLogicSet()
 		{
 		case 0:   /* IsAirAttacking + ChangeSprite + AnimationDelay */
 			IsAirAttacking = true;
+			PlayAttackSound();
 			ChangeSprite("PlayerAirAttack_Character");
 			UpdateEquipmentObjs();
 			AnimationDelay(1.0f / (20 + (m_stats != nullptr ? m_stats->skills.ModifierAmount(Skills::SkillType::Attack_Speed_Up) : 0)));   /* line 246 */
@@ -305,10 +424,10 @@ void PlayerObj::Update(GameTime *gameTime)
 		if (m_rapidDaggerTimer <= 0)
 		{
 			m_rapidDaggerQueue--;
+			m_rapidDaggerTimer += m_throwingAxes ? 0.15f : 0.05f;
+			CastDaggers(m_rapidDaggerQueue < 4);
 			if (m_rapidDaggerQueue == 0)
 				m_throwingAxes = false;
-			m_rapidDaggerTimer = 0.05f;
-			CastDaggers(m_rapidDaggerQueue < 4);
 		}
 	}
 
@@ -326,8 +445,38 @@ void PlayerObj::Update(GameTime *gameTime)
 		m_blinkCounter -= elapsedSeconds;
 	if (m_swearBubbleCounter > 0)
 		m_swearBubbleCounter -= elapsedSeconds;
-	for (int i = 0; i < NumChildren(); i++)
-		GetChildAt(i)->TextureColor(m_blinkCounter > 0 ? m_blinkColour : i <= PlayerPart::Light ? m_partColour[i] : Color(255, 255, 255));
+	/* PlayerObj.cs line 1262: the marks some traits and classes leave */
+	if (m_stats != nullptr && m_levelScreen != nullptr && !IsKilled)
+	{
+		ImpactEffectPool &effects = m_levelScreen->Effects();
+		const uint8_t c = m_stats->hero.classType;
+		if (m_stats->hero.HasTrait(TraitType::Ambilevous) && CurrentSpeed() == 0 && (m_ambilevousTimer -= elapsedSeconds) <= 0)
+		{
+			m_ambilevousTimer = 0.4f;
+			effects.DisplayQuestionMark(Vector2(X(), (float) Bounds().Top()));
+		}
+		if ((c == ClassType::SpellSword || c == ClassType::SpellSword2) && (m_wizardSparkleCounter -= elapsedSeconds) <= 0)
+		{
+			m_wizardSparkleCounter = 0.2f;
+			effects.DisplayChestSparkleEffect(Position());
+			effects.DisplayChestSparkleEffect(Position());
+		}
+		if ((c == ClassType::Assassin || c == ClassType::Assassin2) && (m_assassinSmokeTimer -= elapsedSeconds) <= 0)
+		{
+			m_assassinSmokeTimer = CurrentSpeed() > 0 ? 0.05f : 0.15f;
+			effects.BlackSmokeEffect(this);
+		}
+	}
+	ShowColours();
+	if (ShoutMagnitude < 3) ShoutMagnitude += 3 * (float) gameTime->ElapsedGameTime;
+	if (m_swordFade < 1)
+	{
+		m_swordFade += (float) gameTime->ElapsedGameTime;
+		const float t = m_swordFade, shown = t < 0.1f ? t * 10 : t < 0.2f ? 1 : t < 0.3f ? (0.3f - t) * 10 : 0;
+		const uint8_t cls = m_stats != nullptr ? m_stats->hero.classType : 0;
+		if ((cls == ClassType::SpellSword || cls == ClassType::SpellSword2) && NumChildren() > PlayerPart::Sword2)
+			for (int part : { PlayerPart::Sword1, PlayerPart::Sword2 }) GetChildAt(part)->Opacity(shown);
+	}
 
 	/* PlayerObj.cs line 575: no input while hurt (until landing) */
 	if (!ControlsLocked && State != STATE_HURT)
@@ -369,36 +518,45 @@ void PlayerObj::Update(GameTime *gameTime)
 			}
 		}
 
-		/* Code for jumping and double jumping (PlayerObj.cs line 854). */
-		if (State != STATE_BLOCKING && State != STATE_FLYING && State != STATE_TANOOKI)
+		/* Code for jumping and double jumping (PlayerObj.cs line 854);
+		 * dragons cannot jump. */
+		bool justJumped = false;
+		if (State != STATE_BLOCKING && State != STATE_FLYING && State != STATE_TANOOKI && !IsDragon())
 		{
 			bool downHeld = Game::GlobalInput.Pressed(PLAYER_DOWN1) || Game::GlobalInput.Pressed(PLAYER_DOWN2);
 			if ((Game::GlobalInput.JustPressed(PLAYER_JUMP1) || Game::GlobalInput.JustPressed(PLAYER_JUMP2))
 			    && m_isTouchingGround && m_dropThroughGroundTimer <= 0 && !(downHeld && m_onOneWay))
 			{
 				State = STATE_JUMPING;
+				justJumped = true;
 				AccelerationY(-JumpHeight);
 				m_isJumping = true;
-				Audio::PlaySound("Player_Jump_04");   /* PlayerObj.cs line 867 */
+				Audio::PlaySound(m_stats != nullptr && m_stats->hero.HasTrait(TraitType::Gigantism) ? "Player_Jump_04_Low"
+				                 : m_stats != nullptr && m_stats->hero.HasTrait(TraitType::Dwarfism) ? "Player_Jump_04_High" : "Player_Jump_04");   /* PlayerObj.cs line 867 */
 				/* The IBS trait (PlayerObj.cs line 871): a fart chance. */
 				if (m_stats != nullptr && m_stats->hero.HasTrait(TraitType::IBS)
 				    && rand() % 100 >= GameEV::FART_CHANCE)
+				{
 					Audio::PlaySound("Fart1", "Fart2", "Fart3");
+					if (m_levelScreen != nullptr) m_levelScreen->Effects().DisplayDustEffect(this);
+				}
 			}
 			else if ((Game::GlobalInput.JustPressed(PLAYER_JUMP1) || Game::GlobalInput.JustPressed(PLAYER_JUMP2))
-			         && !m_isTouchingGround && m_doubleJumpCount < TotalDoubleJumps)
+			         && !m_isTouchingGround && (Cheats::InfiniteJumps || m_doubleJumpCount < TotalDoubleJumps))
 			{
 				State = STATE_JUMPING;
+				justJumped = true;
 				AccelerationY(-DoubleJumpHeight);
 				m_isJumping = true;
 				m_doubleJumpCount++;
 				Audio::PlaySound("Player_DoubleJump");   /* PlayerObj.cs line 849 */
+				if (m_levelScreen != nullptr) m_levelScreen->Effects().DisplayDoubleJumpEffect(Vector2(X(), (float) Bounds().Bottom() + 10));
 			}
 		}
 
 		/* Code for attacking (PlayerObj.cs line 926): only when no attack
 		 * animation is running. */
-		if (!IsLogicSetActive() && State != STATE_BLOCKING && State != STATE_TANOOKI
+		if (!IsLogicSetActive() && State != STATE_BLOCKING && State != STATE_TANOOKI && !IsDragon()
 		    && Game::GlobalInput.JustPressed(PLAYER_ATTACK))
 		{
 			if (State == STATE_JUMPING || !m_isTouchingGround)
@@ -427,17 +585,31 @@ void PlayerObj::Update(GameTime *gameTime)
 		}
 
 		/* Code for casting spells (PlayerObj.cs line 1004). */
-		if (Game::GlobalInput.JustPressed(PLAYER_SPELL) && m_spellCastDelay <= 0)
+		if (m_stats != nullptr && m_stats->hero.spell == SpellType::DragonFireNeo && m_rapidSpellCastDelay <= 0
+		    && (Game::GlobalInput.Pressed(PLAYER_ATTACK) || Game::GlobalInput.Pressed(PLAYER_SPELL)))
+		{
+			/* a breath every 0.2 s while held */
+			m_rapidSpellCastDelay = 0.2f;
+			CastSpell(false);
+		}
+		else if (IsDragon() ? Game::GlobalInput.JustPressed(PLAYER_SPELL) || Game::GlobalInput.JustPressed(PLAYER_ATTACK)
+		                    : Game::GlobalInput.JustPressed(PLAYER_SPELL) && m_spellCastDelay <= 0)
 			CastSpell(false);
 
 		/* Code for blocking (PlayerObj.cs line 756): the upgraded
 		 * knight, while the block button is held. */
-		if (Game::GlobalInput.Pressed(PLAYER_BLOCK) && CanBlock() && !IsLogicSetActive())
+		if (Game::GlobalInput.Pressed(PLAYER_BLOCK) && CanBlock() && !IsLogicSetActive() && State != STATE_TANOOKI)
 		{
 			if (CurrentMana >= BlockManaDrain())
 			{
 				if (m_isTouchingGround)
 					CurrentSpeed(0);
+				if (State == STATE_FLYING)
+				{
+					CurrentSpeed(0);
+					AccelerationX(0);
+					AccelerationY(0);
+				}
 				State = STATE_BLOCKING;
 				if (Game::GlobalInput.JustPressed(PLAYER_BLOCK))
 					Audio::PlaySound("Player_Block_Action");
@@ -448,13 +620,15 @@ void PlayerObj::Update(GameTime *gameTime)
 		else if (State == STATE_BLOCKING)
 		{
 			/* The block ends with the button (PlayerObj.cs line 780). */
-			State = m_isTouchingGround ? STATE_IDLE : STATE_JUMPING;
+			State = m_isTouchingGround ? STATE_IDLE : m_isFlying ? STATE_FLYING : STATE_JUMPING;
 		}
 
 		/* The class powers on the block button (PlayerObj.cs line 1011),
 		 * outside the bonus rooms (not ported yet, they are fine). */
 		if (Game::GlobalInput.JustPressed(PLAYER_BLOCK))
 			CastClassPower();
+		if (IsDragon() && (Game::GlobalInput.JustPressed(PLAYER_JUMP1) || Game::GlobalInput.JustPressed(PLAYER_JUMP2)))
+			ToggleDragonFlight();   /* line 1089 */
 
 		/* Code for dashing (PlayerObj.cs line 1109). */
 		if (m_dashCooldownCounter <= 0
@@ -479,7 +653,58 @@ void PlayerObj::Update(GameTime *gameTime)
 				AccelerationY(0);
 				m_activeLS = LS_NONE;   /* Stop the running attack. */
 				AnimationDelay(1 / 10.0f);
+				if (m_levelScreen != nullptr) m_levelScreen->Effects().DisplayDashEffect(Vector2(X(), (float) TerrainBounds().Bottom()), dashDir < 0);
+				Audio::PlaySound("Player_Dash");
 			}
+		}
+
+		/* Code for flying (PlayerObj.cs line 1176) */
+		const bool jump = Game::GlobalInput.JustPressed(PLAYER_JUMP1) || Game::GlobalInput.JustPressed(PLAYER_JUMP2);
+		if (State == STATE_FLYING || State == STATE_DRAGON)
+		{
+			if (Game::GlobalInput.Pressed(PLAYER_UP1) || Game::GlobalInput.Pressed(PLAYER_UP2))
+				AccelerationY(-TotalMovementSpeed());
+			else if (Game::GlobalInput.Pressed(PLAYER_DOWN1) || Game::GlobalInput.Pressed(PLAYER_DOWN2))
+				AccelerationY(TotalMovementSpeed());
+			else
+				AccelerationY(0);
+			if (jump && State != STATE_DRAGON)
+				StopFlying(STATE_JUMPING);
+		}
+		else if (jump && !m_isTouchingGround && !justJumped && m_doubleJumpCount >= TotalDoubleJumps && m_dropThroughGroundTimer <= 0
+		         && TotalFlightTime > 0 && m_flightCounter > 0 && !IsDragon() && State != STATE_BLOCKING && State != STATE_TANOOKI)
+		{
+			AccelerationY(0);
+			StartFlying(STATE_FLYING);
+		}
+	}
+
+	if (m_rapidSpellCastDelay > 0)
+		m_rapidSpellCastDelay -= elapsedSeconds;
+	if (m_isFlying && State != STATE_DRAGON)   /* the dragon flies without limit */
+	{
+		m_flightCounter -= elapsedSeconds;
+		if (m_flightCounter <= 0)
+			StopFlying(STATE_JUMPING);
+	}
+	if (IsDragon() && !IsKilled && CurrentMana < MaxMana())   /* line 1412 */
+	{
+		m_dragonManaRechargeCounter += elapsedSeconds;
+		if (m_dragonManaRechargeCounter >= GameEV::MANA_OVER_TIME_TIC_RATE)
+		{
+			m_dragonManaRechargeCounter = 0;
+			CurrentMana += GameEV::DRAGON_MANAGAIN;
+		}
+	}
+	if (State == STATE_TANOOKI && !Cheats::InfiniteMana)
+	{
+		m_tanookiDrainCounter += elapsedSeconds;
+		if (m_tanookiDrainCounter >= GameEV::MANA_OVER_TIME_TIC_RATE)
+		{
+			m_tanookiDrainCounter = 0;
+			CurrentMana -= GameEV::TANOOKI_ACTIVE_MANA_DRAIN;
+			if (CurrentMana <= 0)
+				DeactivateTanooki();
 		}
 	}
 
@@ -517,28 +742,50 @@ void PlayerObj::Update(GameTime *gameTime)
 		AccelerationX(AccelerationX() - 200.0f * elapsedSeconds);
 	X(X() + Heading().X * (CurrentSpeed() * elapsedSeconds));
 
+	/* The footsteps (PlayerObj.cs line 1341) */
+	if (State == STATE_WALKING && m_playerLegs != nullptr)
+	{
+		const bool low = Stats() != nullptr && Stats()->hero.HasTrait(TraitType::Gigantism);
+		const bool high = Stats() != nullptr && Stats()->hero.HasTrait(TraitType::Dwarfism);
+		const int frame = m_playerLegs->CurrentFrame();
+		m_walkDownSound.Update(frame, 4, 0, low ? "Player_WalkDown01_Low" : high ? "Player_WalkDown01_High" : "Player_WalkDown01",
+		                       low ? "Player_WalkDown02_Low" : high ? "Player_WalkDown02_High" : "Player_WalkDown02");
+		m_walkUpSound.Update(frame, 1, 0, low ? "Player_WalkUp01_Low" : high ? "Player_WalkUp01_High" : "Player_WalkUp01",
+		                     low ? "Player_WalkUp02_Low" : high ? "Player_WalkUp02_High" : "Player_WalkUp02");
+	}
+
 	UpdatePlayerCollision();
+	if (rl_trace())
+	{
+		static float hurt = 0;
+		const float before = hurt;
+		hurt = State == STATE_HURT && !IsKilled ? hurt + elapsedSeconds : 0;
+		if (before < 2 && hurt >= 2)
+			fprintf(stderr, "hero STUCK hurt: ground %d slope %d accY %.0f at %.0f,%.0f\n", (int) m_isTouchingGround, (int) m_wasOnSlope, AccelerationY(), X(), Y());
+	}
 	/* CharacterObj.CurrentHealth / CurrentMana are clamped to [0, max] */
 	if (m_stats != nullptr)
 	{
 		if (CurrentHealth > MaxHealth()) CurrentHealth = MaxHealth();
-		if (CurrentMana > MaxMana()) CurrentMana = MaxMana();
+		if (Cheats::InfiniteMana || CurrentMana > MaxMana()) CurrentMana = MaxMana();
 		if (CurrentMana < 0) CurrentMana = 0;
 	}
 	/* The spikes (HazardObj, GLOBAL_DAMAGE_WALL): 20% of the base max hp;
 	 * ForceInvincible does not protect from them (PlayerObj.cs line 2288) */
-	if (m_hazards != nullptr && !IsKilled && State != STATE_HURT && m_invincibleCounter <= 0)
+	if (m_hazards != nullptr && !IsKilled && State != STATE_HURT && State != STATE_TANOOKI && m_invincibleCounter <= 0)
 	{
 		Rectangle me = TerrainBounds();
 		for (const Hazard &h : *m_hazards)
 		{
 			Rectangle r((int) h.x, (int) h.y, (int) h.width, (int) h.height);
 			if (!me.Intersects(r)) continue;
+			/* the spike item: safe on the floor spikes (line 2257) */
+			if (m_stats != nullptr && m_stats->SpecialItem == 4 /* SpecialItemType.SpikeImmunity */ && h.y > Y()) continue;
 			float base = MaxHealth() - (m_stats != nullptr ? m_stats->LichHealth : 0);
 			if (m_stats != nullptr) base /= ClassTotalHPMultiplier(m_stats->hero.classType);
 			int damage = (int) (lroundf(base) * GameEV::HAZARD_DAMAGE_PERCENT);
 			KillerKind = 4;
-			HitPlayer(damage < 1 ? 1 : damage, Vector2(h.x + h.width * 0.5f, h.y + h.height * 0.5f));
+			HitPlayer(damage < 1 ? 1 : damage, h.x + h.width * 0.5f);
 			break;
 		}
 	}
@@ -560,10 +807,12 @@ void PlayerObj::UpdatePlayerCollision()
 	Rectangle probe(tb.X + 1, tb.Bottom() - 1, tb.Width > 2 ? tb.Width - 2 : 1, 11);
 	bool touching = false;
 	bool onOneWay = false;
+	const bool noFurniture = Stats() != nullptr && Stats()->hero.HasTrait(TraitType::NoFurniture);
 	for (const DS2DEngine::IPhysicsObj *terrain : *m_attachedTerrain)
 	{
 		if (!terrain->CollidesTop() || !terrain->IsCollidable() || !terrain->Visible())
 			continue;
+		if (noFurniture && terrain->CollisionTypeTag() == 5) continue;   /* line 1614 */
 		Rectangle t = terrain->TerrainBounds();
 		if (!probe.Intersects(t))
 			continue;
@@ -571,6 +820,8 @@ void PlayerObj::UpdatePlayerCollision()
 		 * one-way (PlayerObj.cs line 1739). */
 		if (m_dropThroughGroundTimer > 0 && !terrain->CollidesBottom())
 			continue;
+		if (!terrain->CollidesBottom() && (State == STATE_FLYING || State == STATE_DRAGON))
+			continue;   /* flight does not land on one-ways (line 1627) */
 		touching = true;
 		onOneWay = !terrain->CollidesBottom();
 		break;
@@ -614,8 +865,11 @@ void PlayerObj::UpdatePlayerCollision()
 	m_wasOnSlope = onSlope;
 	if (touching && State != STATE_DRAGON)
 	{
-		/* Player just landed (PlayerObj.cs line 1795). */
-		if (!m_isTouchingGround)
+		/* Player just landed (PlayerObj.cs line 1753). A hurt hero counts too
+		 * when the hit did not lift him off the ground (a low ceiling, a
+		 * weak knockback): only landing ends that state, he would stay
+		 * frozen for good */
+		if (!m_isTouchingGround || (State == STATE_HURT && AccelerationY() >= 0))
 		{
 			/* PlayerObj.cs line 1774: a hurt hero turns invincible as he
 			 * lands, an air attack is cancelled, the knockback stops */
@@ -630,6 +884,11 @@ void PlayerObj::UpdatePlayerCollision()
 				AnimationDelay(1 / 10.0f);
 			}
 			AccelerationX(0);
+			m_flightCounter = TotalFlightTime;   /* line 1786 */
+			m_isFlying = false;
+			DisableGravityFlag = false;
+			if (State == STATE_TANOOKI)
+				CurrentSpeed(0);
 			/* Reset any jumping states, i.e. air jump, air dash, etc. */
 			m_isJumping = false;
 			m_doubleJumpCount = 0;
@@ -655,15 +914,63 @@ void PlayerObj::UpdatePlayerCollision()
 		}
 		if (m_isTouchingGround == false && m_dropThroughGroundTimer <= 0)
 			m_isTouchingGround = true;
+		/* Line 1755: just landed */
+		if (m_isTouchingGround && (State == STATE_JUMPING || State == STATE_FLYING || State == STATE_HURT))
+		{
+			if (m_stats != nullptr && m_stats->hero.HasTrait(TraitType::Gigantism))
+			{
+				Audio::PlaySound("Player_Land_Low");
+				if (AccelerationY() > 1400)
+				{
+					Audio::PlaySound("TowerLand");
+					if (m_levelScreen != nullptr)
+						for (int x : { TerrainBounds().Left(), TerrainBounds().X + TerrainBounds().Width / 2, TerrainBounds().Right() })
+							m_levelScreen->Effects().DisplayDustEffect(Vector2((float) x, (float) Bounds().Bottom()));
+				}
+			}
+			else
+				Audio::PlaySound(m_stats != nullptr && m_stats->hero.HasTrait(TraitType::Dwarfism) ? "Player_Land_High" : "Player_Land");
+		}
 	}
 	else
 		m_isTouchingGround = false;
 }
 
+void PlayerObj::PlayAttackSound()
+{
+	/* PlayerObj.cs line 2139: an effort now and then, and the blade, lower
+	 * or higher with the gonad traits */
+	const bool low = m_stats != nullptr && m_stats->hero.HasTrait(TraitType::Hypergonadism);
+	const bool high = m_stats != nullptr && m_stats->hero.HasTrait(TraitType::Hypogonadism);
+	const uint8_t cls = m_stats != nullptr ? m_stats->hero.classType : 0;
+	if (m_stats != nullptr && m_stats->hero.isFemale)
+		Audio::PlaySound({ "Player_Female_Effort_03", "Player_Female_Effort_04", "Player_Female_Effort_05", "Player_Female_Effort_06",
+		                   "Player_Female_Effort_07", "Blank", "Blank", "Blank" });
+	else
+		Audio::PlaySound({ "Player_Male_Effort_01", "Player_Male_Effort_02", "Player_Male_Effort_04", "Player_Male_Effort_05",
+		                   "Player_Male_Effort_07", "Blank", "Blank", "Blank" });
+	if (cls == ClassType::SpellSword || cls == ClassType::SpellSword2)
+		Audio::PlaySound("Player_Attack_Sword_Spell_01", "Player_Attack_Sword_Spell_02", "Player_Attack_Sword_Spell_03");
+	else if (!IsAirAttacking)
+		Audio::PlaySound(low ? "Player_Attack01_Low" : high ? "Player_Attack01_High" : "Player_Attack01",
+		                 low ? "Player_Attack02_Low" : high ? "Player_Attack02_High" : "Player_Attack02");
+	else
+		Audio::PlaySound(low ? "Player_AttackDown01_Low" : high ? "Player_AttackDown01_High" : "Player_AttackDown01",
+		                 low ? "Player_AttackDown02_Low" : high ? "Player_AttackDown02_High" : "Player_AttackDown02");
+}
+
 void PlayerObj::RoomTransitionReset()
 {
-	/* PlayerObj.cs line 2504: only spell state is reset here; the port has
-	 * no spells yet. */
+	/* PlayerObj.cs line 2504 */
+	m_timeStopCast = false;
+	ShoutMagnitude = 3;
+	m_translocatorActive = false;
+}
+
+void PlayerObj::ShowColours()
+{
+	for (int i = 0; i < NumChildren(); i++)
+		GetChildAt(i)->TextureColor(m_blinkCounter > 0 ? m_blinkColour : i <= PlayerPart::Light && State != STATE_TANOOKI ? m_partColour[i] : Color(255, 255, 255));
 }
 
 void PlayerObj::Blink(Color colour, float blinkTime)
@@ -880,113 +1187,117 @@ int PlayerObj::MaxWeight() const
 		m_stats->BonusWeight, GameEV::ITEM_STAT_WEIGHT_AMOUNT);
 }
 
-void PlayerObj::HitPlayer(int damage, Vector2 attackPosition)
+void PlayerObj::HitPlayer(int damage, float attackerX, IPhysicsObj *attacker)
 {
-	if (rl_trace()) fprintf(stderr, "hero hit: %d (kind %d %s)\n", damage, KillerKind, KillerName.c_str());
-	/* PlayerObj.cs line 2245 (HitPlayer), subset: no demented/projectile
-	 * special cases, no damage reduction (no equipment yet). */
+	if (Cheats::GodMode) return;
+	if (rl_trace()) fprintf(stderr, "hero hit: %d (kind %d %s) at %.0f,%.0f from %.0f\n", damage, KillerKind, KillerName.c_str(), X(), Y(), attackerX);
+	/* PlayerObj.cs line 2252; the callers check what cannot hurt him */
+	const bool hasStats = m_stats != nullptr, hasLevel = m_levelScreen != nullptr;
+	auto popup = [&](const char *text, uint32_t colour) { if (hasLevel) m_levelScreen->AddPopup(text, X(), (float) Bounds().Top(), colour); };
+	char buf[64];
 	Blink(Color(255, 0, 0), 0.1f);
+	if (hasLevel) m_levelScreen->Effects().DisplayPlayerImpactEffect(Position());
 	AccelerationYFlag = true;   /* in case the acceleration was disabled (dash) */
 	UnlockControls();
 
-	/* PlayerObj.cs line 2296: the armour (TotalDamageReduc = armour /
+	/* line 2296: the armour (TotalDamageReduc = armour /
 	 * (ARMOR_DIVIDER + armour)); ClassDamageTakenMultiplier is always 1 */
-	float armor = TotalArmor();
+	const float armor = TotalArmor();
 	if (armor > 0)
 		damage = (int) (damage - damage * armor / (GameEV::ARMOR_DIVIDER + armor));
-	if (damage < 0) damage = 0;
+	if (damage < 0 || (hasStats && !m_stats->TutorialComplete)) damage = 0;
 	CurrentHealth -= damage;
-	m_isJumping = false;
-
-	if (CurrentHealth > 0)
+	if (attacker != nullptr && CurrentHealth > 0)
 	{
-		/* Knockback: away from the attack (HitPlayer continues at line
-		 * 2335), with the Ectomorph/Endomorph trait mods (line 2353). */
-		State = STATE_HURT;
-		/* PlayerObj.cs line 2345: the attack in progress stops */
-		m_activeLS = LS_NONE;
-		m_lsStep = 0;
-		IsAirAttacking = false;
-		AnimationDelay(1 / 10.0f);
-		/* Tourettes (PlayerObj.cs line 2335): a swearing bubble for 1 s */
-		if (m_stats != nullptr && m_stats->hero.HasTrait(TraitType::Tourettes))
-		{
-			if (m_swearBubble == nullptr)
-			{
-				m_swearBubble = new SpriteObj("SwearBubble1_Sprite");
-				m_swearBubble->Flip(SpriteEffects::FlipHorizontally);
-			}
-			m_swearBubble->ChangeSprite("SwearBubble" + std::to_string(1 + rand() % 4) + "_Sprite");
-			m_swearBubbleCounter = 1;
-		}
-		/* PlayerObj.cs line 2295: the injury cues (male or female). */
-		if (m_stats != nullptr && m_stats->hero.isFemale)
-			Audio::PlaySound("Player_Female_Damage_03", "Player_Female_Damage_04", "Player_Female_Damage_05");
-		else
-			Audio::PlaySound("Player_Male_Injury_01", "Player_Male_Injury_02", "Player_Male_Injury_03");
-		CurrentSpeed(0);   /* the invincibility starts on landing (line 1774) */
-		float knockbackMod = 1;
-		if (m_stats != nullptr && m_stats->hero.HasTrait(TraitType::Ectomorph))
-			knockbackMod = GameEV::TRAIT_ECTOMORPH;
-		else if (m_stats != nullptr && m_stats->hero.HasTrait(TraitType::Endomorph))
-			knockbackMod = GameEV::TRAIT_ENDOMORPH;
-		/* The Hypochondriac sees a hugely inflated number (line 2407). */
-		if (m_stats != nullptr && m_levelScreen != nullptr)
-		{
-			if (m_stats->hero.HasTrait(TraitType::Hypochondriac))
-			{
-				char buf[32];
-				snprintf(buf, sizeof(buf), "%d", damage * 100 + rand() % 99 + 1);
-				m_levelScreen->AddPopup(buf, X(), (float) Bounds().Top(), 0xFFFF0000u);
-			}
-			else
-			{
-				char buf[32];
-				snprintf(buf, sizeof(buf), "-%d", damage);
-				m_levelScreen->AddPopup(buf, X(), (float) Bounds().Top(), 0xFFFF0000u);
-			}
-		}
-		/* away from the attacker's centre (line 2360) */
-		if (attackPosition.X > X())
-			AccelerationX(-KnockBack.X * knockbackMod);
-		else
-			AccelerationX(KnockBack.X * knockbackMod);
-		AccelerationY(-KnockBack.Y * knockbackMod);
+		const int back = (int) (damage * TotalDamageReturn());
+		if (back > 0) attacker->ReturnDamage(back);
 	}
-	else
+	m_isJumping = false;
+	m_isFlying = false;   /* line 2330 */
+	DisableGravityFlag = false;
+
+	/* Tourettes (line 2335): a swearing bubble for 1 s */
+	if (hasStats && m_stats->hero.HasTrait(TraitType::Tourettes))
 	{
-		if (ChallengeMode)
+		if (m_swearBubble == nullptr)
+		{
+			m_swearBubble = new SpriteObj("SwearBubble1_Sprite");
+			m_swearBubble->Flip(SpriteEffects::FlipHorizontally);
+		}
+		m_swearBubble->ChangeSprite("SwearBubble" + std::to_string(1 + rand() % 4) + "_Sprite");
+		m_swearBubbleCounter = 1;
+	}
+	/* line 2343: the attack in progress stops, the invincibility starts
+	 * on landing (line 1774) */
+	State = STATE_HURT;
+	m_activeLS = LS_NONE;
+	m_lsStep = 0;
+	IsAirAttacking = false;
+	AnimationDelay(1 / 10.0f);
+	CurrentSpeed(0);
+	UpdateAnimationState();
+	float knockbackMod = 1;
+	if (hasStats && m_stats->hero.HasTrait(TraitType::Ectomorph))
+		knockbackMod = GameEV::TRAIT_ECTOMORPH;
+	if (hasStats && m_stats->hero.HasTrait(TraitType::Endomorph))
+		knockbackMod = GameEV::TRAIT_ENDOMORPH;
+	AccelerationX((attackerX > X() ? -KnockBack.X : KnockBack.X) * knockbackMod);
+	AccelerationY(-KnockBack.Y * knockbackMod);
+
+	if (CurrentHealth <= 0)
+	{
+		m_blinkCounter = 0;   /* CharacterObj.Kill; the screens show him as he is */
+		ShowColours();
+		/* line 2371: the Revive item (25% hp, used up), then the Death
+		 * Defy skill's roll (10% hp) before dying */
+		const bool revive = hasStats && m_stats->SpecialItem == SpecialItemType::Revive;
+		if (revive || (hasStats && rand() % 100 + 1 <= (int) (m_stats->skills.ModifierAmount(Skills::SkillType::Death_Dodge) * 100)))
+		{
+			CurrentHealth = (float) (int) (MaxHealth() * (revive ? 0.25f : 0.1f));
+			if (revive) m_stats->SpecialItem = SpecialItemType::None;
+			m_invincibleCounter = InvincibilityTime();
+			DeathDefied = true;
+		}
+		else if (ChallengeMode)
 		{
 			CurrentHealth = 1;
 			ChallengeLost = true;
-			m_invincibleCounter = 5;   // until the room kicks him out
-			return;
+			m_invincibleCounter = 5;   /* until the room kicks him out */
 		}
-		/* PlayerObj.cs line 2371: the Revive item (25% hp, used up), then
-		 * the Death Defy skill's roll (10% hp) before dying */
-		if (m_stats != nullptr)
-		{
-			bool revive = m_stats->SpecialItem == 3;   /* SpecialItemType.Revive */
-			bool dodge = !revive && rand() % 100 + 1 <= (int) (m_stats->skills.ModifierAmount(Skills::SkillType::Death_Dodge) * 100);
-			if (revive || dodge)
-			{
-				CurrentHealth = (float) (int) (MaxHealth() * (revive ? 0.25f : 0.1f));
-				if (revive) m_stats->SpecialItem = 0;
-				m_invincibleCounter = InvincibilityTime();
-				Audio::PlaySound("GetItemStinger3");   // DeathDefiedScreen's stinger
-				if (m_levelScreen != nullptr)
-					m_levelScreen->AddPopup(Text::Loc::Get("LOC_ID_SKILL_NAME_3"), X(), (float) Bounds().Top() - 40, 0xFFFFD700u);
-				return;
-			}
-		}
-		if (m_stats != nullptr && m_stats->hero.isFemale)
-			Audio::PlaySound("Player_Female_Death_01", "Player_Female_Death_02");
 		else
-			Audio::PlaySound("Player_Male_Death_01", "Player_Male_Death_02");
-		IsKilled = true;
-		LockControls();
-		Visible(false);
+		{
+			CurrentHealth = 0;
+			IsKilled = true;
+			LockControls();
+		}
 	}
+
+	/* The Hypochondriac sees a hugely inflated number (line 2407) */
+	snprintf(buf, sizeof(buf), "%d", hasStats && m_stats->hero.HasTrait(TraitType::Hypochondriac) ? damage * 100 + rand() % 98 + 1 : damage);
+	popup(buf, 0xFFFF0000u);
+	/* Hedgehog's Curse (line 2413): a quarter of the gold scatters
+	 * around, 50 coins at most */
+	if (hasStats && hasLevel && m_stats->SpecialItem == SpecialItemType::LoseCoins)
+	{
+		int coins = (int) (m_stats->Gold * 0.25f / ItemDropType::CoinAmount);
+		if (coins > 50) coins = 50;
+		const int gold = (int) (coins * ItemDropType::CoinAmount * (1 + TotalGoldBonus()) * (m_stats->HasArchitectFee ? GameEV::ARCHITECT_FEE : 1));
+		m_stats->Gold -= gold;
+		for (int i = 0; i < coins; i++)
+			m_levelScreen->DropItemWide(Position(), ItemDropType::Coin, (float) ItemDropType::CoinAmount);
+		if (gold > 0)
+		{
+			snprintf(buf, sizeof(buf), "-%d %s", gold, Text::Loc::Get("LOC_ID_PLAYER_OBJ_1"));
+			popup(buf, 0xFFFFFF00u);
+		}
+	}
+	/* the injury cues (male or female), whatever comes of it */
+	if (hasStats && m_stats->hero.isFemale)
+		Audio::PlaySound({ "Player_Female_Damage_03", "Player_Female_Damage_04", "Player_Female_Damage_05", "Player_Female_Damage_06", "Player_Female_Damage_07" });
+	else
+		Audio::PlaySound({ "Player_Male_Injury_01", "Player_Male_Injury_02", "Player_Male_Injury_03", "Player_Male_Injury_04", "Player_Male_Injury_05",
+		                   "Player_Male_Injury_06", "Player_Male_Injury_07", "Player_Male_Injury_08", "Player_Male_Injury_09", "Player_Male_Injury_10" });
+	Audio::PlaySound({ "EnemyHit1", "EnemyHit2", "EnemyHit3", "EnemyHit4", "EnemyHit5", "EnemyHit6" });
 }
 
 void PlayerObj::CollisionResponse(CollisionBox *thisBox, CollisionBox *otherBox, int collisionResponseType)
@@ -1008,9 +1319,29 @@ void PlayerObj::CollisionResponse(CollisionBox *thisBox, CollisionBox *otherBox,
 				ProjectileObj *shot = static_cast<ProjectileObj *>(otherParent);
 				if (shot->EnergonType >= 0)
 				{
-					shot->KillProjectile();
+					shot->RunDestroyAnimation(true);
 					return;
 				}
+			}
+		}
+	}
+	/* The statue has no body to hit: only the bosses hurt it, by its own
+	 * weapon box (EnemyObj_Blob.cs line 785 and the other three) */
+	if (State == STATE_TANOOKI && thisBox->Type() == Consts::WEAPON_HITBOX && m_invincibleCounter <= 0 && !ForceInvincible
+	    && (collisionResponseType == Consts::COLLISIONRESPONSE_FIRSTBOXHIT
+	        || collisionResponseType == Consts::COLLISIONRESPONSE_SECONDBOXHIT))
+	{
+		IPhysicsObj *otherParent = otherBox->PhysicsParent();
+		bool boss = false;
+		if (otherParent != nullptr && otherParent->CollisionTypeTag() == 3 && !otherParent->IsSpellProjectile())
+		{
+			const std::string *killer = otherParent->KillerName(boss);
+			if (boss)
+			{
+				KillerKind = 2;
+				KillerName = killer != nullptr ? *killer : "";
+				if (!otherParent->OfDeadBoss()) HitPlayer(otherParent->DealsDamage(), otherParent->CentreX(), otherParent);
+				return;
 			}
 		}
 	}
@@ -1021,9 +1352,21 @@ void PlayerObj::CollisionResponse(CollisionBox *thisBox, CollisionBox *otherBox,
 	        || collisionResponseType == Consts::COLLISIONRESPONSE_SECONDBOXHIT))
 	{
 		IPhysicsObj *otherParent = otherBox->PhysicsParent();
-		if (otherParent != nullptr && otherParent->CollisionTypeTag() == 3 /* enemy */
-		    && State != STATE_HURT)
+		const int otherTag = otherParent != nullptr ? otherParent->CollisionTypeTag() : 0;
+		if ((otherTag == 3 || otherTag == 4 || otherTag == 10) /* ENEMY, ENEMYWALL, GLOBAL_DAMAGE_WALL */
+		    && State != STATE_HURT && m_invincibleCounter <= 0)
 		{
+			/* PlayerObj.cs line 2268: he catches his own boomerang and
+			 * bouncing balls */
+			if (otherParent->IsSpellProjectile()
+			    && (otherParent->ProjectileSpell() == SpellType::Bounce || otherParent->ProjectileSpell() == SpellType::Boomerang))
+			{
+				ProjectileObj *shot = static_cast<ProjectileObj *>(otherParent);
+				shot->KillProjectile();
+				if (m_levelScreen != nullptr)
+					m_levelScreen->Effects().SpellCastEffect(shot->Position(), CDGMath::AngleBetweenPts(Position(), shot->Position()), false);
+				return;
+			}
 			if (otherParent->IsHallucination())   /* IsDemented */
 				return;
 			/* PlayerObj.cs line 2065: the upgraded knight blocks
@@ -1034,25 +1377,30 @@ void PlayerObj::CollisionResponse(CollisionBox *thisBox, CollisionBox *otherBox,
 				{
 					CurrentMana -= BlockManaDrain();
 					m_blockInvincibleCounter = BlockInvincibleTime;
-					char buf[16];
-					snprintf(buf, sizeof(buf), "-%d mp", (int) BlockManaDrain());
+					char buf[32];
+					snprintf(buf, sizeof(buf), "-%d %s", (int) GameEV::KNIGHT_BLOCK_DRAIN, Text::Loc::Get("LOC_ID_SKILL_SCREEN_15"));
 					if (m_levelScreen != nullptr)
 						m_levelScreen->AddPopup(buf, X(), (float) Bounds().Top(),
 						                        0xFF87CEEBu);
 				}
 				Audio::PlaySound("Player_Block");
+				if (m_levelScreen != nullptr) m_levelScreen->Effects().DisplayBlockImpactEffect(ImpactEffectPool::ImpactPoint(thisBox->AbsRect(), otherBox->AbsRect()), Vector2(1, 1));
+				/* line 2067: pushed back all the same */
+				CurrentSpeed(0);
+				AccelerationX(otherParent->CentreX() > X() ? -KnockBack.X : KnockBack.X);
+				AccelerationY(-KnockBack.Y);
+				Blink(Color(173, 216, 230), 0.1f);
 				otherParent->OnEnemyHit();   /* a blocked shot is spent */
 				return;
 			}
 			if (m_invincibleCounter <= 0 && !ForceInvincible)
 			{
-				Rectangle hit = otherBox->AbsRect();
 				bool boss = false;
 				const std::string *killer = otherParent->KillerName(boss);
 				KillerKind = killer == nullptr ? 0 : killer->empty() ? 3 : boss ? 2 : 1;
 				KillerName = killer != nullptr ? *killer : "";
-				HitPlayer(otherParent->DealsDamage(),
-				          Vector2(hit.X + hit.Width * 0.5f, hit.Y + hit.Height * 0.5f));
+				/* not by a boss killed at the same moment (line 2273) */
+				if (!otherParent->OfDeadBoss()) HitPlayer(otherParent->DealsDamage(), otherParent->CentreX(), otherParent);
 				otherParent->OnEnemyHit();   /* the shot that hit dies (DestroysWithEnemy) */
 			}
 			return;
@@ -1068,13 +1416,16 @@ void PlayerObj::CollisionResponse(CollisionBox *thisBox, CollisionBox *otherBox,
 		int tag = wall != nullptr ? wall->CollisionTypeTag() : 1;
 		if (tag != 1 && tag != 4 && tag != 5 && tag != 10)
 			return;
+		/* PlayerObj.cs line 1967: no standing on the bookcases without furniture */
+		if (tag == 5 && wall->IsStatic() && Stats() != nullptr && Stats()->hero.HasTrait(TraitType::NoFurniture))
+			return;
 		/* PlayerObj.cs line 1985: the platforms open underneath (one-ways)
 		 * let the hero drop through them, jump up through them, and do
 		 * not catch him from below */
 		IPhysicsObj *other = otherBox->PhysicsParent();
 		if (other != nullptr && other->CollidesTop() && !other->CollidesBottom())
 		{
-			if (m_dropThroughGroundTimer > 0)
+			if (m_dropThroughGroundTimer > 0 || State == STATE_FLYING || State == STATE_DRAGON)
 				return;
 			/* not from above: the feet were already under its top last frame
 			 * (jumping up through it, or it is at waist height) */
@@ -1092,6 +1443,10 @@ void PlayerObj::UpdateAnimationState()
 	/* PlayerObj.cs line 1502 (UpdateAnimationState). */
 	switch (State)
 	{
+	case STATE_TANOOKI:
+		if (SpriteName() != "Tanooki_Character")
+			ChangeSprite("Tanooki_Character");
+		break;
 	case STATE_IDLE:
 		if (SpriteName() != "PlayerIdle_Character")
 			ChangeSprite("PlayerIdle_Character");
@@ -1174,7 +1529,7 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 	uint8_t spellType = m_stats->hero.spell;
 
 	ProjectileData projData = SpellEV::GetProjData(spellType, this);
-	projData.damage = (int) (TotalMagicDamage() * SpellEV::GetDamageMultiplier(spellType));
+	projData.Damage = (int) (TotalMagicDamage() * SpellEV::GetDamageMultiplier(spellType));
 
 	int manaCost = (int) (SpellEV::GetManaCost(spellType)
 	                       * (1 - m_stats->skills.ModifierAmount(Skills::SkillType::Mana_Cost_Down)));
@@ -1183,24 +1538,16 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 		m_spellCastDelay = 0.5f;
 		/* The Savant trait rerolls the spell every cast
 		 * (PlayerObj.cs line 2644). */
-		if (m_stats->hero.HasTrait(TraitType::Savant))
+		if (m_stats->hero.HasTrait(TraitType::Savant) && m_stats->hero.classType != ClassType::Dragon
+		    && m_stats->hero.classType != ClassType::Traitor && !m_levelScreen->InCarnivalRoom())
 		{
+			/* The next one: this cast keeps the spell he had */
 			std::vector<uint8_t> spellList = Lineage::Generator::GetSpellList(m_stats->hero.classType);
-			bool rerolled = false;
-			while (!spellList.empty() && !rerolled)
-			{
-				uint8_t s = spellList[rand() % spellList.size()];
-				if (s != SpellType::Translocator && s != SpellType::TimeStop
-				    && s != SpellType::DamageShield && s != spellType)
-				{
-					m_stats->hero.spell = s;
-					spellType = s;
-					projData = SpellEV::GetProjData(spellType, this);
-					projData.damage = (int) (TotalMagicDamage()
-					                         * SpellEV::GetDamageMultiplier(spellType));
-					rerolled = true;
-				}
-			}
+			std::vector<uint8_t> allowed;
+			for (uint8_t next : spellList)
+				if (next != SpellType::Translocator && next != SpellType::TimeStop && next != SpellType::DamageShield)
+					allowed.push_back(next);
+			if (!allowed.empty()) m_stats->hero.spell = allowed[rand() % allowed.size()];
 		}
 	}
 
@@ -1211,9 +1558,9 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 	{
 		/* The SpellSword's mega spells (PlayerObj.cs line 2655). */
 		manaCost = (int) (manaCost * GameEV::SPELLSWORD_MANACOST_MOD);
-		projData.scale = Vector2(projData.scale.X * GameEV::SPELLSWORD_SPELL_SCALE,
-		                         projData.scale.Y * GameEV::SPELLSWORD_SPELL_SCALE);
-		projData.damage = (int) (projData.damage * GameEV::SPELLSWORD_SPELLDAMAGE_MOD);
+		projData.Scale = Vector2(projData.Scale.X * GameEV::SPELLSWORD_SPELL_SCALE,
+		                         projData.Scale.Y * GameEV::SPELLSWORD_SPELL_SCALE);
+		projData.Damage = (int) (projData.Damage * GameEV::SPELLSWORD_SPELLDAMAGE_MOD);
 	}
 
 	if (CurrentMana < manaCost)
@@ -1222,7 +1569,7 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 	         && !m_damageShieldCast && manaCost > 0)
 	{
 		char buf[32];
-		snprintf(buf, sizeof(buf), "-%d mp", manaCost);
+		snprintf(buf, sizeof(buf), "-%d %s", manaCost, Text::Loc::Get("LOC_ID_SKILL_SCREEN_15"));
 		m_levelScreen->AddPopup(buf, X(), (float) Bounds().Top(), 0xFF87CEEBu);
 	}
 
@@ -1230,8 +1577,13 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 	bool ambilevous = m_stats->hero.HasTrait(TraitType::Ambilevous);
 	if (spellType != SpellType::Bounce && spellType != SpellType::DamageShield
 	    && ambilevous)
-		projData.sourceAnchor = Vector2(-projData.sourceAnchor.X, projData.sourceAnchor.Y);
+		projData.SourceAnchor = Vector2(-projData.SourceAnchor.X, projData.SourceAnchor.Y);
 
+	auto portal = [&](const ProjectileObj *proj)
+	{
+		float angle = spellType == SpellType::Close ? 90 : ambilevous ? -proj->Rotation() : proj->Rotation();
+		m_levelScreen->Effects().SpellCastEffect(proj->Position(), angle, megaSpell);
+	};
 	switch (spellType)
 	{
 	case SpellType::Dagger:
@@ -1244,7 +1596,10 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 		if (CurrentMana >= manaCost && !activateSecondary)
 		{
 			if (spellType == SpellType::DragonFireNeo)
-				projData.lifespan = SpellEV::DRAGONFIRENEO_XVal;
+			{
+				projData.Lifespan = SpellEV::DRAGONFIRENEO_XVal;
+				projData.WrapProjectile = true;
+			}
 			if (spellType == SpellType::Dagger)
 				Audio::PlaySound("Cast_Dagger");
 			else if (spellType == SpellType::Axe)
@@ -1254,7 +1609,7 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 			else if (spellType == SpellType::Close)
 				Audio::PlaySound("Cast_GiantSword");
 			else if (spellType == SpellType::DragonFire || spellType == SpellType::DragonFireNeo)
-				Audio::PlaySound("Enemy_WallTurret_Fire_01", "Enemy_WallTurret_Fire_02");
+				Audio::PlaySound({ "Enemy_WallTurret_Fire_01", "Enemy_WallTurret_Fire_02", "Enemy_WallTurret_Fire_03", "Enemy_WallTurret_Fire_04" });
 
 			ProjectileObj *proj = m_levelScreen->FireSpellProjectile(projData, spellType);
 			proj->AltX = altX;
@@ -1264,21 +1619,24 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 				/* The katana hangs in front of the player for
 				 * CLOSE_XVal seconds. */
 				proj->LifeSpan = altX;
-				proj->Y(proj->Y() - 20);
+				proj->Slam();   /* it drops 20 while it appears, in 0.1 s */
 			}
 			if (spellType == SpellType::DualBlades)
 			{
 				/* A second blade on the mirrored diagonal. */
-				projData.angle = Vector2(-10, -10);
-				projData.sourceAnchor = ambilevous ? Vector2(-50, -30) : Vector2(50, -30);
-				projData.rotationSpeed = -20;
-				m_levelScreen->FireSpellProjectile(projData, spellType);
+				portal(proj);
+				projData.Angle = Vector2(-10, -10);
+				projData.SourceAnchor = ambilevous ? Vector2(-50, -30) : Vector2(50, -30);
+				projData.RotationSpeed = -20;
+				proj = m_levelScreen->FireSpellProjectile(projData, spellType);
 			}
 			if (spellType == SpellType::TimeBomb)
 			{
+				proj->Rotation(0);
 				proj->BlinkTime = altX / 1.5f;
 				proj->LifeSpan = 20;
 			}
+			portal(proj);
 			CurrentMana -= manaCost;
 		}
 		break;
@@ -1295,6 +1653,7 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 			    || (Flip() == SpriteEffects::None && ambilevous))
 				proj->AltX = -altX;
 			proj->AltY = 0.5f;
+			portal(proj);
 			CurrentMana -= manaCost;
 		}
 		break;
@@ -1306,15 +1665,17 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 			for (int i = 0; i < 4; i++)
 			{
 				ProjectileObj *proj = m_levelScreen->FireSpellProjectile(projData, spellType);
+				proj->Orientation = projData.Angle.X * (float) M_PI / 180.0f;
 				proj->AltX = altX;
 				proj->AltY = 0.5f;
+				portal(proj);
 				switch (i)
 				{
-				case 0: projData.sourceAnchor = Vector2(10, -10); break;
-				case 1: projData.sourceAnchor = Vector2(10, 10); break;
-				case 2: projData.sourceAnchor = Vector2(-10, 10); break;
+				case 0: projData.SourceAnchor = Vector2(10, -10); break;
+				case 1: projData.SourceAnchor = Vector2(10, 10); break;
+				case 2: projData.SourceAnchor = Vector2(-10, 10); break;
 				}
-				projData.angle = Vector2(projData.angle.X + 90, projData.angle.Y + 90);
+				projData.Angle = Vector2(projData.Angle.X + 90, projData.Angle.Y + 90);
 			}
 			CurrentMana -= manaCost;
 		}
@@ -1337,8 +1698,9 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 			{
 				if (enemy->NonKillable || enemy->IsKilled)
 					continue;
-				projData.target = enemy;
 				ProjectileObj *proj = m_levelScreen->FireSpellProjectile(projData, spellType);
+				proj->Target = enemy;
+				proj->CollisionTypeTag(1);   /* CollisionType_WALL until it reaches its target */
 				proj->LifeSpan = 10;
 				proj->AltX = 0.25f;   /* the wind-up before the chase */
 				proj->AltY = 0.05f;
@@ -1347,6 +1709,7 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 				proj->IgnoreBoundsCheck = true;
 				float rad = startingAngle * (float) M_PI / 180.0f;
 				proj->Position(Vector2(X() + cosf(rad) * 200, Y() + sinf(rad) * 200));
+				portal(proj);
 				startingAngle += angleStep;
 				if (startingAngle >= 360)
 					break;
@@ -1373,12 +1736,14 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 			for (int i = 0; i < (int) altY; i++)
 			{
 				float angle = angleStep * i;
-				projData.sourceAnchor = Vector2(0, 0);
+				projData.SourceAnchor = Vector2(0, 0);
 				ProjectileObj *proj = m_levelScreen->FireSpellProjectile(projData, spellType);
 				proj->LifeSpan = altX;
 				proj->AltX = angle;
 				proj->AltY = 200;
+				proj->AccelerationXFlag = proj->AccelerationYFlag = false;
 				proj->IgnoreBoundsCheck = true;
+				portal(proj);
 			}
 			CurrentMana -= manaCost;
 		}
@@ -1391,9 +1756,10 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 			proj->AltX = 1;             /* the flash-in */
 			proj->AltY = 0.5f;           /* the damage window */
 			proj->Y(Y());
-			float w = proj->Width() > 0 ? proj->Width() : 1;
-			proj->X(m_levelScreen->CurrentRoom()->X() + w * 0.5f);
-			proj->ScaleX(m_levelScreen->CurrentRoom()->Width() / w);
+			proj->Opacity(0);
+			const float w = proj->Width() > 0 ? proj->Width() : 1;
+			proj->X(m_levelScreen->CurrentRoom()->X());
+			proj->Scale(Vector2((float) (int) (m_levelScreen->CurrentRoom()->Width() / w), 0));
 			proj->IgnoreBoundsCheck = true;
 			CurrentMana -= manaCost;
 		}
@@ -1415,14 +1781,27 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 		if (!m_translocatorActive && CurrentMana >= manaCost)
 		{
 			/* Drop the marker at the current position
-			 * (PlayerObj.cs line 2917; the marker is the player's
-			 * black silhouette in the C#, a plain spot here). */
+			 * (PlayerObj.cs line 2917): his silhouette grows there. */
 			CurrentMana -= manaCost;
 			m_translocatorActive = true;
 			m_translocatorPos = Position();
+			m_translocatorTime = 0;
+			m_translocatorSprite.reset(new DS2DEngine::ObjContainer(SpriteName()));
+			m_translocatorSprite->OutlineWidth(2);
+			m_translocatorSprite->ForceDraw(true);
+			m_translocatorSprite->GoToFrame(CurrentFrame());
+			m_translocatorSprite->Flip(Flip());
+			for (int i = 0; i < NumChildren() && i < m_translocatorSprite->NumChildren(); i++)
+			{
+				/* the hero's parts are all SpriteObj */
+				SpriteObj *part = static_cast<SpriteObj *>(m_translocatorSprite->GetChildAt(i));
+				part->ChangeSprite(static_cast<SpriteObj *>(GetChildAt(i))->SpriteName());
+				part->Visible(GetChildAt(i)->Visible() && i != PlayerPart::Light);
+			}
+			m_levelScreen->Effects().StartInverseEmit(m_translocatorPos);
 			Audio::PlaySound("mfqt_teleport_out");
 		}
-		else if (m_translocatorActive)
+		else if (m_translocatorActive && m_translocatorTime >= 0.4f)   /* full size */
 		{
 			Audio::PlaySound("mfqt_teleport_in");
 			Vector2 target = m_translocatorPos;
@@ -1458,29 +1837,37 @@ void PlayerObj::CastSpell(bool activateSecondary, bool megaSpell)
 
 void PlayerObj::CastDaggers(bool randomize)
 {
-	/* PlayerObj.cs line 3331 (CastDaggers): one rapid dagger, or one of
-	 * the Traitor's queued axes (ThrowAxeProjectiles). */
-	uint8_t spell = m_throwingAxes ? SpellType::Axe : SpellType::RapidDagger;
-	ProjectileData projData = SpellEV::GetProjData(spell, this);
+	/* PlayerObj.cs lines 355 to 385 and 3304 to 3333: one of the rapid
+	 * daggers, or one of the Traitor's axes */
+	ProjectileData data(this);
+	data.CollidesWithTerrain = false;
+	data.IgnoreInvincibleCounter = true;
 	if (m_throwingAxes)
-		projData.damage = (int) (TotalMagicDamage()
-		                         * PlayerEV::TRAITOR_AXE_DAMAGEMOD);
+	{
+		data.SpriteName = "SpellAxe_Sprite";
+		data.SourceAnchor = Vector2(20, -20);
+		data.Speed = Vector2(1100, 1100);
+		data.IsWeighted = true;
+		data.RotationSpeed = 10;
+		data.Angle = Vector2(-90, -90);
+		data.AngleOffset = (float) CDGMath::RandomInt(-70, 70);
+		data.Scale = Vector2(3, 3);
+		data.Damage = (int) (TotalMagicDamage() * PlayerEV::TRAITOR_AXE_DAMAGEMOD);
+	}
 	else
 	{
-		projData.spriteName = "SpellDagger_Sprite";
-		projData.angle = Vector2(0, 0);
-		projData.sourceAnchor = Vector2(50, 0);
-		projData.speed = 1750;
-		projData.collidesWithTerrain = true;
-		projData.destroysWithTerrain = true;
-		projData.isCollidable = true;
-		projData.scale = Vector2(2.5f, 2.5f);
-		projData.damage = (int) (TotalMagicDamage() * SpellEV::RAPIDDAGGER_Damage);
+		data.SpriteName = "SpellDagger_Sprite";
+		data.Speed = Vector2(900, 900);
+		data.FollowArc = true;
+		data.AngleOffset = randomize ? (float) CDGMath::RandomInt(-8, 8) : 0;
+		data.Scale = Vector2(3.5f, 3.5f);
+		data.Damage = (int) (TotalMagicDamage() * SpellEV::GetDamageMultiplier(SpellType::RapidDagger));
 	}
-	if (randomize)
-		projData.angleOffset = (float) (rand() % 17 - 8);
-	m_levelScreen->FireSpellProjectile(projData, spell);
-	Audio::PlaySound("Cast_Dagger");
+	ProjectileObj *proj = m_levelScreen->FireProjectile(data);
+	proj->GetChildAt(0)->TextureColor(Color(95, 158, 160));   /* CadetBlue */
+	Audio::PlaySound(m_throwingAxes ? "Cast_Axe" : "Cast_Dagger");
+	const float angle = m_throwingAxes ? 45 : 0;   /* LastBossSpellCastEffect */
+	m_levelScreen->Effects().SpellCastEffect(Position(), Flip() == SpriteEffects::None ? -angle : angle, true);
 }
 
 void PlayerObj::Translocate(Vector2 position)
@@ -1542,6 +1929,21 @@ void PlayerObj::CastClassPower()
 		NinjaTeleport();
 	else if (classType == ClassType::Barbarian2)
 		CastFuhRohDah();
+	else if (classType == ClassType::Knight2)
+	{
+		if (State == STATE_TANOOKI)
+			DeactivateTanooki();
+		else if (Game::GlobalInput.Pressed(PLAYER_DOWN1) || Game::GlobalInput.Pressed(PLAYER_DOWN2))
+			ActivateTanooki();
+	}
+	else if (classType == ClassType::Dragon)
+		ToggleDragonFlight();
+	else if (classType == ClassType::Banker2)
+	{
+		m_lightOn = !m_lightOn;
+		Audio::PlaySound(m_lightOn ? "HeadLampOn" : "HeadLampOff");
+		UpdateEquipmentObjs();
+	}
 	else if (classType == ClassType::Traitor)
 	{
 		if (CurrentMana >= PlayerEV::TRAITOR_AXE_MANACOST && m_spellCastDelay <= 0)
@@ -1577,13 +1979,76 @@ void PlayerObj::ConvertHPtoMP()
 		if (CurrentHealth > MaxHealth())
 			CurrentHealth = MaxHealth();
 		char buf[32];
-		snprintf(buf, sizeof(buf), "-%d hp", baseHealthLost + lichHealthLost);
+		snprintf(buf, sizeof(buf), "-%d %s", baseHealthLost + lichHealthLost, Text::Loc::Get("LOC_ID_PLAYER_OBJ_3"));
 		m_levelScreen->AddPopup(buf, X(), (float) Bounds().Top() - 60, 0xFFFF0000u);
-		snprintf(buf, sizeof(buf), "+%d mp", baseHealthLost + lichHealthLost);
+		snprintf(buf, sizeof(buf), "%d %s", baseHealthLost + lichHealthLost, Text::Loc::Get("LOC_ID_PLAYER_OBJ_2"));
 		m_levelScreen->AddPopup(buf, X(), (float) Bounds().Top() - 30, 0xFF4169E1u);
 	}
 	else
+	{
 		Audio::PlaySound("Error_Spell");
+		m_levelScreen->AddPopup("LOC_ID_PLAYER_OBJ_4", X(), (float) Bounds().Top() - 30, 0xFF4169E1u);
+	}
+}
+
+void PlayerObj::StartFlying(int state)
+{
+	State = state;
+	DisableGravityFlag = true;
+	m_isFlying = true;
+}
+
+void PlayerObj::StopFlying(int state)
+{
+	State = state;
+	DisableGravityFlag = false;
+	m_isFlying = false;
+}
+
+void PlayerObj::ToggleDragonFlight()
+{
+	/* PlayerObj.cs line 1056 */
+	if (State == STATE_DRAGON)
+		StopFlying(STATE_JUMPING);
+	else
+	{
+		StartFlying(STATE_DRAGON);
+		AccelerationY(0);
+	}
+}
+
+void PlayerObj::ActivateTanooki()
+{
+	/* PlayerObj.cs line 3211 */
+	if (CurrentMana < GameEV::TANOOKI_ACTIVE_INITIAL_COST) return;
+	CurrentMana -= GameEV::TANOOKI_ACTIVE_INITIAL_COST;
+	if (m_levelScreen != nullptr) m_levelScreen->Effects().DisplayTanookiEffect(this);
+	m_isFlying = false;
+	DisableGravityFlag = false;
+	CurrentSpeed(0);
+	State = STATE_TANOOKI;
+}
+
+void PlayerObj::DeactivateTanooki()
+{
+	if (m_levelScreen != nullptr) m_levelScreen->Effects().DisplayTanookiEffect(this);
+	State = STATE_IDLE;
+}
+
+void PlayerObj::StopAllSpells()
+{
+	/* PlayerObj.cs line 3335 */
+	if (State == STATE_TANOOKI) DeactivateTanooki();
+	m_damageShieldCast = m_megaDamageShieldCast = false;
+	if (m_timeStopCast)
+	{
+		if (m_levelScreen != nullptr) m_levelScreen->StopTimeStop();
+		m_timeStopCast = false;
+	}
+	if (m_assassinSpecialActive) DisableAssassinAbility();
+	m_lightOn = false;
+	m_translocatorActive = false;
+	if (State == STATE_DRAGON) StopFlying(STATE_JUMPING);
 }
 
 void PlayerObj::ActivateAssassinAbility()
@@ -1595,6 +2060,7 @@ void PlayerObj::ActivateAssassinAbility()
 		Audio::PlaySound("Assassin_Stealth_Enter");
 		CurrentMana -= GameEV::ASSASSIN_ACTIVE_INITIAL_COST;
 		Opacity(0.05f);   /* the C# tweens it */
+		if (m_levelScreen != nullptr) m_levelScreen->Effects().AssassinCastEffect(Position());
 		m_assassinSpecialActive = true;
 		ForceInvincible = true;
 	}
@@ -1641,7 +2107,9 @@ void PlayerObj::NinjaTeleport()
 	if (distance < move)
 		move = distance - TerrainBounds().Width * 0.5f;
 	float dir = Flip() == SpriteEffects::FlipHorizontally ? -1.0f : 1.0f;
+	if (m_levelScreen != nullptr) m_levelScreen->Effects().NinjaDisappearEffect(this);
 	X(X() + dir * move);
+	if (m_levelScreen != nullptr) m_levelScreen->Effects().NinjaAppearEffect(this);
 }
 
 void PlayerObj::CastFuhRohDah()
@@ -1652,28 +2120,44 @@ void PlayerObj::CastFuhRohDah()
 		return;
 	CurrentMana -= GameEV::BARBARIAN_SHOUT_INITIAL_COST;
 	Audio::PlaySound("Cast_FasRoDus");
-	ProjectileData projData;
-	projData.spriteName = "SpellShout_Sprite";
-	projData.source = this;
-	projData.angle = Vector2(0, 0);
-	projData.sourceAnchor = Vector2(60, -20);
-	projData.isWeighted = false;
-	projData.lifespan = 2;
-	projData.scale = Vector2(1, 1);
-	projData.damage = 0;
-	projData.speed = 0;
-	projData.lockPosition = true;
+	ShoutMagnitude = 0;
+	m_levelScreen->Effects().DisplayFusRoDahText(Vector2(X(), (float) Bounds().Top()));
+	ProjectileData projData(this);
+	projData.SpriteName = "SpellShout_Sprite";
+	projData.Lifespan = 2;
+	projData.CollidesWithTerrain = false;
+	projData.DestroysWithTerrain = false;
+	projData.DestroysWithEnemy = false;
 	ProjectileObj *proj = m_levelScreen->FireSpellProjectile(projData, SpellType::Shout);
+	proj->Opacity(0);
 	proj->IgnoreBoundsCheck = true;
 }
 
 void PlayerObj::ThrowAxeProjectiles()
 {
-	/* The Traitor's axes: three axe throws like the rapid daggers
-	 * (ThrowAxeProjectiles, the C# Tweener calls). */
+	/* PlayerObj.cs line 3292: five axes, one every 0.15 s */
 	m_throwingAxes = true;
-	m_rapidDaggerQueue = 3;
+	m_rapidDaggerQueue = 5;
 	m_rapidDaggerTimer = 0;
+}
+
+void PlayerObj::DrawTranslocator(Camera2D *camera)
+{
+	/* PlayerObj.cs line 3438: black with a blue outline (here blue copies
+	 * around it), from nothing to full size in 0.4 s */
+	if (!m_translocatorActive || m_translocatorSprite == nullptr || IsKilled) return;
+	m_translocatorTime += (float) camera->ElapsedTotalSeconds();
+	const float k = m_translocatorTime < 0.4f ? m_translocatorTime / 0.4f : 1;
+	m_translocatorSprite->Scale(Vector2(ScaleX() * k, ScaleY() * k));
+	static const float around[][2] = { { -4, 0 }, { 4, 0 }, { 0, -4 }, { 0, 4 }, { 0, 0 } };
+	for (const auto &d : around)
+	{
+		const bool body = d[0] == 0 && d[1] == 0;
+		for (int i = 0; i < m_translocatorSprite->NumChildren(); i++)
+			m_translocatorSprite->GetChildAt(i)->TextureColor(body ? Color(0, 0, 0) : Color(60, 90, 255));
+		m_translocatorSprite->Position(m_translocatorPos + Vector2(d[0], d[1]));
+		m_translocatorSprite->Draw(camera);
+	}
 }
 
 void PlayerObj::DrawSwearBubble(Camera2D *camera)
@@ -1711,6 +2195,13 @@ float PlayerObj::TotalCriticalDamage() const
 	return bonus;
 }
 
+float PlayerObj::TotalDamageReturn() const
+{
+	if (m_stats == nullptr) return 0;
+	Equipment::Totals equip = m_stats->equipment.ComputeTotals();
+	return equip.secondary[EquipmentSecondaryDataType::DamageReturn] + equip.runes[EquipmentAbilityType::DamageReturn] * GameEV::RUNE_DAMAGERETURN_MOD;
+}
+
 int PlayerObj::TotalVampBonus() const
 {
 	if (m_stats == nullptr) return 0;
@@ -1736,6 +2227,8 @@ void PlayerObj::RefreshAbilities()
 	Equipment::Totals equip = m_stats->equipment.ComputeTotals();
 	TotalDoubleJumps = equip.runes[EquipmentAbilityType::DoubleJump] + (int) equip.secondary[EquipmentSecondaryDataType::DoubleJump];
 	TotalAirDashes = equip.runes[EquipmentAbilityType::Dash] + (int) equip.secondary[EquipmentSecondaryDataType::AirDash];
+	TotalFlightTime = GameEV::RUNE_FLIGHT * (equip.runes[EquipmentAbilityType::Flight] + (int) equip.secondary[EquipmentSecondaryDataType::Flight]);
+	if (m_isTouchingGround) m_flightCounter = TotalFlightTime;
 }
 
 void PlayerObj::OnEnemyKilled(int enemyLevel, bool givesLichHealth)
@@ -1747,14 +2240,14 @@ void PlayerObj::OnEnemyKilled(int enemyLevel, bool givesLichHealth)
 	if (vamp > 0)
 	{
 		CurrentHealth = fminf(CurrentHealth + vamp, MaxHealth());
-		snprintf(buf, sizeof(buf), "+%d %s", vamp, Text::Loc::Get("LOC_ID_SKILL_SCREEN_14"));
+		snprintf(buf, sizeof(buf), "%d %s", vamp, Text::Loc::Get("LOC_ID_SKILL_SCREEN_14"));
 		if (m_levelScreen) m_levelScreen->AddPopup(buf, X(), top - 60, 0xFF90EE90u);
 	}
 	int mana = ManaGain();
 	if (mana > 0)
 	{
 		CurrentMana = fminf(CurrentMana + mana, MaxMana());
-		snprintf(buf, sizeof(buf), "+%d %s", mana, Text::Loc::Get("LOC_ID_SKILL_SCREEN_15"));
+		snprintf(buf, sizeof(buf), "%d %s", mana, Text::Loc::Get("LOC_ID_SKILL_SCREEN_15"));
 		if (m_levelScreen) m_levelScreen->AddPopup(buf, X(), top - 90, 0xFF4169E1u);
 	}
 	uint8_t cls = m_stats->hero.classType;
@@ -1770,7 +2263,7 @@ void PlayerObj::OnEnemyKilled(int enemyLevel, bool givesLichHealth)
 		{
 			m_stats->LichHealth += gain;
 			CurrentHealth += gain;
-			snprintf(buf, sizeof(buf), "+%d %s", gain, Text::Loc::Get("LOC_ID_PLAYER_OBJ_3"));
+			snprintf(buf, sizeof(buf), "%d %s", gain, Text::Loc::Get("LOC_ID_PLAYER_OBJ_3"));
 			if (m_levelScreen) m_levelScreen->AddPopup(buf, X(), top - 30, 0xFF90EE90u);
 		}
 	}

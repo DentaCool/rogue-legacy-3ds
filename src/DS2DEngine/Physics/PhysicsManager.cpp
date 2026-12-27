@@ -23,7 +23,12 @@ void PhysicsManager::AddObject(IPhysicsObj *obj)
 	if (obj->IsStatic())
 		m_staticDirty = true;
 	else
+	{
 		m_dynamicList.push_back(obj);
+		/* Its boxes are still where it was built: outside of the active
+		 * bounds it would never move, nor be hit */
+		obj->UpdateCollisionBoxes();
+	}
 	m_poList.push_back(obj);
 }
 
@@ -159,7 +164,7 @@ void PhysicsManager::Update(GameTime *gameTime)
 						continue;
 					if (firstBox->Type() == Consts::TERRAIN_HITBOX && secondBox->Type() == Consts::TERRAIN_HITBOX)
 					{
-						if (CollisionMath::Intersects(firstBox->AbsRect(), secondBox->AbsRect()))
+						if (CollisionBox::Intersects(*firstBox, *secondBox))
 						{
 							firstObj->CollisionResponse(firstBox, secondBox, Consts::COLLISIONRESPONSE_TERRAIN);
 							secondObj->CollisionResponse(secondBox, firstBox, Consts::COLLISIONRESPONSE_TERRAIN);
@@ -177,7 +182,7 @@ void PhysicsManager::Update(GameTime *gameTime)
 							        firstBox->AbsRect().X, firstBox->AbsRect().Y, firstBox->AbsRect().Width, firstBox->AbsRect().Height,
 							        secondBox->AbsRect().X, secondBox->AbsRect().Y, secondBox->AbsRect().Width, secondBox->AbsRect().Height,
 							        (int) CollisionMath::Intersects(firstBox->AbsRect(), secondBox->AbsRect()));
-						if (CollisionMath::Intersects(firstBox->AbsRect(), secondBox->AbsRect()))
+						if (CollisionBox::Intersects(*firstBox, *secondBox))
 						{
 							/* PhysicsManager.cs line 170: the object whose
 							 * box is the BODY receives FIRSTBOXHIT, the one

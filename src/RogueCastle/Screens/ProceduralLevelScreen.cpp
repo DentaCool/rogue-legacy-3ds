@@ -1,5 +1,6 @@
 /* Port of RogueCastle/src/Screens/ProceduralLevelScreen.cs (subset). */
 #include "ProceduralLevelScreen.h"
+#include "../../platform.h"
 #include "../../debugflags.h"
 #include "../Types/EnemyType.h"
 #include "../Types/TraitType.h"
@@ -11,8 +12,10 @@
 #include "../GameObjects/ProjectileObj.h"
 #include "../GameObjects/TeleporterObj.h"
 #include "../GameObjects/ItemDropObj.h"
+#include "../../DS2DEngine/CDGMath.h"
 #include "../../DS2DEngine/CollisionMath.h"
 #include "../../gfx.h"
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -79,13 +82,61 @@ static Rectangle SpriteBounds(const Levels::ObjData &o)
 	return b;
 }
 
+namespace
+{
+	std::vector<Levels::RoomTemplate> templates;
+	std::atomic<int> templatesState{0};   // 0 not read, 1 being read, 2 ready, 3 failed
+
+	bool ReadTemplates(const char *assets, bool background)
+	{
+		static std::string path;
+		if (templatesState == 0)
+		{
+			path = std::string(assets) + "/rooms.txt";
+			templatesState = 1;
+			auto read = [](void *) { templatesState = Levels::LoadRooms(path.c_str(), templates) ? 2 : 3; };
+			if (background) plat_background(read, nullptr);
+			else read(nullptr);
+		}
+		if (background) return true;
+		while (templatesState == 1) plat_sleep(0.001);
+		if (templatesState == 2) return true;
+		fprintf(stderr, "cannot load %s\n", path.c_str());
+		templates.clear();
+		templatesState = 0;
+		return false;
+	}
+}
+
+void ProceduralLevelScreen::Lightning(bool twice)
+{
+	m_lightning = twice ? 1.2f : 1;
+	if (!twice) Audio::PlaySound("LightningClap1", "LightningClap2");
+}
+
+const Levels::RoomTemplate &ProceduralLevelScreen::Template(int index) { return templates[(size_t) index]; }
+
+void ProceduralLevelScreen::Preload(const char *assets)
+{
+	static const char *const sheets[] = { "playerSpritesheetBig", "castleTerrainSpritesheet", "towerTerrainSpritesheet",
+		"dungeonTerrainSpritesheet", "gardenTerrainSpritesheet", "parallaxBGSpritesheet", "enemyFinalSpritesheetBig",
+		"portraitSpritesheet", "enemyFinal2Spritesheet", "miscSpritesheet", "startingRoomSpritesheet" };
+	static size_t next = 0;
+	if (next < sizeof(sheets) / sizeof(sheets[0]))
+	{
+		if (SpriteSystem::SpriteLibrary::Preload(assets, sheets[next])) next++;
+	}
+	else ReadTemplates(assets, true);
+}
+
 ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
                                              std::vector<uint8_t> *chestFlags, int timesCastleBeaten,
                                              int *diaryEntry)
-	: m_diaryEntry(diaryEntry), m_chestFlags(chestFlags), m_timesCastleBeaten(timesCastleBeaten)
+	: m_assetsDir(assets), m_diaryEntry(diaryEntry), m_chestFlags(chestFlags), m_timesCastleBeaten(timesCastleBeaten)
 {
 	/* LoadContent: the sheets this level needs (AGENTS.md: only the
 	 * sheets the current area needs). */
+	const double started = plat_time();
 	if (!SpriteSystem::SpriteLibrary::LoadSheet(assets, "playerSpritesheetBig"))
 		return;
 	/* The area decorations and breakables (asset-swap objects). */
@@ -100,7 +151,8 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 	SpriteSystem::SpriteLibrary::LoadSheet(assets, "miscSpritesheet");
 	/* The spell projectiles (SpellDagger_Sprite & co). */
 	SpriteSystem::SpriteLibrary::LoadSheet(assets, "startingRoomSpritesheet");
-	m_goldFont.Load(assets, "GoldFont");
+	const double fontsStart = plat_time();
+	m_numberFont.Load(assets, "HerzogVonGraf24");
 	/* The objective plate's font (Junicode, like the C#) and its box;
 	 * the DialogBox sprite lives in the misc sheet the chests load. */
 	m_objFont.Load(assets, "Junicode");
@@ -108,14 +160,11 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 	m_objPlate->ForceDraw(true);
 	m_objCamera.Position(Vector2(660, 360));
 	m_objCamera.Zoom(0.5f);
-	std::vector<Levels::RoomTemplate> templates;
-	char path[512];
-	snprintf(path, sizeof(path), "%s/rooms.txt", assets);
-	if (!Levels::LoadRooms(path, templates))
-	{
-		fprintf(stderr, "cannot load %s\n", path);
-		return;
-	}
+	/* Kept from one castle to the next: reading this 5 MB of text took the
+	 * 3DS more than two seconds at every new heir */
+	const double sheetsRead = plat_time();
+	if (!ReadTemplates(assets, false)) return;
+	const double roomsRead = plat_time();
 
 	/* Game.cs / ProceduralLevelScreen.cs line 196: gravity and terminal
 	 * velocity. */
@@ -178,7 +227,7 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 		for (BreakableObj *breakable : room->BreakableObjList())
 		{
 			breakable->SetLevelScreen(this);
-			m_castleTerrain.push_back(breakable);   /* tables and chairs are floors too */
+			if (breakable->HasTerrainHitBox()) m_castleTerrain.push_back(breakable);   /* the tables are floors too */
 		}
 		for (EnemyObj *enemy : room->EnemyList())
 		{
@@ -228,6 +277,8 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 		for (ChestObj *chest : room->ChestList())
 			chest->Level = room->Level / LevelEV::ROOM_LEVEL_MOD;
 	}
+	fprintf(stderr, "castle: sheets %.0f ms, fonts %.0f ms, rooms %.0f ms, building %.0f ms\n", (fontsStart - started) * 1000, (sheetsRead - fontsStart) * 1000,
+		(roomsRead - sheetsRead) * 1000, (plat_time() - roomsRead) * 1000);
 	InitializeChests();
 
 	/* The teleporters: one per Linker (the area junction), EntranceBoss
@@ -264,12 +315,13 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 	for (size_t i = 0; i < m_castle.rooms.size(); i++)
 	{
 		const Levels::PlacedRoom &r = m_castle.rooms[i];
-		if (r.name != "Bonus" || r.tag != "6") continue;
+		if ((r.name != "Bonus" || r.tag != "6") && r.name != "CastleEntrance") continue;
 		for (const Levels::ObjData &o : r.objs)
 			if (o.name == "diary")
 			{
 				DiaryRoom d;
 				d.room = (int) i;
+				d.entrance = r.name == "CastleEntrance";
 				d.bounds = SpriteBounds(o);
 				d.x = o.x;
 				d.y = o.y;
@@ -282,6 +334,7 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 	if (SpriteSystem::SpriteLibrary::ContainsSprite("UpArrowSquare_Sprite"))
 	{
 		m_diaryArrow = new DS2DEngine::SpriteObj("UpArrowSquare_Sprite");
+		m_diaryArrow->OutlineWidth(2);
 		m_diaryArrow->Flip(SpriteEffects::FlipHorizontally);   // DiaryRoomObj.Initialize
 		m_diaryArrow->ForceDraw(true);
 	}
@@ -395,6 +448,7 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 				RandomTeleportRoom t;
 				t.room = (int) i;
 				t.pad = new DS2DEngine::SpriteObj("TeleporterBase_Sprite");
+				t.pad->OutlineWidth(2);
 				t.pad->X(o.x);
 				t.pad->Y(o.y);
 				/* Color.PaleVioletRed (RandomTeleportRoomObj.Initialize) */
@@ -453,30 +507,21 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 		ChestGameRoom g;
 		g.room = (int) i;
 		g.elf = new DS2DEngine::ObjContainer("Elf_Character");
+		g.elf->OutlineWidth(2);
+		g.elf->AnimationDelay(1 / 10.0f);
 		g.elf->Scale(Vector2(2, 2));
 		g.elf->Flip(r.reversed ? SpriteEffects::None : SpriteEffects::FlipHorizontally);
 		g.elf->X(elfX);
-		g.elf->Y(floorY - 2);
+		g.elf->CalculateBounds();   // the C# Scale setter does it
+		g.elf->Y(floorY - (g.elf->Bounds().Bottom() - g.elf->Y()) - 2);   // ChestBonusRoomObj.cs line 62
 		if (SpriteSystem::SpriteLibrary::ContainsSprite("ExclamationBubble_Sprite"))
 		{
 			g.elfIcon = new DS2DEngine::SpriteObj("ExclamationBubble_Sprite");
+			g.elfIcon->OutlineWidth(2);
 			g.elfIcon->Scale(Vector2(2, 2));
 			g.elfIcon->ForceDraw(true);
 		}
-		if (SpriteSystem::SpriteLibrary::ContainsSprite("CastleEntranceGate_Sprite"))
-		{
-			g.gate = new DS2DEngine::SpriteObj("CastleEntranceGate_Sprite");
-			/* The gate's anchor is (0.5, 0.8): X centres it on the
-			 * position, Y puts its bottom on the floor line. */
-			g.gate->X(gateX);
-			g.gateBaseY = gateBottom - 0.8f * 181;
-			g.gate->Y(g.gateBaseY);
-			/* The solid block, the sprite's size (49x181). */
-			g.gateBlock = new TerrainObj(49, 181);
-			g.gateBlock->Populate((int) (gateX - 24.5f), (int) g.gateBaseY, 49, 181, true, true, true, true);
-			m_physicsManager.AddObject(g.gateBlock);
-			m_castleTerrain.push_back(g.gateBlock);
-		}
+		MakeGate(g.gate, gateX, gateBottom, false);
 		/* OnEnter: silver, empty and locked until the game is paid. */
 		for (ChestObj *chest : m_roomList[i]->ChestList())
 		{
@@ -566,13 +611,17 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 		c.room = (int) i;
 		c.lineX = lineX;
 		c.clown = new DS2DEngine::ObjContainer("Clown_Character");
+		c.clown->OutlineWidth(2);
+		c.clown->AnimationDelay(1 / 10.0f);
 		c.clown->Scale(Vector2(2, 2));
 		c.clown->Flip(r.reversed ? SpriteEffects::None : SpriteEffects::FlipHorizontally);
 		c.clown->X(clownX);
-		c.clown->Y(floorY - 2);
+		c.clown->CalculateBounds();   // the C# Scale setter does it
+		c.clown->Y(floorY - (c.clown->Bounds().Bottom() - c.clown->Y()) - 2);   // CarnivalShoot2BonusRoom.cs line 123
 		if (SpriteSystem::SpriteLibrary::ContainsSprite("ExclamationBubble_Sprite"))
 		{
 			c.clownIcon = new DS2DEngine::SpriteObj("ExclamationBubble_Sprite");
+			c.clownIcon->OutlineWidth(2);
 			c.clownIcon->Scale(Vector2(2, 2));
 			c.clownIcon->ForceDraw(true);
 		}
@@ -585,6 +634,7 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 				target->Visible(false);
 				target->DropItem = false;
 				target->HitBySpellsOnly = true;
+				target->IsWeightedFlag = false;   /* BreakableObj.Reset (InitializeTargetSystem) */
 				target->SetLevelScreen(this);
 				target->X(r.reversed ? r.x : r.Right());
 				target->Y(r.y + r.height * 0.5f);
@@ -609,6 +659,7 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 			for (int d = 0; d < 12; d++)
 			{
 				c.daggers[d] = new DS2DEngine::SpriteObj("SpellDagger_Sprite");
+				c.daggers[d]->OutlineWidth(2);
 				c.daggers[d]->Scale(Vector2(2, 2));
 				c.daggers[d]->ForceDraw(true);
 			}
@@ -616,6 +667,7 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 			for (int t = 0; t < 8; t++)
 			{
 				c.targetIcons[t] = new DS2DEngine::SpriteObj("Target2Piece1_Sprite");
+				c.targetIcons[t]->OutlineWidth(2);
 				c.targetIcons[t]->Scale(Vector2(2, 2));
 				c.targetIcons[t]->ForceDraw(true);
 			}
@@ -655,31 +707,21 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 		c.room = (int) i;
 		c.grid = grid;
 		c.clown = new DS2DEngine::ObjContainer("Clown_Character");
+		c.clown->OutlineWidth(2);
+		c.clown->AnimationDelay(1 / 10.0f);
 		c.clown->Scale(Vector2(2, 2));
 		c.clown->Flip(r.reversed ? SpriteEffects::None : SpriteEffects::FlipHorizontally);
 		c.clown->X(clownX);
-		c.clown->Y(floorY - 2);
+		c.clown->CalculateBounds();   // the C# Scale setter does it
+		c.clown->Y(floorY - (c.clown->Bounds().Bottom() - c.clown->Y()) - 2);   // CarnivalShoot2BonusRoom.cs line 123
 		if (SpriteSystem::SpriteLibrary::ContainsSprite("ExclamationBubble_Sprite"))
 		{
 			c.clownIcon = new DS2DEngine::SpriteObj("ExclamationBubble_Sprite");
+			c.clownIcon->OutlineWidth(2);
 			c.clownIcon->Scale(Vector2(2, 2));
 			c.clownIcon->ForceDraw(true);
 		}
-		/* The gate hides the grid (CastleEntranceGate, 49x181, the
-		 * GatePosition is 120x240 so two side by side cover it) */
-		if (SpriteSystem::SpriteLibrary::ContainsSprite("CastleEntranceGate_Sprite"))
-		{
-			c.gate = new DS2DEngine::SpriteObj("CastleEntranceGate_Sprite");
-			c.gate->X(gateX);
-			c.gateBaseY = gateBottom - 240;
-			c.gate->Y(c.gateBaseY);
-			c.gate->Scale(Vector2(2, 2));   /* 98x362 world, covers the opening */
-			c.gateBlock = new TerrainObj(240, 240);
-			c.gateBlock->Populate((int) (gateX - 120), (int) (gateBottom - 240), 240, 240,
-				true, true, true, true);
-			m_physicsManager.AddObject(c.gateBlock);
-			m_castleTerrain.push_back(c.gateBlock);
-		}
+		MakeGate(c.gate, gateX, gateBottom, true);
 		/* The 10x10 grid of bullseyes, hidden until the game begins */
 		if (SpriteSystem::SpriteLibrary::ContainsCharacter("Target2_Character"))
 		{
@@ -693,6 +735,8 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 				target->Opacity(0);
 				target->DropItem = false;
 				target->HitBySpellsOnly = true;
+				target->IsWeightedFlag = false;   /* they hang there (Initialize) */
+				target->SameTypesCollideFlag = false;
 				target->SetLevelScreen(this);
 				target->X(grid.X + 40 + (t % 10) * xDiff);
 				target->Y(grid.Y + (t / 10) * yDiff);
@@ -716,6 +760,7 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 			for (int a = 0; a < 5; a++)
 			{
 				c.axeIcons[a] = new DS2DEngine::SpriteObj("SpellAxe_Sprite");
+				c.axeIcons[a]->OutlineWidth(2);
 				c.axeIcons[a]->Scale(Vector2(2, 2));
 				c.axeIcons[a]->ForceDraw(true);
 			}
@@ -877,11 +922,22 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 	m_valid = true;
 }
 
+void ProceduralLevelScreen::LeaveCorpse(const DS2DEngine::GameObj *boss)
+{
+	if (!SpriteSystem::SpriteLibrary::ContainsSprite("EnemyFairyGhostBossCorpse_Sprite")
+	    && !SpriteSystem::SpriteLibrary::LoadSheet(m_assetsDir.c_str(), "corpseSpritesheet"))
+		return;
+	m_corpse.reset(new DS2DEngine::ObjContainer("EnemyFairyGhostBossCorpse_Character"));
+	m_corpse->Scale(boss->Scale());
+	m_corpse->Flip(boss->Flip());
+	m_corpse->Position(boss->Position());
+}
+
 ProceduralLevelScreen::~ProceduralLevelScreen()
 {
 	/* The fonts own their sheet copy (2 MB of Junicode): without this
 	 * every rebuilt castle leaks them. */
-	m_goldFont.Free();
+	m_numberFont.Free();
 	m_objFont.Free();
 	delete m_objPlate;
 	for (TeleporterObj *teleporter : m_teleporterList)
@@ -892,7 +948,8 @@ ProceduralLevelScreen::~ProceduralLevelScreen()
 	{
 		delete g.elf;
 		delete g.elfIcon;
-		delete g.gate;
+		delete g.gate.sprite;
+		delete g.gate.block;
 	}
 	for (CarnivalRoom &c : m_carnivals)
 	{
@@ -911,18 +968,27 @@ ProceduralLevelScreen::~ProceduralLevelScreen()
 	{
 		delete c.clown;
 		delete c.clownIcon;
-		delete c.gate;
-		delete c.gateBlock;
+		delete c.gate.sprite;
+		delete c.gate.block;
 		for (BreakableObj *target : c.targets)
 		{
 			m_physicsManager.RemoveObject(target);
 			delete target;
 		}
-		/* the reward chest belongs to m_chestList, not a room */
+		delete c.rewardChest;
 		for (int a = 0; a < 5; a++) delete c.axeIcons[a];
 	}
 	delete m_diaryArrow;
 	delete m_itemIcon;
+	/* The rooms with their enemies (almost 3 MB a castle: the 3DS ran out
+	 * after a dozen heirs), then what the enemies may still point to */
+	for (RoomObj *room : m_roomList)
+		delete room;
+	for (ProjectileObj *projectile : m_projectiles)
+		delete projectile;
+	for (ItemDropObj *item : m_itemDrops)
+		delete item;
+	delete m_player;
 }
 
 bool ProceduralLevelScreen::TakeTeleporterRequest()
@@ -998,26 +1064,26 @@ void ProceduralLevelScreen::RandomTeleport()
 
 void ProceduralLevelScreen::CarnivalActivateTarget(CarnivalRoom &c, const Levels::PlacedRoom &r)
 {
-	/* ActivateTarget: cross out the icon of the broken one and pay, then
+	/* ActivateTarget: cross out an icon and pay for the broken one, then
 	 * slide the next in from the room's edge (faster every time). */
-	if (c.currentTarget < (int) c.targets.size())
+	const int targets = (int) c.targets.size();
+	if (c.currentTarget > 0 && c.activeTarget != nullptr)
 	{
-		if (c.targetIcons[c.currentTarget] != nullptr)
-			c.targetIcons[c.currentTarget]->Visible(false);
+		if (c.targetIcons[targets - c.currentTarget] != nullptr)
+			c.targetIcons[targets - c.currentTarget]->Visible(false);
 		/* GiveGold: 10 gold per target down */
 		int down = 0;
 		for (BreakableObj *t : c.targets)
 			if (t->Broken) down++;
-		if (down > 0 && m_player->Stats() != nullptr)
-		{
+		if (down < targets)
+			m_impactEffectPool.CarnivalGoldEffect(c.activeTarget->Position(), Vector2(m_camera.X() - 660 + 50, m_camera.Y() - 360 + 135), down);
+		if (m_player->Stats() != nullptr)
 			m_player->Stats()->Gold += down * 10;
-			char buf[32];
-			snprintf(buf, sizeof(buf), "+%d %s", down * 10, Text::Loc::Get("LOC_ID_CARNIVAL_BONUS_ROOM_4"));
-			BreakableObj *at = c.activeTarget != nullptr ? c.activeTarget : c.targets[c.currentTarget];
-			AddPopup(buf, at->X(), (float) at->Bounds().Top(),
-				0xFFFFFF00u /* Yellow */);
-		}
+		char buf[32];
+		snprintf(buf, sizeof(buf), "%d %s", down * 10, Text::Loc::Get("LOC_ID_CARNIVAL_BONUS_ROOM_4"));
+		AddPopup(buf, c.activeTarget->X(), c.activeTarget->Y(), 0xFFFFFF00u /* Yellow */);
 	}
+	if (c.currentTarget >= targets) c.activeTarget = nullptr;
 	if (c.currentTarget < (int) c.targets.size())
 	{
 		if (c.currentTarget > 0)
@@ -1036,61 +1102,184 @@ void ProceduralLevelScreen::CarnivalActivateTarget(CarnivalRoom &c, const Levels
 
 void ProceduralLevelScreen::CarnivalEndGame(CarnivalRoom &c, bool won)
 {
-	/* EndGame / CheckPlayerReward: the spell and mana come back, the
-	 * reward chest appears beside the clown when every bullseye fell. */
+	/* EndGame: no more daggers (the hero's own spell comes back when he
+	 * leaves), the camera returns, then CheckPlayerReward */
+	const Levels::PlacedRoom &r = m_castle.rooms[c.room];
 	c.playing = false;
 	c.completed = true;
-	m_cameraOverride = false;
-	if (m_player != nullptr && m_player->Stats() != nullptr)
-	{
-		m_player->Stats()->hero.spell = c.storedSpell;
-		m_player->CurrentMana = c.storedMana;
-	}
+	c.won = won;
+	c.endTime = 1;
+	GlideCamera(r.reversed ? r.Right() - 660 : r.x + 660, 1);
+	if (m_player->Stats() != nullptr) m_player->Stats()->hero.spell = 0;
+}
+
+void ProceduralLevelScreen::CarnivalReward(CarnivalRoom &c)
+{
+	const bool won = c.won;
 	if (won)
 	{
 		if (m_specialDialogue.empty())
 			m_specialDialogue = "CarnivalRoom1-Reward";
-		if (c.rewardChest != nullptr) c.rewardChest->Visible(true);
+		if (c.rewardChest != nullptr)
+		{
+			c.rewardChest->Visible(true);
+			m_impactEffectPool.DisplayDeathEffect(c.rewardChest->Position());
+		}
 	}
 	else if (m_specialDialogue.empty())
 		m_specialDialogue = "CarnivalRoom1-Fail";
 }
 
-void ProceduralLevelScreen::Carnival2EndGame(Carnival2Room &c)
+bool ProceduralLevelScreen::NpcTouching(const DS2DEngine::ObjContainer *npc) const
 {
-	/* EndGame / EndGame2 / GiveReward: the targets fade out, the results
-	 * show, the gold is (destroyed / 2) * 10, the gate opens and the
-	 * spell and mana come back; the reward if 10 or fewer remain. */
-	c.playing = false;
-	c.completed = true;
-	c.hideTime = 0;
-	int gold = (int) (c.destroyed / 2.0f) * 10;
-	if (m_player != nullptr && m_player->Stats() != nullptr)
+	/* NpcObj.Update: near, face to face, on the ground */
+	if (npc == nullptr || m_player == nullptr || !m_player->IsTouchingGround() || m_player->Flip() == npc->Flip()) return false;
+	const Rectangle b = npc->Bounds();
+	return (npc->Flip() == SpriteEffects::None ? m_player->X() > npc->X() : m_player->X() < npc->X())
+		&& m_player->TerrainBounds().Intersects(Rectangle(b.X - 50, b.Y, b.Width + 100, b.Height));
+}
+
+void ProceduralLevelScreen::DrawTalkIcon(Camera2D *camera, const DS2DEngine::ObjContainer *npc, DS2DEngine::SpriteObj *icon)
+{
+	/* The bubble on the side the character looks at */
+	const Rectangle b = npc->Bounds();
+	const bool right = npc->Flip() == SpriteEffects::None;
+	icon->Flip(right ? SpriteEffects::FlipHorizontally : SpriteEffects::None);
+	icon->Position(Vector2(right ? b.X - icon->Anchor().X : b.Right() + icon->Anchor().X, b.Y - icon->Anchor().Y + sinf(m_elapsed * 20) * 2));
+	icon->Draw(camera);
+}
+
+void ProceduralLevelScreen::SwayBalloons(bool enter)
+{
+	/* Both galleries: a random colour each (Initialize), swaying (Update) */
+	static const uint32_t COLOURS[] = { 0xFF0000, 0x0000FF, 0x008000, 0xFFFF00, 0xFFA500, 0x800080, 0xFFC0CB, 0x48D1CC, 0x6495ED };
+	float offset = 2;
+	for (DS2DEngine::PhysicsObjContainer *balloon : m_currentRoom->GameObjList())
 	{
+		if (balloon->SpriteName().compare(0, 15, "CarnivalBalloon") != 0) continue;
+		const uint32_t rgb = COLOURS[rand() % 9];
+		if (enter && balloon->NumChildren() > 1) balloon->GetChildAt(1)->TextureColor(Color(rgb >> 16, rgb >> 8 & 255, rgb & 255));
+		balloon->Rotation(sinf(m_elapsed * offset) * offset);
+		offset += 0.2f;
+	}
+}
+
+void ProceduralLevelScreen::GlideCamera(float x, float duration)
+{
+	m_cameraOverride = true;
+	m_cameraFromX = m_camera.X();
+	m_cameraTargetX = x;
+	m_cameraTime = 0;
+	m_cameraDuration = duration;
+}
+
+void ProceduralLevelScreen::LeaveCarnival()
+{
+	/* OnExit of both galleries: the hero's own spell and mana come back */
+	auto leave = [this](auto &c)
+	{
+		if (!c.entered) return;
+		c.entered = c.playing = false;
+		m_cameraOverride = false;
+		if (m_player == nullptr || m_player->Stats() == nullptr) return;
 		m_player->Stats()->hero.spell = c.storedSpell;
 		m_player->CurrentMana = c.storedMana;
-		m_player->Stats()->Gold += gold;
-		char buf[32];
-		snprintf(buf, sizeof(buf), "+%d %s", gold, Text::Loc::Get("LOC_ID_CARNIVAL_BONUS_ROOM_4"));
-		AddPopup(buf, m_player->X(), (float) m_player->Bounds().Top(), 0xFFFFFF00u /* Yellow */);
-	}
-	c.gateOpen = true;
-	if (c.gateBlock != nullptr)
-	{
-		m_physicsManager.RemoveObject(c.gateBlock);
-		for (size_t i = 0; i < m_castleTerrain.size(); i++)
-			if (m_castleTerrain[i] == c.gateBlock)
-			{
-				m_castleTerrain.erase(m_castleTerrain.begin() + i);
-				break;
-			}
-	}
+	};
+	for (CarnivalRoom &c : m_carnivals) if (m_roomList[c.room] != m_currentRoom) leave(c);
+	for (Carnival2Room &c : m_carnivals2) if (m_roomList[c.room] != m_currentRoom) leave(c);
+}
+
+void ProceduralLevelScreen::MakeGate(Gate &gate, float x, float top, bool outline)
+{
+	if (!SpriteSystem::SpriteLibrary::ContainsSprite("CastleEntranceGate_Sprite")) return;
+	gate.top = top;
+	gate.sprite = new DS2DEngine::SpriteObj("CastleEntranceGate_Sprite");
+	gate.sprite->Position(Vector2(x, top));
+	if (outline) gate.sprite->OutlineWidth(2);
+	gate.block = new TerrainObj(GATE_WIDTH, GATE_HEIGHT);
+	gate.block->Populate((int) x, (int) top, GATE_WIDTH, GATE_HEIGHT, true, true, true, true);
+	m_physicsManager.AddObject(gate.block);
+	m_castleTerrain.push_back(gate.block);
+}
+
+void ProceduralLevelScreen::SlideGate(Gate &gate, bool open, float duration)
+{
+	gate.from = gate.raised;
+	gate.to = open ? (float) GATE_HEIGHT : 0;
+	gate.time = 0;
+	gate.duration = duration;
+}
+
+void ProceduralLevelScreen::UpdateGate(Gate &gate, float elapsed)
+{
+	if (gate.time < 0 || gate.sprite == nullptr) return;
+	gate.time += elapsed;
+	const float t = gate.time < gate.duration ? gate.time / gate.duration : 1;
+	const float k = t < 0.5f ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);   /* Quad.EaseInOut */
+	gate.raised = gate.from + (gate.to - gate.from) * k;
+	gate.sprite->Y(gate.top - gate.raised);
+	gate.block->Populate((int) gate.sprite->X(), (int) gate.sprite->Y(), GATE_WIDTH, GATE_HEIGHT, true, true, true, true);
+	if (t >= 1) gate.time = -1;
+}
+
+void ProceduralLevelScreen::DrawGate(Camera2D *camera, const Gate &gate)
+{
+	/* Layer -1 in the C#: behind the wall it hangs from and the floor, so
+	 * only what shows in the opening (180 tall) is drawn */
+	const int hidden = (int) (gate.raised + 0.5f), shown = GATE_HEIGHT - 1 - hidden;
+	if (gate.sprite == nullptr || shown <= 0) return;
+	const Texture *tex = SpriteSystem::SpriteLibrary::GetSprite("CastleEntranceGate_Sprite");
+	Rectangle src = gate.sprite->SpriteRect();
+	src.Y += hidden;
+	src.Height = shown;
+	const Vector2 at(gate.sprite->X(), gate.top);
+	if (gate.sprite->OutlineWidth() > 0)
+		for (int side = -2; side <= 2; side += 4)
+			camera->Draw(tex, Vector2(at.X + side, at.Y), src, Color(0, 0, 0), 0, Vector2(0, 0), Vector2(1, 1), SpriteEffects::None);
+	camera->Draw(tex, at, src, Color(255, 255, 255), 0, Vector2(0, 0), Vector2(1, 1), SpriteEffects::None);
+}
+
+void ProceduralLevelScreen::Carnival2EndGame(Carnival2Room &c)
+{
+	/* EndGame: the targets fade out, the hero waits for the results */
+	c.playing = false;
+	c.hideTime = 0;
+	m_player->LockControls();
+	m_player->CurrentSpeed(0);
+}
+
+void ProceduralLevelScreen::Carnival2GiveReward(Carnival2Room &c)
+{
+	/* GiveReward: the gold is (destroyed / 2) * 10, the gate opens, the
+	 * camera comes back to the hero */
+	const Levels::PlacedRoom &r = m_castle.rooms[c.room];
+	const int gold = (int) (c.destroyed / 2.0f) * 10;
+	c.completed = true;
+	if (m_player->Stats() != nullptr) m_player->Stats()->Gold += gold;
+	char buf[32];
+	snprintf(buf, sizeof(buf), "%d %s", gold, Text::Loc::Get("LOC_ID_CARNIVAL_BONUS_ROOM_4"));
+	AddPopup(buf, m_player->X(), m_player->Y(), 0xFFFFFF00u /* Yellow */);
+	SlideGate(c.gate, true, 0.5f);
+	c.gateClosed = false;
+	const bool away = r.reversed ? m_player->X() > r.x + 660 : m_player->X() < r.Right() - 660;
+	if (away) GlideCamera(m_player->X(), 0.5f);
+	c.lockTime = away ? 0.5f : 0.001f;
+	c.talkTime = 0.5f;
+}
+
+void ProceduralLevelScreen::Carnival2CheckReward(Carnival2Room &c)
+{
+	/* CheckPlayerReward: the chest if 10 targets or fewer remain */
 	int remaining = (int) c.targets.size() - c.destroyed;
 	if (remaining <= 10)
 	{
 		if (m_specialDialogue.empty())
 			m_specialDialogue = "CarnivalRoom2-Reward";
-		if (c.rewardChest != nullptr) c.rewardChest->Visible(true);
+		if (c.rewardChest != nullptr)
+		{
+			c.rewardChest->Visible(true);
+			m_impactEffectPool.DisplayDeathEffect(c.rewardChest->Position());
+		}
 	}
 	else if (m_specialDialogue.empty())
 		m_specialDialogue = "CarnivalRoom2-Fail";
@@ -1131,25 +1320,10 @@ void ProceduralLevelScreen::BeginCarnival2(int room)
 			target->Visible(true);
 			target->Opacity(0);
 		}
-		if (m_player->Stats() != nullptr)
-		{
-			c.storedSpell = m_player->Stats()->hero.spell;
-			c.storedMana = m_player->CurrentMana;
-			m_player->Stats()->hero.spell = SpellType::Axe;
-		}
+		if (m_player->Stats() != nullptr) m_player->Stats()->hero.spell = SpellType::Axe;
 		m_player->CurrentMana = m_player->MaxMana();
-		/* the gate rises, its collision leaves the physics world */
-		c.gateOpen = true;
-		if (c.gateBlock != nullptr)
-		{
-			m_physicsManager.RemoveObject(c.gateBlock);
-			for (size_t i = 0; i < m_castleTerrain.size(); i++)
-				if (m_castleTerrain[i] == c.gateBlock)
-				{
-					m_castleTerrain.erase(m_castleTerrain.begin() + i);
-					break;
-				}
-		}
+		SlideGate(c.gate, true, 0.5f);
+		c.gateClosed = false;
 		break;
 	}
 }
@@ -1193,16 +1367,10 @@ void ProceduralLevelScreen::BeginCarnival(int room)
 			target->Broken = false;
 			target->Visible(false);
 		}
-		if (m_player->Stats() != nullptr)
-		{
-			c.storedSpell = m_player->Stats()->hero.spell;
-			c.storedMana = m_player->CurrentMana;
-			m_player->Stats()->hero.spell = SpellType::Dagger;
-		}
+		if (m_player->Stats() != nullptr) m_player->Stats()->hero.spell = SpellType::Dagger;
 		m_player->CurrentMana = m_player->MaxMana();
 		/* the camera glides to the range */
-		m_cameraOverride = true;
-		m_cameraTargetX = c.lineX + (r.reversed ? -500.0f : 500.0f);
+		GlideCamera(c.lineX + (r.reversed ? -500.0f : 500.0f), 1);
 		CarnivalActivateTarget(c, r);
 		break;
 	}
@@ -1253,17 +1421,7 @@ bool ProceduralLevelScreen::PayChestGame(int room)
 		char buf[32];
 		snprintf(buf, sizeof(buf), "-%d %s", goldPaid, Text::Loc::Get("LOC_ID_CARNIVAL_BONUS_ROOM_4"));
 		AddPopup(buf, m_player->X(), (float) m_player->Bounds().Top(), 0xFFFFFF00u /* Yellow */);
-		/* The gate opens: its collision leaves the physics world. */
-		if (g.gateBlock != nullptr)
-		{
-			m_physicsManager.RemoveObject(g.gateBlock);
-			for (size_t i = 0; i < m_castleTerrain.size(); i++)
-				if (m_castleTerrain[i] == g.gateBlock)
-				{
-					m_castleTerrain.erase(m_castleTerrain.begin() + i);
-					break;
-				}
-		}
+		SlideGate(g.gate, true, 1);
 		return true;
 	}
 	return false;
@@ -1274,6 +1432,12 @@ int ProceduralLevelScreen::TakeSpellSwap()
 	int room = m_spellSwapRoom;
 	m_spellSwapRoom = -1;
 	return room;
+}
+
+void ProceduralLevelScreen::OpenLastDoor()
+{
+	for (size_t i = 0; i < m_roomList.size(); i++)
+		if (m_roomList[i] == m_currentRoom) m_roomRenderer.SetDecorationSprite(m_castle.rooms[i], "door", "CastleDoorOpen_Sprite");
 }
 
 int ProceduralLevelScreen::CompleteSpellSwap(int roomIndex)
@@ -1315,13 +1479,11 @@ int ProceduralLevelScreen::TakeSpecialItem(int roomIndex)
 const char *ProceduralLevelScreen::JukeboxSong()
 {
 	if (m_player == nullptr || m_currentRoom == nullptr) return nullptr;
-	for (JukeboxRoom &j : m_jukeboxes)
-	{
-		if (m_roomList[j.room] != m_currentRoom || j.playing < 0) continue;
-		if (!j.bounds.Intersects(m_player->Bounds())) continue;
-		return JUKEBOX_SONGS[j.playing];
-	}
-	return nullptr;
+	/* JukeboxEnabled: the chosen song goes on through the castle, until the
+	 * hero enters another area (ProceduralLevelScreen.cs line 1349) */
+	if (m_jukeboxSong >= 0 && (int) m_currentRoom->LevelType() != m_jukeboxArea) m_jukeboxSong = -1;
+	if (m_jukeboxSong < 0 || m_currentRoom->Name() == "Boss" || m_currentRoom->Name() == "ChallengeBoss") return nullptr;
+	return JUKEBOX_SONGS[m_jukeboxSong];
 }
 
 bool ProceduralLevelScreen::TakeSpecialDialogue(std::string &name)
@@ -1355,6 +1517,29 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 {
 	if (!m_valid)
 		return;
+	if (m_flashTime > 0) m_flashTime -= (float) gameTime->ElapsedGameTime;
+	if (m_lightning > 0)
+	{
+		const bool first = m_lightning > 1;
+		m_lightning -= (float) gameTime->ElapsedGameTime;
+		if (first && m_lightning <= 1) Audio::PlaySound("LightningClap1", "LightningClap2");
+	}
+	if (m_freezeTime > 0)
+	{
+		m_freezeTime -= (float) gameTime->ElapsedGameTime;
+		return;
+	}
+	if (m_cameraShake) m_cameraShakeTime += (float) gameTime->ElapsedGameTime;
+	if (m_morning >= 0 && m_morning < 2)
+	{
+		/* both in 2 s */
+		m_morning = fminf(m_morning + (float) gameTime->ElapsedGameTime, 2);
+		m_roomRenderer.Morning = m_morning / 2;
+		for (size_t i = 0; i < m_roomList.size(); i++)
+			if (m_roomList[i] == m_currentRoom) m_roomRenderer.SetDecorationOpacity(m_castle.rooms[i], "stainglass", 0.5f - 0.15f * m_morning);
+	}
+	m_focusAmount += (m_focused ? m_focusRate : -m_focusRate) * (float) gameTime->ElapsedGameTime;
+	m_focusAmount = m_focusAmount < 0 ? 0 : m_focusAmount > 1 ? 1 : m_focusAmount;
 
 	/* ProceduralLevelScreen.cs line 1536: room, player, then physics.
 	 * The time stop spell freezes the enemies (their logic, not the
@@ -1396,7 +1581,8 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 		if (chest->Bounds().Intersects(playerBounds) && m_player->IsTouchingGround()
 		    && !m_player->ControlsLocked)
 		{
-			chest->ArrowVisible = true;
+			/* FairyChestObj.CollisionResponse: only once its condition is met */
+			chest->ArrowVisible = chest->CanBeOpened();
 			if (upPressed)
 			{
 				chest->OpenChest(this, m_player);
@@ -1441,12 +1627,19 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 		b.Width += 100;
 		bool touching = playerBounds.Intersects(b);
 		bool maxed = m_diaryEntry != nullptr && *m_diaryEntry >= LevelEV::TOTAL_JOURNAL_ENTRIES - 1;
+		if (d.entrance)   /* CastleEntranceRoomObj.cs line 296 */
+		{
+			maxed = false;
+			d.used = m_diaryEntry != nullptr && *m_diaryEntry >= 1;
+		}
 		d.arrowVisible = !maxed && (!d.used || touching);
+		if (!touching) d.near = false;
+		else if (m_player->IsTouchingGround()) d.near = true;
 		if (!touching || !m_player->IsTouchingGround() || !upPressed || !m_specialDialogue.empty())
 			continue;
 		/* DiaryRoomObj.cs line 71: the next entry is shown, the counter
-		 * moves on and the room is completed for this castle. The
-		 * journal list screen of the maxed diary is not ported. */
+		 * moves on and the room is completed for this castle; then Up
+		 * opens the list of the entries read (DiaryEntryScreen). */
 		if (!d.used && !maxed && m_diaryEntry != nullptr)
 		{
 			char name[24];
@@ -1455,6 +1648,8 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 			(*m_diaryEntry)++;
 			d.used = true;
 		}
+		else
+			m_specialDialogue = "Journal";
 	}
 
 	/* The portraits: Up under the giant frame tells the ancestor's
@@ -1495,9 +1690,9 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 		if (rl_trace())
 			fprintf(stderr, "vita heal: +%d hp +%d mp\n", healthGain, manaGain);
 		char buf[48];
-		snprintf(buf, sizeof(buf), "+%d %s", healthGain, Text::Loc::Get("LOC_ID_ITEM_DROP_OBJ_2"));
+		snprintf(buf, sizeof(buf), "%d %s", healthGain, Text::Loc::Get("LOC_ID_ITEM_DROP_OBJ_2"));
 		AddPopup(buf, m_player->X(), (float) playerBounds.Top() - 30, 0xFF7CFC00u /* LawnGreen */);
-		snprintf(buf, sizeof(buf), "+%d %s", manaGain, Text::Loc::Get("LOC_ID_ITEM_DROP_OBJ_3"));
+		snprintf(buf, sizeof(buf), "%d %s", manaGain, Text::Loc::Get("LOC_ID_ITEM_DROP_OBJ_3"));
 		AddPopup(buf, m_player->X(), (float) playerBounds.Top(), 0xFF6495EDu /* CornflowerBlue */);
 		v.used = true;
 		v.arrowVisible = false;
@@ -1517,15 +1712,27 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 		if (item.itemType == 0 && m_player->Stats() != nullptr && !item.taken)
 		{
 			const Save::GameState *stats = m_player->Stats();
-			item.itemType = 1 + rand() % (SpecialItemType::Total - 1);   /* FreeEntrance..Compass */
 			const Lineage::Heir &hero = stats->hero;
 			bool vision = hero.HasTrait(TraitType::NearSighted) || hero.HasTrait(TraitType::FarSighted)
 				|| hero.HasTrait(TraitType::Vertigo) || hero.HasTrait(TraitType::ColorBlind)
 				|| hero.HasTrait(TraitType::Nostalgic);
-			if (vision && rand() % 100 < 30)
-				item.itemType = SpecialItemType::Glasses;
-			if (item.itemType == stats->SpecialItem)
-				item.itemType = item.itemType % (SpecialItemType::Total - 1) + 1;   /* never what he carries */
+			/* GetRandomItem: the tokens of the beaten bosses join in once
+			 * the castle has been beaten (they unlock the rematches) */
+			std::vector<uint8_t> possible;
+			for (int i = 1; i < SpecialItemType::Total; i++) possible.push_back((uint8_t) i);
+			if (stats->TimesCastleBeaten > 0)
+			{
+				auto token = [&](bool available, int type, int count) { if (available) possible.insert(possible.end(), count, (uint8_t) type); };
+				token(stats->EyeballBossBeaten && !stats->ChallengeEyeballUnlocked && !stats->ChallengeEyeballBeaten, SpecialItemType::EyeballToken, 2);
+				token(stats->FairyBossBeaten && !stats->ChallengeSkullUnlocked && !stats->ChallengeSkullBeaten, SpecialItemType::SkullToken, 2);
+				token(stats->FireballBossBeaten && !stats->ChallengeFireballUnlocked && !stats->ChallengeFireballBeaten, SpecialItemType::FireballToken, 2);
+				token(stats->BlobBossBeaten && !stats->ChallengeBlobUnlocked && !stats->ChallengeBlobBeaten, SpecialItemType::BlobToken, 3);
+				token(stats->ChallengeEyeballBeaten && stats->ChallengeSkullBeaten && stats->ChallengeFireballBeaten && stats->ChallengeBlobBeaten
+				      && !stats->ChallengeLastBossUnlocked && !stats->ChallengeLastBossBeaten, SpecialItemType::LastBossToken, 5);
+			}
+			do   /* never what he carries */
+				item.itemType = vision && rand() % 100 < 30 ? (uint8_t) SpecialItemType::Glasses : possible[rand() % possible.size()];
+			while (item.itemType == stats->SpecialItem);
 		}
 		item.arrowVisible = !item.taken && item.itemType != 0
 			&& playerBounds.Intersects(item.bounds) && m_player->IsTouchingGround();
@@ -1606,16 +1813,10 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 					m_specialDialogue = lost ? "ChestBonusRoom1-Lost" : "ChestBonusRoom1-Won";
 			}
 		}
-		/* The gate rises once the game is paid for (Tween.By Y -height) */
-		if (g.paid && g.gate != nullptr && g.gate->Y() > g.gateBaseY - 181)
-		{
-			g.gate->Y(g.gate->Y() - (float) (181 * gameTime->ElapsedGameTime));
-			if (g.gate->Y() < g.gateBaseY - 181) g.gate->Y(g.gateBaseY - 181);
-		}
+		UpdateGate(g.gate, (float) gameTime->ElapsedGameTime);
 		/* The elf's talk icon, and Up talking to him */
-		Rectangle elfBounds = g.elf != nullptr ? g.elf->Bounds() : Rectangle();
-		g.elfTouching = g.elf != nullptr && playerBounds.Intersects(elfBounds);
-		if (g.elfTouching && m_player->IsTouchingGround() && upPressed && m_chestGameTalk < 0)
+		g.elfTouching = NpcTouching(g.elf);
+		if (g.elfTouching && upPressed && m_chestGameTalk < 0)
 			m_chestGameTalk = g.room;
 	}
 
@@ -1654,6 +1855,17 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 			continue;
 		}
 		const Levels::PlacedRoom &r = m_castle.rooms[c.room];
+		if (!c.entered)
+		{
+			/* OnEnter: the camera stays on the clown's side */
+			c.entered = true;
+			c.storedSpell = m_player->Stats() != nullptr ? m_player->Stats()->hero.spell : 0;
+			c.storedMana = m_player->CurrentMana;
+			GlideCamera(r.reversed ? r.Right() - 660 : r.x + 660, 0);
+			SwayBalloons(true);
+		}
+		SwayBalloons(false);
+		if (c.endTime > 0 && (c.endTime -= (float) gameTime->ElapsedGameTime) <= 0) CarnivalReward(c);
 		/* The confinement bounds */
 		if (!r.reversed)
 		{
@@ -1667,6 +1879,8 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 		}
 		if (c.playing)
 		{
+			if (r.reversed ? m_player->X() > m_camera.X() + 660 : m_player->X() < m_camera.X() - 660)
+				m_player->X(m_camera.X() + (r.reversed ? 660 : -660));
 			/* The daggers: each throw (the hero casts before this update:
 			 * his spell delay has just restarted) counts, mana refilled */
 			bool thrown = m_player->SpellCastDelay() > c.lastCastDelay + 0.001f;
@@ -1729,9 +1943,8 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 				CarnivalActivateTarget(c, r);
 		}
 		/* The clown: the offer, or the end talk */
-		Rectangle clownBounds = c.clown != nullptr ? c.clown->Bounds() : Rectangle();
-		c.clownTouching = c.clown != nullptr && playerBounds.Intersects(clownBounds);
-		if (c.clownTouching && m_player->IsTouchingGround() && upPressed && m_carnivalTalk < 0)
+		c.clownTouching = !c.playing && NpcTouching(c.clown);
+		if (c.clownTouching && upPressed && m_carnivalTalk < 0 && (c.completed || !c.spokeToNpc))
 			m_carnivalTalk = c.room;
 	}
 
@@ -1744,8 +1957,18 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 			c.clownTouching = false;
 			continue;
 		}
+		if (!c.entered)
+		{
+			c.entered = true;
+			c.storedSpell = m_player->Stats() != nullptr ? m_player->Stats()->hero.spell : 0;
+			c.storedMana = m_player->CurrentMana;
+			SwayBalloons(true);
+		}
+		SwayBalloons(false);
 		/* the axes: each spell press throws one, mana refilled */
-		if (c.playing && Game::GlobalInput.JustPressed(PLAYER_SPELL) && m_player->SpellCastDelay() <= 0)
+		const bool thrown = m_player->SpellCastDelay() > c.lastCastDelay + 0.001f;   /* the hero casts before this update */
+		c.lastCastDelay = m_player->SpellCastDelay();
+		if (c.playing && c.gateClosed && thrown)
 		{
 			c.axesThrown++;
 			m_player->CurrentMana = m_player->MaxMana();
@@ -1772,16 +1995,41 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 			c.hideTime += (float) gameTime->ElapsedGameTime;
 		if (c.resultTime >= 0)
 			c.resultTime += (float) gameTime->ElapsedGameTime;
-		/* the gate rises when the game begins */
-		if (c.gateOpen && c.gate != nullptr && c.gate->Y() > c.gateBaseY - 362)
+		UpdateGate(c.gate, (float) gameTime->ElapsedGameTime);
+		const Levels::PlacedRoom &r = m_castle.rooms[c.room];
+		/* CarnivalShoot2BonusRoom.cs line 396: past the gate, it comes down
+		 * behind the hero and the camera goes to the grid */
+		if (c.playing && !c.gateClosed && c.gate.sprite != nullptr
+		    && (r.reversed ? m_player->X() < c.gate.sprite->X() : m_player->X() > c.gate.sprite->X() + GATE_WIDTH))
 		{
-			c.gate->Y(c.gate->Y() - (float) (362 * gameTime->ElapsedGameTime));
-			if (c.gate->Y() < c.gateBaseY - 362) c.gate->Y(c.gateBaseY - 362);
+			SlideGate(c.gate, false, 0.5f);
+			c.gateClosed = true;
+			m_player->LockControls();
+			m_player->CurrentSpeed(0);
+			m_player->AccelerationX(0);
+			c.lockTime = 0.5f;
+			GlideCamera(r.reversed ? r.x + 660 : r.Right() - 660, 1);
 		}
+		if (c.lockTime > 0 && (c.lockTime -= (float) gameTime->ElapsedGameTime) <= 0)
+		{
+			m_player->UnlockControls();
+			if (c.completed) m_cameraOverride = false;
+		}
+		if (c.talkTime > 0 && (c.talkTime -= (float) gameTime->ElapsedGameTime) <= 0) Carnival2CheckReward(c);
+		if (c.playing && !r.reversed && m_player->X() < r.x + 10) m_player->X(r.x + 10);
+		else if (c.playing && r.reversed && m_player->X() > r.Right() - 10) m_player->X(r.Right() - 10);
 		/* count the destroyed targets; end the game */
 		c.destroyed = 0;
 		for (BreakableObj *target : c.targets)
 			if (target->Broken) c.destroyed++;
+		if (rl_trace())
+		{
+			static int n = 0;
+			const BreakableObj *t = c.targets.empty() ? nullptr : c.targets[55];
+			if (n++ % 60 == 0 && t != nullptr)
+				fprintf(stderr, "carnival2 shots %d playing %d thrown %d down %d reveal %.2f hide %.2f result %.2f target %.0f,%.0f vis %d op %.2f bounds %d,%d %dx%d\n", (int) m_projectiles.size(), (int) c.playing, c.axesThrown, c.destroyed,
+				        c.revealTime, c.hideTime, c.resultTime, t->X(), t->Y(), (int) t->Visible(), t->Opacity(), t->Bounds().X, t->Bounds().Y, t->Bounds().Width, t->Bounds().Height);
+		}
 		bool projectilesFlying = false;
 		for (ProjectileObj *proj : m_projectiles)
 			if (!proj->IsKilled && proj->SourcePlayer != nullptr) projectilesFlying = true;
@@ -1790,15 +2038,16 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 			Carnival2EndGame(c);
 		if (c.hideTime >= 0.5f && c.resultTime < 0)
 			c.resultTime = 0;   /* the results show once the targets faded */
+		if (c.resultTime >= 1.5f && !c.completed) Carnival2GiveReward(c);
 		/* the clown: the offer, or the end talk */
-		Rectangle clownBounds = c.clown != nullptr ? c.clown->Bounds() : Rectangle();
-		c.clownTouching = c.clown != nullptr && playerBounds.Intersects(clownBounds);
-		if (c.clownTouching && m_player->IsTouchingGround() && upPressed && m_carnival2Talk < 0)
+		c.clownTouching = !c.playing && NpcTouching(c.clown);
+		if (c.clownTouching && upPressed && m_carnival2Talk < 0)
 			m_carnival2Talk = c.room;
 	}
 
 	/* The random teleport pads: the arrow while the hero stands on one,
 	 * Up throws him into a random ordinary room. */
+	m_randomArrow = false;
 	for (RandomTeleportRoom &t : m_randomTeleports)
 	{
 		if (m_roomList[t.room] != m_currentRoom || m_player == nullptr)
@@ -1822,9 +2071,17 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 		}
 		j.arrowVisible = playerBounds.Intersects(j.bounds);
 		j.titleTime -= (float) gameTime->ElapsedGameTime;
+		/* AnimateJukebox: a note at each swing of the box */
+		j.noteTime -= (float) gameTime->ElapsedGameTime;
+		if (j.playing >= 0 && j.noteTime <= 0)
+		{
+			j.noteTime = 0.4f;
+			m_impactEffectPool.DisplayMusicNote(Vector2(j.bounds.X + j.bounds.Width * 0.5f + rand() % 41 - 20, (float) j.bounds.Top() + rand() % 21));
+		}
 		if (j.arrowVisible && m_player->IsTouchingGround() && upPressed)
 		{
-			j.playing = j.songIndex;
+			j.playing = m_jukeboxSong = j.songIndex;
+			m_jukeboxArea = (int) m_currentRoom->LevelType();
 			j.songIndex = (j.songIndex + 1) % 16;
 			j.titleTime = 2.7f;   /* the C# tweens: in 0.5s, out from 2.2s */
 		}
@@ -1840,6 +2097,12 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 			i++;   /* the enemies' shots hang in the air during the time stop */
 			continue;
 		}
+		if (proj->WrapProjectile && m_currentRoom != nullptr)
+		{
+			const Rectangle room = m_currentRoom->Bounds();
+			if (proj->X() < room.X) proj->X((float) room.Right());
+			else if (proj->X() > room.Right()) proj->X((float) room.X);
+		}
 		proj->Update(gameTime);
 		if (rl_hits())
 			fprintf(stderr, "projupd: %s spell=%d x=%.0f y=%.0f killed=%d alive=%d\n",
@@ -1848,10 +2111,22 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 		Rectangle level = m_currentRoom != nullptr
 		    ? m_currentRoom->Bounds()
 		    : Rectangle(-100000, -100000, 200000, 200000);
-		bool outOfPlay = proj->X() < level.X - 600 || proj->X() > level.Right() + 600
-		              || proj->Y() > level.Bottom() + 600 || proj->Y() < level.Y - 1200;
-		if (proj->IsKilled || (!proj->Held && !proj->IgnoreBoundsCheck && outOfPlay))
+		/* ProjectileManager.cs line 285: 200 outside the room (not above it) */
+		const Rectangle shot = proj->Bounds();
+		bool outOfPlay = shot.Left() < level.X - 200 || shot.Right() > level.Right() + 200 || shot.Bottom() > level.Bottom() + 200;
+		if (!proj->Held && (proj->IsKilled || (!proj->IgnoreBoundsCheck && outOfPlay)))
 		{
+			if (proj->IsKilled && proj->DestroyAnimation != 0 && proj->NumChildren() > 0)
+			{
+				GameObj *sprite = proj->GetChildAt(0);
+				/* ProjectileObj.cs lines 505 and 547 */
+				const float away = m_player != nullptr ? hypotf(proj->X() - m_player->X(), proj->Y() - m_player->Y()) : 0;
+				if (sprite->SpriteName() == "HomingProjectile_Sprite") Audio::PlaySound3D(away, "MissileExplosion_01", "MissileExplosion_02");
+				else if (sprite->SpriteName() == "WizardIceProjectile_Sprite")
+					Audio::PlaySound3D(away, "Ice_Wizard_Break_01", "Ice_Wizard_Break_02", "Ice_Wizard_Break_03");
+				m_impactEffectPool.ProjectileDestroyed(sprite->SpriteName(), proj->Position(), proj->Scale(), proj->Rotation(),
+				                                       proj->Flip(), sprite->TextureColor(), proj->DestroyAnimation == 2);
+			}
 			m_physicsManager.RemoveObject(proj);
 			proj->IsAlive = false;
 			delete proj;
@@ -1896,9 +2171,9 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 					              | ((uint32_t) item->PopupColour.R << 16)
 					              | ((uint32_t) item->PopupColour.G << 8)
 					              | item->PopupColour.B;
-					m_popups.push_back({item->PopupText, item->X(), (float) item->Bounds().Top(), 1.2f, argb});
+					m_popups.push_back({item->PopupText, item->X(), (float) item->Bounds().Top(), 0, argb});
 				}
-				Audio::PlaySound("CoinDrop1", "CoinDrop2", "CoinDrop3");
+				Audio::PlaySound({ "CoinDrop1", "CoinDrop2", "CoinDrop3", "CoinDrop4", "CoinDrop5" });
 				collected = true;
 			}
 		}
@@ -1917,18 +2192,78 @@ void ProceduralLevelScreen::Update(GameTime *gameTime)
 		else
 			i++;
 	}
+	for (size_t i = 0; i < m_delayedDrops.size(); )
+	{
+		DelayedDrop &d = m_delayedDrops[i];
+		d.delay -= (float) gameTime->ElapsedGameTime;
+		if (d.delay <= 0)
+		{
+			DelayedDrop due = d;
+			m_delayedDrops.erase(m_delayedDrops.begin() + i);
+			DropItem(due.position, due.type, due.amount);
+		}
+		else
+			i++;
+	}
+	/* Dev/test (RL_DEBUG_EFFECTS): every effect in turn beside the hero */
+	static const bool parade = getenv("RL_DEBUG_EFFECTS") != nullptr;
+	if (parade && m_player != nullptr)
+	{
+		static int frame = 0;
+		if (frame++ % 60 == 0)
+		{
+			ImpactEffectPool &fx = m_impactEffectPool;
+			const Vector2 at = m_player->Position() + Vector2(160, -60);
+			switch (frame / 60 % 20)
+			{
+			case 0: fx.DisplayEnemyImpactEffect(at); break;
+			case 1: fx.DisplayBlockImpactEffect(at, Vector2(2, 2)); break;
+			case 2: fx.DisplayDeathEffect(at); break;
+			case 3: fx.DisplaySpawnEffect(at); break;
+			case 4: for (int i = 0; i < 4; i++) fx.DisplayChestSparkleEffect(at, i * 0.1f); break;
+			case 5: fx.DisplayDoubleJumpEffect(at); break;
+			case 6: fx.DisplayDashEffect(at, false); break;
+			case 7: fx.DisplayDustEffect(at); break;
+			case 8: fx.DisplayExplosionEffect(at); break;
+			case 9: fx.StartInverseEmit(at); break;
+			case 10: fx.BlackSmokeEffect(m_player); break;
+			case 11: fx.CrowDestructionEffect(at); break;
+			case 12: fx.SpellCastEffect(at, 0, false); break;
+			case 13: fx.DestroyFireballBoss(at); break;
+			case 14: fx.AssassinCastEffect(at); break;
+			case 15: fx.NinjaDisappearEffect(m_player); break;
+			case 16: fx.DisplayFusRoDahText(at); break;
+			case 17: fx.DisplayMusicNote(at); fx.DisplayQuestionMark(at + Vector2(80, 0)); break;
+			case 18: for (int i = 0; i < 4; i++) { fx.DisplayIceParticleEffect(m_player); fx.DisplayFireParticleEffect(m_player); } break;
+			default: for (int i = 0; i < 6; i++) fx.DisplayEarthParticleEffect(m_player); break;
+			}
+		}
+	}
+	m_impactEffectPool.Update(gameTime);
+	/* The objective plate's slide: Back.EaseOut in, Back.EaseIn out, 0.5 s */
+	if (m_objSliding)
+	{
+		m_objTime += gameTime->ElapsedGameTime;
+		float t = (float) ((m_objTime - m_objSlideStart) / 0.5);
+		if (t >= 1) { t = 1; m_objSliding = false; }
+		const float s = 1.70158f, u = t - 1;
+		const float k = m_objShown ? u * u * ((s + 1) * u + s) + 1 : t * t * ((s + 1) * t - s);
+		m_objX = m_objSliding ? m_objSlideFrom + (m_objSlideTo - m_objSlideFrom) * k : m_objSlideTo;
+	}
 	/* The floating pickup texts (TextManager.DisplayNumberStringText). */
 	for (size_t i = 0; i < m_popups.size(); )
 	{
-		m_popups[i].timer -= (float) gameTime->ElapsedGameTime;
-		m_popups[i].y -= (float) gameTime->ElapsedGameTime * 120;
-		if (m_popups[i].timer <= 0)
+		m_popups[i].timer += (float) gameTime->ElapsedGameTime;
+		if (m_popups[i].timer >= 0.7f)
 			m_popups.erase(m_popups.begin() + i);
 		else
 			i++;
 	}
 
 	m_physicsManager.Update(gameTime);
+	if (m_currentRoom != nullptr)
+		for (ItemDropObj *item : m_itemDrops)
+			item->LandOnSlopes(m_currentRoom->SlopeList());
 
 	if (rl_trace())
 		fprintf(stderr, "t: room=%s sprite=%s x=%.0f y=%.0f ground=%d\n",
@@ -2032,11 +2367,12 @@ void ProceduralLevelScreen::UpdateCamera()
 	/* ProceduralLevelScreen.cs line 1621 (UpdateCamera). */
 	if (m_cameraOverride)
 	{
-		/* The shooting gallery: CameraLockedToPlayer = false, the camera
-		 * glides toward its post (Tweener.Quad.EaseInOut over 1 s). */
-		float dx = m_cameraTargetX - m_camera.X();
-		float step = 1200 * (float) m_lastElapsed;
-		m_camera.X(m_camera.X() + (dx > 0 ? (dx < step ? dx : step) : (dx > -step ? dx : -step)));
+		/* The galleries: CameraLockedToPlayer = false, the camera glides
+		 * to its post (Quad.EaseInOut). */
+		m_cameraTime += (float) m_lastElapsed;
+		const float t = m_cameraTime < m_cameraDuration ? m_cameraTime / m_cameraDuration : 1;
+		const float k = t < 0.5f ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+		m_camera.X(m_cameraFromX + (m_cameraTargetX - m_cameraFromX) * k);
 		if (m_player != nullptr)
 			m_camera.Y(m_player->Position().Y + GlobalEV::Camera_YOffset);
 	}
@@ -2045,6 +2381,14 @@ void ProceduralLevelScreen::UpdateCamera()
 		m_camera.X(m_player->Position().X + GlobalEV::Camera_XOffset);
 		m_camera.Y(m_player->Position().Y + GlobalEV::Camera_YOffset);
 	}
+	if (m_focusAmount > 0)
+	{
+		// Quad.EaseInOut
+		const float t = m_focusAmount, k = t < 0.5f ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+		m_camera.Position(m_camera.Position() + (m_focus - m_camera.Position()) * k);
+	}
+	/* LastBossRoom.Update: 5 to the left and back every 0.03 s */
+	if (m_cameraShake && (int) (m_cameraShakeTime / 0.03f) % 2 == 0) m_camera.X(m_camera.X() - 5);
 
 	if (m_currentRoom != nullptr)
 	{
@@ -2108,6 +2452,7 @@ void ProceduralLevelScreen::CheckForRoomTransition()
 					enemy->ResetState();
 			}
 			m_currentRoom = roomObj;
+			LeaveCarnival();
 			RefreshLocalTerrain();
 			for (EnemyObj *enemy : roomObj->EnemyList())
 				enemy->ResetState();
@@ -2129,15 +2474,16 @@ void ProceduralLevelScreen::CheckForRoomTransition()
 					char key[24];
 					snprintf(key, sizeof(key), "Chest_Locked %d",
 					         fairy->ConditionType());
-					const char *desc = "";
+					const char *desc = "", *progress = "";
 					for (const Dialogue::Entry &e : Dialogue::ENTRIES)
 						if (strcmp(e.name, key) == 0 && e.count > 0)
 						{
 							/* Speakers[0] carries the condition text */
 							desc = Text::Loc::Get(e.pages[0].speaker);
+							progress = Text::Loc::Get(e.pages[0].text);
 							break;
 						}
-					DisplayObjective("LOC_ID_LEVEL_SCREEN_2", desc, "", true);
+					DisplayObjective("LOC_ID_LEVEL_SCREEN_2", desc, progress, true);
 					break;
 				}
 			}
@@ -2176,13 +2522,31 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 		if (m_roomList[i] == m_currentRoom && m_roomRenderer.CacheIsFor(r) && !m_noRoomCache)
 			sky = !m_roomRenderer.CacheOpaque();   /* the cache covers everything, or shows the holes */
 		else
-			sky = r.name == "Start" || m_roomRenderer.SkyShowsThrough(r.levelType);
+			sky = r.name == "Start" || (r.levelType == Levels::LevelType::NONE && r.name == "Boss") /* the last boss's windows */ || m_roomRenderer.SkyShowsThrough(r);
 	}
 	uint64_t px0 = gfx_pixels;
-	if (sky)
+	/* The courtyard's far layer belongs to its sky: together they fill the
+	 * screen five times over, too much for the 3DS's GPU to do for each eye */
+	const Levels::PlacedRoom *court = nullptr;
+	if (GFX_DUAL_SCREEN && m_noRoomCache)
+		for (size_t i = 0; i < m_castle.rooms.size() && i < m_roomList.size(); i++)
+		{
+			const Levels::PlacedRoom &r = m_castle.rooms[i];
+			if (r.name != "Start" || !Rectangle((int) r.x, (int) r.y, r.width, r.height).Intersects(view)) continue;
+			court = &r;
+			gfx_sky_begin();
+			m_roomRenderer.DrawSky(camera);
+			m_roomRenderer.OnlyPass(1);
+			m_roomRenderer.Draw(camera, r, &m_roomList[i]->BGObjList());
+			m_roomRenderer.OnlyPass(0);
+			gfx_sky_end();
+			break;
+		}
+	if (court != nullptr) {}
+	else if (sky)
 		m_roomRenderer.DrawSky(camera);
 	else
-		gfx_fill(0, 60, SCREEN_W, 360, 0xFF041D56u);   // the night blue the sky would start with
+		gfx_fill(0, 60, SCREEN_W, 360, m_currentRoom != nullptr && m_currentRoom->Name() == "ChallengeBoss" ? 0xFF000000u : 0xFF041D56u);   // the night blue the sky would start with
 	uint64_t pxSky = gfx_pixels - px0;
 	/* The current room from its cache (built the first frame in it: the
 	 * short wait on entering a room), then the others live on top (their
@@ -2200,13 +2564,22 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 				current = i;
 			}
 		}
-	for (size_t i = 0; i < m_castle.rooms.size() && i < m_roomList.size(); i++)
+	/* On the 3DS every background first: the 3D effect moves them sideways,
+	 * the walls of the next room must cover what sticks out */
+	for (int pass = GFX_DUAL_SCREEN ? 1 : 0; pass <= (GFX_DUAL_SCREEN ? 2 : 0); pass++)
 	{
-		const Levels::PlacedRoom &r = m_castle.rooms[i];
-		if (i != current && Rectangle((int) r.x, (int) r.y, r.width, r.height).Intersects(view))
-			m_roomRenderer.Draw(camera, r, &m_roomList[i]->BGObjList());
+		m_roomRenderer.OnlyPass(pass);
+		for (size_t i = 0; i < m_castle.rooms.size() && i < m_roomList.size(); i++)
+		{
+			const Levels::PlacedRoom &r = m_castle.rooms[i];
+			if (pass == 1 && &r == court) continue;   // done with the sky
+			if (i != current && Rectangle((int) r.x, (int) r.y, r.width, r.height).Intersects(view))
+				m_roomRenderer.Draw(camera, r, &m_roomList[i]->BGObjList());
+		}
 	}
+	m_roomRenderer.OnlyPass(0);
 	uint64_t pxRooms = gfx_pixels - px0 - pxSky;
+	if (m_corpse != nullptr) m_corpse->Draw(camera);
 	for (RoomObj *room : m_roomList)
 		room->Draw(camera);
 	for (TeleporterObj *teleporter : m_teleporterList)
@@ -2218,10 +2591,7 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 		if (c.clown != nullptr) c.clown->Draw(camera);
 		if (c.clownIcon != nullptr && c.clownTouching)
 		{
-			Rectangle b = c.clown->Bounds();
-			c.clownIcon->Position(Vector2(b.X + b.Width * 0.5f,
-				b.Y - 50 + sinf(m_elapsed * 20) * 2));
-			c.clownIcon->Draw(camera);
+			DrawTalkIcon(camera, c.clown, c.clownIcon);
 		}
 		for (BreakableObj *target : c.targets)
 			if (target->Visible()) target->Draw(camera);
@@ -2230,7 +2600,8 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 		 * coordinates like the C#'s containers) */
 		const Levels::PlacedRoom &r = m_castle.rooms[c.room];
 		float baseY = r.y + r.height - 40;
-		float tx = r.Right() - 100;
+		/* (the original turns the two around in a mirrored room) */
+		float tx = r.reversed ? r.x + 150 + 8 * 84 : r.Right() - 100;
 		for (int t = 0; t < 8; t++)
 			if (c.targetIcons[t] != nullptr && c.targetIcons[t]->Visible())
 			{
@@ -2238,7 +2609,7 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 				c.targetIcons[t]->Y(baseY);
 				c.targetIcons[t]->Draw(camera);
 			}
-		float dx0 = tx - 400 - 8 * 84;
+		float dx0 = r.reversed ? tx + 400 : tx - 400 - 8 * 84;
 		for (int d = 0; d < 12; d++)
 			if (c.daggers[d] != nullptr && c.daggers[d]->Visible())
 			{
@@ -2254,12 +2625,9 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 		if (c.clown != nullptr) c.clown->Draw(camera);
 		if (c.clownIcon != nullptr && c.clownTouching)
 		{
-			Rectangle b = c.clown->Bounds();
-			c.clownIcon->Position(Vector2(b.X + b.Width * 0.5f,
-				b.Y - 50 + sinf(m_elapsed * 20) * 2));
-			c.clownIcon->Draw(camera);
+			DrawTalkIcon(camera, c.clown, c.clownIcon);
 		}
-		if (c.gate != nullptr) c.gate->Draw(camera);
+		DrawGate(camera, c.gate);
 		for (BreakableObj *target : c.targets)
 			if (target->Visible()) target->Draw(camera);
 		if (c.rewardChest != nullptr && c.rewardChest->Visible()) c.rewardChest->Draw(camera);
@@ -2276,19 +2644,25 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 		/* the results (EndGame2): destroyed / remaining / reward */
 		if (c.resultTime >= 0)
 		{
-			uint32_t a = c.resultTime < 0.5f ? (uint32_t) (c.resultTime / 0.5f * 255) : 255;
-			int remaining = (int) c.targets.size() - c.destroyed;
-			int gold = (int) (c.destroyed / 2.0f) * 10;
-			char line[48];
-			float x = r.reversed ? (r.x + 300 - 660) * 0.5f + SCREEN_W / 2 : (r.Right() - 1000 - 660) * 0.5f + SCREEN_W / 2;
-			float y = (r.y + 200 - 360) * 0.5f + 240;
-			snprintf(line, sizeof(line), "%s: %d", Text::Loc::Get("LOC_ID_CARNIVAL_BONUS_ROOM_1"), c.destroyed);
-			m_objFont.DrawOutlined(gfx_frame(), line, x, y, 0.25f, a | 0x00FFFFFFu, a | 0xFF000000u, 1);
-			snprintf(line, sizeof(line), "%s: %d", Text::Loc::Get("LOC_ID_CARNIVAL_BONUS_ROOM_2"), remaining);
-			m_objFont.DrawOutlined(gfx_frame(), line, x, y + 50, 0.25f, a | 0x00FFFFFFu, a | 0xFF000000u, 1);
-			snprintf(line, sizeof(line), "%s: %d %s", Text::Loc::Get("LOC_ID_CARNIVAL_BONUS_ROOM_3"),
-				gold, Text::Loc::Get("LOC_ID_CARNIVAL_BONUS_ROOM_4"));
-			m_objFont.DrawOutlined(gfx_frame(), line, x, y + 100, 0.25f, a | 0x00FFFFFFu, a | 0xFF000000u, 1);
+			const int gold = (int) (c.destroyed / 2.0f) * 10;
+			const std::string values[3] = { std::to_string(c.destroyed), std::to_string((int) c.targets.size() - c.destroyed),
+				std::to_string(gold) + " " + Text::Loc::Get("LOC_ID_CARNIVAL_BONUS_ROOM_4") };
+			static const char *const NAMES[3] = { "LOC_ID_CARNIVAL_BONUS_ROOM_1", "LOC_ID_CARNIVAL_BONUS_ROOM_2", "LOC_ID_CARNIVAL_BONUS_ROOM_3" };
+			const float size = 25 / m_objFont.Width("0") * 0.5f;
+			const float x = ((r.reversed ? r.x + 300 : r.Right() - 1000) - camera->X()) * 0.5f + SCREEN_W / 2;
+			for (int i = 0; i < 3; i++)
+			{
+				const float alpha = std::min((c.resultTime - i * 0.5f) / 0.5f, 1.0f);
+				if (alpha <= 0) break;
+				const uint32_t a = (uint32_t) (255 * alpha) << 24;
+				const float y = (r.y + 200 + i * 100 - camera->Y()) * 0.5f + 240;
+				const std::string name = std::string(Text::Loc::Get(NAMES[i])) + ":";
+				for (int shadow = 1; shadow >= 0; shadow--)
+				{
+					m_objFont.Draw(gfx_frame(), name.c_str(), x + shadow, y + shadow, size, shadow ? a : a | 0xFFFFFFu);
+					m_objFont.Draw(gfx_frame(), values[i].c_str(), x + 250 + shadow, y + shadow, size, shadow ? a : a | 0xFFFFFFu);
+				}
+			}
 		}
 	}
 	/* The elf's chest game: the elf and his talk bubble, the gate. */
@@ -2297,22 +2671,17 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 		if (g.elf != nullptr) g.elf->Draw(camera);
 		if (g.elfIcon != nullptr && g.elfTouching)
 		{
-			Rectangle b = g.elf->Bounds();
-			g.elfIcon->Position(Vector2(b.X + b.Width * 0.5f,
-				b.Y - 50 + sinf(m_elapsed * 20) * 2));
-			g.elfIcon->Draw(camera);
+			DrawTalkIcon(camera, g.elf, g.elfIcon);
 		}
-		if (g.gate != nullptr) g.gate->Draw(camera);
+		DrawGate(camera, g.gate);
 	}
 	/* The random teleport pads (violet), with the same floating arrow
 	 * while the hero stands on one. */
-	m_randomArrow = false;
 	for (RandomTeleportRoom &t : m_randomTeleports)
 	{
 		t.pad->Draw(camera);
-		if (m_randomArrow && m_diaryArrow != nullptr)
+		if (m_randomArrow && m_roomList[t.room] == m_currentRoom && m_diaryArrow != nullptr)
 		{
-			m_randomArrow = false;   /* only the touched room's */
 			Rectangle b = t.pad->Bounds();
 			m_diaryArrow->Position(Vector2(b.X + b.Width * 0.5f, b.Y - 50 + sinf(m_elapsed * 20) * 2));
 			m_diaryArrow->Draw(camera);
@@ -2326,8 +2695,11 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 		for (DiaryRoom &d : m_diaries)
 			if (d.arrowVisible)
 			{
+				// An exclamation mark from afar, the arrow in front of it
+				if (!d.near) m_diaryArrow->ChangeSprite("ExclamationSquare_Sprite");
 				m_diaryArrow->Position(Vector2(d.x, d.y - m_diaryArrow->SpriteRect().Height - 50 + sway));
 				m_diaryArrow->Draw(camera);
+				if (!d.near) m_diaryArrow->ChangeSprite("UpArrowSquare_Sprite");
 			}
 		for (VitaRoom &v : m_vitas)
 			if (v.arrowVisible)
@@ -2352,14 +2724,15 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 			{
 				delete m_itemIcon;
 				m_itemIcon = new DS2DEngine::SpriteObj(icon);
+				m_itemIcon->OutlineWidth(2);
 				m_itemIcon->Scale(Vector2(2, 2));
 				m_itemIconSprite = (uint8_t) sw.spell;
 			}
-			m_itemIcon->Position(Vector2(sw.x, sw.y - 20 + sinf(m_elapsed * 2) * 5));
+			m_itemIcon->Position(Vector2(sw.x, sw.y - 15 + sinf(m_elapsed * 2) * 5));
 			m_itemIcon->Draw(camera);
 			if (sw.arrowVisible)
 			{
-				m_diaryArrow->Position(Vector2(sw.x, sw.y - 90 + sway));
+				m_diaryArrow->Position(Vector2(sw.x, sw.y - 95 + sway));
 				m_diaryArrow->Draw(camera);
 			}
 		}
@@ -2370,20 +2743,13 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 			if (item.taken || item.itemType == 0) continue;
 			if (!SpriteSystem::SpriteLibrary::ContainsSprite(SpecialItemType::SpriteName(item.itemType)))
 				continue;
-			if (m_itemIcon == nullptr || m_itemIconSprite != item.itemType)
-			{
-				delete m_itemIcon;
-				m_itemIcon = new DS2DEngine::SpriteObj(SpecialItemType::SpriteName(item.itemType));
-				m_itemIcon->Scale(Vector2(2, 2));   // SpecialItemRoomObj.Initialize
-				m_itemIconSprite = item.itemType;
-			}
-			m_itemIcon->Position(Vector2(item.x,
-				item.y - m_itemIcon->SpriteRect().Height + sinf(m_elapsed * 2) * 5));
-			m_itemIcon->Draw(camera);
+			/* the item itself stays a surprise: m_icon is never shown
+			 * (SpecialItemRoomObj.Update, the line is commented out) */
 			if (item.arrowVisible)
 			{
-				m_diaryArrow->Position(Vector2(item.x,
-					item.y - m_diaryArrow->SpriteRect().Height - 30 + sway));
+				/* the icon (10 x 2 tall) 10 over the pedestal, the arrow 30 over it;
+				 * the bounds were raised by 20 */
+				m_diaryArrow->Position(Vector2(item.x, item.bounds.Y + 20 - 45 + sway));
 				m_diaryArrow->Draw(camera);
 			}
 		}
@@ -2396,23 +2762,88 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 			        (unsigned long long) pxRooms / 1000, (unsigned long long) (gfx_pixels - px0 - pxSky - pxRooms) / 1000);
 	}
 
+	if (DrawBehindHero) DrawBehindHero(camera);
+
+	gfx_depth(-0.6f);
 	for (ProjectileObj *proj : m_projectiles)
 		proj->Draw(camera);
+	/* line 2166: the hero, then the loot, the effects and the texts over him */
+	if (m_player != nullptr)
+	{
+		m_player->DrawTranslocator(camera);
+		m_player->Draw(camera);
+		m_player->DrawSwearBubble(camera);
+	}
 	for (ItemDropObj *item : m_itemDrops)
 		item->Draw(camera);
+	gfx_depth(-0.8f);
+	m_impactEffectPool.Draw(camera);
 	/* The pickup texts, in screen space like every Text::Font draw. */
+	gfx_depth(-0.8f);
 	for (const Popup &popup : m_popups)
 	{
-		float x = (popup.x - camera->X()) * 0.5f + 320;
-		float y = (popup.y - camera->Y()) * 0.5f + 240;
-		const char *text = popup.text.c_str();
-		if (text[0] == 'L' && text[1] == 'O')
-			text = Text::Loc::Get(popup.text.c_str());   /* the stat labels */
-		float w = 0, h = 0;
-		m_goldFont.Measure(text, w, h);
-		m_goldFont.Draw(gfx_frame(), text, x - w * 0.5f * 0.7f, y, 0.7f, popup.colour,
-		                Text::Align::Left);
+		/* TextManager.cs: up by 60 in 0.3 s, gone between 0.5 and 0.7 s; the
+		 * numbers in Herzog 18, the words in Junicode 14, outlined */
+		const float t = popup.timer < 0.3f ? popup.timer / 0.3f : 1;
+		const float opacity = popup.timer <= 0.5f ? 1 : (0.7f - popup.timer) / 0.2f;
+		const uint32_t alpha = (uint32_t) (opacity <= 0 ? 0 : opacity * 255) << 24;
+		const uint32_t colour = (popup.colour & 0xFFFFFF) | alpha;
+		const char *text = popup.text.compare(0, 7, "LOC_ID_") == 0 ? Text::Loc::Get(popup.text.c_str()) : popup.text.c_str();
+		const float number = 18 / m_numberFont.Width("0") * 0.5f, word = 14 / m_objFont.Width("0") * 0.5f;
+		float x = (popup.x - camera->X()) * 0.5f + 320, y = (popup.y - 60 * t * (2 - t) - camera->Y()) * 0.5f + 240;
+		auto isNumber = [](char c) { return (c >= '0' && c <= '9') || c == '-'; };
+		auto run = [&](const std::string &s, bool digits, float at, float top)
+		{
+			const Text::Font &font = digits ? m_numberFont : m_objFont;
+			font.DrawOutlined(gfx_frame(), s.c_str(), at, top, digits ? number : word, colour, alpha, 1, Text::Align::Left);
+			return at + font.Width(s.c_str()) * (digits ? number : word);
+		};
+		const std::string all = text;
+		const size_t space = isNumber(all[0]) ? all.find(' ') : all.rfind(' ');
+		const float half = m_numberFont.LineSpacing() * number * 0.5f, wordHalf = m_objFont.LineSpacing() * word * 0.5f;
+		if (isNumber(all[0]))
+		{
+			/* "12 gold", or the damage alone, centred */
+			if (space == std::string::npos)
+				run(all, true, x - m_numberFont.Width(all.c_str()) * number * 0.5f, y - half);
+			else
+			{
+				x = run(all.substr(0, space), true, x - m_objFont.Width(all.c_str()) * word * 0.5f, y - half);
+				run(all.substr(space), false, x, y - half - 2.5f);
+			}
+		}
+		else if (space != std::string::npos && isNumber(all[space + 1]))
+		{
+			/* "Attack Up 1" */
+			x = run(all.substr(0, space + 1), false, x - m_objFont.Width(all.c_str()) * word * 0.5f, y - wordHalf);
+			run(all.substr(space + 1), true, x, y - wordHalf + 2.5f);
+		}
+		else
+			run(all, false, x - m_objFont.Width(all.c_str()) * word * 0.5f, y);
 	}
+	/* PlayerObj.cs line 3441: the flight time left */
+	if (m_player != nullptr && m_player->IsFlying() && m_player->State != PlayerObj::STATE_DRAGON)
+	{
+		char left[16];
+		snprintf(left, sizeof(left), "%.1f", m_player->m_flightCounter);
+		m_objFont.DrawOutlined(gfx_frame(), left, (m_player->X() - camera->X()) * 0.5f + 320,
+			(m_player->TerrainBounds().Top() - 70 - camera->Y()) * 0.5f + 240, 12 / m_objFont.Width("0") * 0.5f, 0xFFFFFFFFu, 0xFF000000u, 1, Text::Align::Centre);
+	}
+	/* CastleEntranceRoomObj.cs line 58: the map button, above the map */
+	if (m_currentRoom != nullptr && m_currentRoom->Name() == "CastleEntrance")
+		for (size_t i = 0; i < m_roomList.size(); i++)
+			if (m_roomList[i] == m_currentRoom)
+				for (const Levels::ObjData &o : m_castle.rooms[i].objs)
+					if (o.name == "map")
+					{
+						const float x = (o.x - camera->X()) * 0.5f + 320;
+						const float y = (SpriteBounds(o).Y - 50 - camera->Y()) * 0.5f + 240;
+						gfx_fill((int) x - 24, (int) y - 17, 48, 14, 0xFF606468u);
+						gfx_fill((int) x - 23, (int) y - 16, 46, 12, 0xFFD0D4D8u);
+						m_objFont.Draw(gfx_frame(), "SELECT", x, y - 18, 0.24f, 0xFF404448u, Text::Align::Centre);
+						m_objFont.DrawOutlined(gfx_frame(), Text::Loc::Get("LOC_ID_CASTLE_ENTRANCE_ROOM_OBJ_1"), x, y, 0.26f, 0xFFFFFFFFu, 0xFF000000u, 1, Text::Align::Centre);
+					}
+	gfx_depth(0);
 	/* The jukebox's "Now Playing" (JukeboxBonusRoom.LoadContent):
 	 * bottom right of the original screen, fading in and out. */
 	for (JukeboxRoom &j : m_jukeboxes)
@@ -2421,17 +2852,22 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 		float alpha = j.titleTime > 2.2f ? (2.7f - j.titleTime) / 0.5f
 			: j.titleTime < 0.5f ? j.titleTime / 0.5f : 1;
 		uint32_t a = (uint32_t) (alpha * 255) << 24;
-		m_objFont.DrawOutlined(gfx_frame(), JUKEBOX_TITLES[j.playing], 645, 345, 0.4f,
+		m_objFont.DrawOutlined(gfx_frame(), JUKEBOX_TITLES[j.playing], 635, 345, 0.4f,
 			a | 0x00FFFFFFu, a | 0xFF000000u, 2, Text::Align::Right);
-		m_objFont.DrawOutlined(gfx_frame(), Text::Loc::Get("LOC_ID_JUKEBOX_BONUS_ROOM_1"), 645, 318, 0.24f,
+		m_objFont.DrawOutlined(gfx_frame(), Text::Loc::Get("LOC_ID_JUKEBOX_BONUS_ROOM_1"), 635, 318, 0.24f,
 			a | 0x00FFFFFFu, a | 0xFF000000u, 1, Text::Align::Right);
 	}
-	if (m_player != nullptr)
-	{
-		m_player->Draw(camera);
-		m_player->DrawSwearBubble(camera);
-	}
+	if (m_currentRoom != nullptr && m_currentRoom->LevelType() == Levels::LevelType::TOWER)
+		m_roomRenderer.DrawTowerClouds(camera, m_currentRoom->X(), m_currentRoom->Y());   // line 2183
+	if (m_flashTime > 0)   // m_whiteBG: 1 to 0 in 0.2 s, twice when a boss dies
+		gfx_flash(60, 420, (int) (255 * (m_flashTime > 0.2f ? m_flashTime - 0.2f : m_flashTime) / 0.2f));
+	else if (m_lightning > 0)
+		gfx_flash(60, 420, (int) (255 * (m_lightning > 1 ? (m_lightning - 1) / 0.2f : m_lightning)));
 
+}
+
+void ProceduralLevelScreen::DrawObjective()
+{
 	/* The fairy chest objective plate (ForceDraw in the C# = the
 	 * 1320x720 virtual screen, the port's play area): the box at
 	 * (1170, 250) scaled to 250x130, the texts as its children at
@@ -2439,17 +2875,30 @@ void ProceduralLevelScreen::Draw(Camera2D *camera)
 	if (m_objX < OBJ_PLATE_HIDDEN - 0.5f && m_objPlate != nullptr)
 	{
 		uint32_t *frame = gfx_frame();
-		uint32_t title = 0xFFFF4444u, text = 0xFFF1E4C7u;
+		/* half seen while the hero or an enemy is behind it (line 1568) */
+		Rectangle plate((int) (m_objX - 125 + m_camera.X() - 660), (int) (250 - 65 + m_camera.Y() - 360), 250, 130);
+		bool behind = m_player != nullptr && m_player->Bounds().Intersects(plate);
+		if (m_currentRoom != nullptr)
+			for (const EnemyObj *enemy : m_currentRoom->EnemyList())
+				if (!behind && !enemy->IsKilled && enemy->Bounds().Intersects(plate)) behind = true;
+		const float opacity = m_objX == OBJ_PLATE_SHOWN && behind ? 0.5f : 1;
 		m_objPlate->Scale(Vector2(250.0f / 955, 130.0f / 180));
 		m_objPlate->Position(Vector2(m_objX, 250));
+		m_objPlate->Opacity(opacity);
 		m_objPlate->Draw(&m_objCamera);
-		m_objFont.DrawOutlined(frame, m_objTitle.c_str(), ObjSX(770), ObjSY(190),
-		                       0.28f, title, 0xFF000000u, 1);
-		m_objFont.DrawOutlined(frame, m_objDescription.c_str(), ObjSX(770), ObjSY(230),
-		                       0.25f, text, 0xFF000000u, 1);
-		if (!m_objProgress.empty())
-			m_objFont.DrawOutlined(frame, m_objProgress.c_str(), ObjSX(770), ObjSY(265),
-			                       0.25f, text, 0xFF000000u, 1);
+		/* the children: at (-400, -60), 40 and 35 lower, in the plate's scale;
+		 * their letters (10 and 9 wide) are not */
+		const float x = m_objX - 400 * 250.0f / 955, digit = 0.5f / m_objFont.Width("0");
+		auto line = [&](const std::string &text, float y, float size, uint32_t rgb, float alpha)
+		{
+			const uint32_t a = (uint32_t) (255 * alpha * opacity) << 24;
+			if (!text.empty())
+				m_objFont.DrawOutlined(frame, m_objFont.Wrap(text, size * digit, 125).c_str(), ObjSX(x), ObjSY(250 + y * 130.0f / 180),
+				                       size * digit, rgb | a, a, 1);
+		};
+		line(m_objTitle, -60, 10, 0xFF0000u, 1);
+		line(m_objDescription, -20, 9, 0xFFFFFFu, m_objAlphaTitle);
+		line(m_objProgress, 15, 9, 0xFFFFFFu, m_objAlphaTitle);
 	}
 }
 
@@ -2474,12 +2923,30 @@ void ProceduralLevelScreen::DropItem(Vector2 position, int dropType, float amoun
 	item->AccelerationX((float) (rand() % 241) - 120);             /* -120..120 */
 	item->AnimationDelay(1 / 20.0f);
 	item->CollectionCounter = 0.2f;
+	if (m_player != nullptr)
+		Audio::PlaySound3D(hypotf(position.X - m_player->X(), position.Y - m_player->Y()), "CoinCollect1", "CoinCollect2", "CoinCollect3");
+}
+
+void ProceduralLevelScreen::PrintItemDrops() const
+{
+	for (ItemDropObj *i : m_itemDrops)
+	{
+		const Rectangle t = i->TerrainBounds();
+		printf("DROP %d %g %g acc %g %g terrain %d %d %d %d\n", i->DropType, i->X() - m_currentRoom->X(), i->Y() - m_currentRoom->Y(), i->AccelerationX(), i->AccelerationY(),
+		       t.X - (int) m_currentRoom->X(), t.Y - (int) m_currentRoom->Y(), t.Width, t.Height);
+	}
 }
 
 void ProceduralLevelScreen::AddPopup(const std::string &text, float x, float y,
                                       uint32_t colour)
 {
-	m_popups.push_back({text, x, y, 1.2f, colour});
+	m_popups.push_back({text, x, y, 0, colour});
+}
+
+void ProceduralLevelScreen::DrawWorldText(Camera2D *camera, const char *text, float x, float y)
+{
+	m_objFont.DrawOutlined(gfx_frame(), text, (x - camera->X()) * 0.5f + SCREEN_W / 2, (y - camera->Y()) * 0.5f + 240,
+	                       0.4f, 0xFFFFFFFFu, 0xFF000000u, 1, Text::Align::Centre);
 }
 
 void ProceduralLevelScreen::DisplayObjective(const char *titleID,
@@ -2492,7 +2959,8 @@ void ProceduralLevelScreen::DisplayObjective(const char *titleID,
 	m_objProgress = progress != nullptr ? progress : "";
 	m_objAlphaTitle = 1;
 	m_objShown = true;
-	m_objSlideFrom = m_objX;
+	m_objSliding = tween;
+	m_objSlideFrom = m_objX = OBJ_PLATE_HIDDEN;
 	m_objSlideTo = OBJ_PLATE_SHOWN;
 	m_objSlideStart = m_objTime;
 	if (!tween)
@@ -2505,7 +2973,8 @@ void ProceduralLevelScreen::ResetObjectivePlate(bool tween)
 	if (!m_objShown)
 		return;
 	m_objShown = false;
-	m_objSlideFrom = m_objX;
+	m_objSliding = tween;
+	m_objSlideFrom = m_objX = OBJ_PLATE_SHOWN;
 	m_objSlideTo = OBJ_PLATE_HIDDEN;
 	m_objSlideStart = m_objTime;
 	if (!tween)
@@ -2529,6 +2998,9 @@ void ProceduralLevelScreen::ObjectiveComplete()
 {
 	/* ProceduralLevelScreen.cs line 2924. */
 	m_objTitle = Text::Loc::Get("LOC_ID_LEVEL_SCREEN_5");
+	m_objSliding = false;
+	m_objX = OBJ_PLATE_SHOWN;
+	m_objShown = true;
 	m_objAlphaTitle = 0.3f;
 }
 
@@ -2584,6 +3056,11 @@ void ProceduralLevelScreen::RefreshLocalTerrain()
 	}
 }
 
+void ProceduralLevelScreen::DestroyAllProjectiles()
+{
+	for (ProjectileObj *proj : m_projectiles) proj->KillProjectile();
+}
+
 void ProceduralLevelScreen::KillProjectilesFrom(EnemyObj *source)
 {
 	for (ProjectileObj *proj : m_projectiles)
@@ -2591,103 +3068,101 @@ void ProceduralLevelScreen::KillProjectilesFrom(EnemyObj *source)
 			proj->KillProjectile();
 }
 
+ProjectileObj *ProceduralLevelScreen::FireProjectile(const ProjectileData &data)
+{
+	/* ProjectileManager.cs line 46. */
+	GameObj *source = data.SourceEnemy != nullptr ? (GameObj *) data.SourceEnemy : (GameObj *) data.SourcePlayer;
+	if (source == nullptr) return nullptr;
+	const bool flipped = source->Flip() != SpriteEffects::None;
+
+	/* The angle: at the target, or fixed and mirrored with the source. The
+	 * original applies the anchor's X after the arc tangent when it faces
+	 * right, and before it (to the wrong side) when it faces left */
+	float angle;
+	if (data.Target != nullptr)
+	{
+		float x = data.Target->X() - source->X();
+		const float y = data.Target->Y() - source->Y() - data.SourceAnchor.Y;
+		if (flipped)
+		{
+			x += data.SourceAnchor.X;
+			angle = CDGMath::ToDegrees(atan2f(y, x)) - data.AngleOffset;
+		}
+		else
+			angle = CDGMath::ToDegrees(atan2f(y, x)) + data.AngleOffset;
+	}
+	else
+	{
+		angle = (data.Angle.X != data.Angle.Y ? CDGMath::RandomFloat(data.Angle.X, data.Angle.Y) : data.Angle.X) + data.AngleOffset;
+		if (flipped)
+			angle = source->Rotation() != 0 ? angle - 180 : 180 - angle;
+	}
+
+	const Vector2 position(source->AbsX() + (flipped ? -data.SourceAnchor.X : data.SourceAnchor.X), source->AbsY() + data.SourceAnchor.Y);
+	const Vector2 heading(cosf(CDGMath::ToRadians(angle)), sinf(CDGMath::ToRadians(angle)));
+	const float speed = data.Speed.X != data.Speed.Y ? CDGMath::RandomFloat(data.Speed.X, data.Speed.Y) : data.Speed.X;
+
+	ProjectileObj *proj = new ProjectileObj(data.SpriteName, position, heading, speed, data.Damage, data.Scale, data.IsWeighted);
+	proj->Source = data.SourceEnemy;
+	proj->SourcePlayer = data.SourcePlayer;
+	proj->Demented = data.SourceEnemy != nullptr && data.SourceEnemy->Demented;
+	proj->CollisionTypeTag(data.SourcePlayer != nullptr ? 2 : 3);
+	proj->LifeSpan = data.Lifespan != 0 ? data.Lifespan : data.SourcePlayer != nullptr ? 10 : 15;
+	proj->ChaseTarget = data.ChaseTarget;
+	proj->ChaseObj = data.Target;
+	proj->TurnSpeed = data.TurnSpeed;
+	proj->CollidesWithTerrainFlag = data.CollidesWithTerrain;
+	proj->CollidesWith1Ways = data.CollidesWith1Ways;
+	proj->DestroysWithTerrain = data.DestroysWithTerrain;
+	proj->DestroysWithEnemy = data.DestroysWithEnemy;
+	proj->FollowArc = data.FollowArc;
+	proj->Orientation = CDGMath::ToRadians(data.StartingRotation);
+	proj->IsCollidableFlag = data.IsCollidable;
+	proj->CanBeFusRohDahed = data.CanBeFusRohDahed;
+	proj->IgnoreInvincibleCounterFlag = data.IgnoreInvincibleCounter;
+	proj->WrapProjectile = data.WrapProjectile;
+	proj->LockPosition = data.LockPosition;
+	proj->RotationSpeed = data.RotationSpeed;
+	if (!data.LockPosition) proj->Rotation(angle);
+	proj->Acceleration(heading * speed);
+	if (data.Target != nullptr && flipped && data.ChaseTarget)
+		proj->Orientation = (float) M_PI;
+	/* Ambilevous: the hero's shots go backwards */
+	if (data.SourcePlayer != nullptr && data.SourcePlayer->Stats() != nullptr
+	    && data.SourcePlayer->Stats()->hero.HasTrait(TraitType::Ambilevous))
+	{
+		proj->AccelerationX(-proj->AccelerationX());
+		if (!data.LockPosition)
+			proj->Flip(flipped ? SpriteEffects::None : SpriteEffects::FlipHorizontally);
+	}
+	AddProjectile(proj);
+	return proj;
+}
+
 ProjectileObj *ProceduralLevelScreen::FireProjectile(const char *spriteName, Vector2 position,
                                            Vector2 heading, float speed, int damage,
                                            Vector2 scale, bool weighted, EnemyObj *source,
                                            float lifeSpan, bool collidesWithTerrain)
 {
+	/* The last boss's and the galleries' shots, aimed by their callers */
 	ProjectileObj *proj = new ProjectileObj(spriteName, position, heading, speed,
 	                                        damage, scale, weighted);
 	proj->Source = source;
 	proj->Demented = source != nullptr && source->Demented;
 	proj->LifeSpan = lifeSpan > 0 ? lifeSpan : 10;   /* ProjectileData.Lifespan = 10 */
 	proj->DestroysWithEnemy = true;                 /* the C# default: dies on the hero */
-	/* ProjectileManager.cs line 109: the sprite points along the shot */
-	proj->Rotation(atan2f(heading.Y, heading.X) * 180.0f / (float) M_PI);
-	/* CollidesWithTerrain: a terrain box, destroyed by the walls */
-	if (collidesWithTerrain)
-	{
-		proj->CollidesWithTerrainFlag = true;
-		proj->DestroysWithTerrain = true;
-		proj->UpdateCollisionBoxes();
-		Rectangle b = proj->RelativeBounds();
-		proj->AddCollisionBox(b.X, b.Y, b.Width, b.Height, ::Consts::TERRAIN_HITBOX);
-		proj->UpdateTerrainBox();
-	}
-	/* ProjectileManager.cs line 139: the launch speed goes into the
-	 * acceleration, so the weighted ones (bones) fly in an arc */
-	if (weighted)
-	{
-		proj->AccelerationX(heading.X * speed);
-		proj->AccelerationY(heading.Y * speed);
-		proj->RotationSpeed = 10;   /* the bone's ProjectileData */
-	}
-	m_projectiles.push_back(proj);
-	m_physicsManager.AddObject(proj);
-	if (rl_trace())
-		fprintf(stderr, "proj: %s (%.0f,%.0f) h=(%.2f,%.2f) speed=%.0f\n",
-		        spriteName, position.X, position.Y, heading.X, heading.Y, speed);
+	proj->CollidesWithTerrainFlag = proj->DestroysWithTerrain = collidesWithTerrain;
+	proj->Rotation(CDGMath::ToDegrees(atan2f(heading.Y, heading.X)));
+	proj->Acceleration(heading * speed);
+	if (weighted) proj->RotationSpeed = 10;
+	AddProjectile(proj);
 	return proj;
 }
 
-ProjectileObj *ProceduralLevelScreen::FireSpellProjectile(const ProjectileData &data,
-                                                           uint8_t spell)
+ProjectileObj *ProceduralLevelScreen::FireSpellProjectile(const ProjectileData &data, uint8_t spell)
 {
-	/* ProjectileManager.cs line 258 (FireProjectile), player source. */
-	PlayerObj *source = data.source;
-	float angle = data.angle.X + data.angleOffset;
-	if (data.angle.X != data.angle.Y)
-		angle = ((float) rand() / (float) RAND_MAX) * (data.angle.Y - data.angle.X)
-		        + data.angle.X + data.angleOffset;
-	bool flipped = source->Flip() == SpriteEffects::FlipHorizontally;
-	if (flipped && source->Rotation() == 0)
-		angle = 180 - angle;
-	else if (flipped && source->Rotation() != 0)
-		angle -= 180;
-	float rad = angle * (float) M_PI / 180.0f;
-	Vector2 heading(cosf(rad), sinf(rad));
-
-	float x = flipped ? source->X() - data.sourceAnchor.X
-	                  : source->X() + data.sourceAnchor.X;
-	float y = source->Y() + data.sourceAnchor.Y;
-
-	ProjectileObj *proj = new ProjectileObj(data.spriteName, Vector2(x, y),
-	                                        heading, data.speed, data.damage,
-	                                        data.scale, data.isWeighted);
-	proj->SourcePlayer = source;
-	proj->Spell = spell;
-	proj->CollisionTypeTag(2);   /* CollisionType_PLAYER */
-	proj->LifeSpan = data.lifespan != 0 ? data.lifespan : 10;   /* ProjectileLifeSpan */
-	proj->Orientation = data.startingRotation * (float) M_PI / 180.0f;
-	proj->CollidesWithTerrainFlag = data.collidesWithTerrain;
-	proj->CollidesWith1Ways = data.collidesWith1Ways;
-	proj->DestroysWithTerrain = data.destroysWithTerrain;
-	proj->DestroysWithEnemy = data.destroysWithEnemy;
-	proj->ChaseTarget = data.chaseTarget;
-	proj->LockPosition = data.lockPosition;
-	proj->Target = data.target;
-	if (data.isWeighted)
-		proj->Acceleration(heading * data.speed);
-	if (!data.isCollidable)
-		proj->IsCollidableFlag = false;
-
-	/* The spells that touch walls get a terrain box over their bounds
-	 * (only terrain-terrain box pairs are checked by the physics
-	 * manager). */
-	if (data.collidesWithTerrain || data.collidesWith1Ways)
-	{
-		proj->UpdateCollisionBoxes();
-		Rectangle b = proj->RelativeBounds();
-		proj->AddCollisionBox(b.X, b.Y, b.Width, b.Height, ::Consts::TERRAIN_HITBOX);
-		proj->UpdateTerrainBox();
-	}
-
-	m_projectiles.push_back(proj);
-	m_physicsManager.AddObject(proj);
-	if (rl_trace())
-		fprintf(stderr, "spell: %s (%d) (%.0f,%.0f) angle=%.0f speed=%.0f dmg=%d\n",
-		        data.spriteName.c_str(), (int) spell, x, y, angle, data.speed,
-		        data.damage);
+	ProjectileObj *proj = FireProjectile(data);
+	if (proj != nullptr) proj->Spell = spell;
 	return proj;
 }
 
@@ -2727,6 +3202,7 @@ void ProceduralLevelScreen::CastTimeStop()
 
 void ProceduralLevelScreen::StopTimeStop()
 {
+	if (m_timeStopped) Audio::PlaySound("Cast_TimeStart");
 	m_timeStopped = false;
 	if (m_currentRoom != nullptr)
 		for (EnemyObj *enemy : m_currentRoom->EnemyList())

@@ -35,6 +35,8 @@ ChestObj::ChestObj()
 	IsCollidable = false;
 	m_arrowIcon = new SpriteObj("UpArrowSquare_Sprite");
 	m_arrowIcon->Visible(false);
+	OutlineWidth(2);
+	m_arrowIcon->OutlineWidth(2);
 }
 
 void ChestObj::SetChestType(uint8_t type)
@@ -137,8 +139,15 @@ void ChestObj::OpenChest(ProceduralLevelScreen *level, PlayerObj *player)
 			break;
 		default:
 			/* The fountain pieces (not in the castle rooms). */
-			GiveStatDrop(level, player, 1, ForcedItemType);
+		{
+			GetItem::Reward reward;
+			reward.type = GetItem::FountainPiece;
+			reward.x = ForcedItemType;
+			reward.worldX = X();
+			reward.worldY = Y() - Bounds().Height * 0.5f;
+			GetItem::Push(reward);
 			break;
+		}
 		}
 	}
 }
@@ -147,8 +156,7 @@ void ChestObj::GiveGold(ProceduralLevelScreen *level, int amount)
 {
 	/* ChestObj.cs line 154 (GiveGold): gold per chest colour plus the
 	 * level increase (GoldIncreasePerLevel 1.425), then broken into the
-	 * biggest drops first. The C# delays each drop by 0.1s; the port
-	 * drops them together. */
+	 * biggest drops first, each kind one by one every 0.1 s. */
 	int goldAmount = 0;
 	if (ChestType() == CT::Brown)
 		goldAmount = RandomInt(9, 14) * 10;   /* BronzeChestGoldRange */
@@ -171,13 +179,13 @@ void ChestObj::GiveGold(ProceduralLevelScreen *level, int amount)
 
 	Vector2 pos(X(), Y() - Bounds().Height * 0.5f);
 	for (int i = 0; i < numBigDiamonds; i++)
-		level->DropItem(pos, ItemDropType::BigDiamond, ItemDropType::BigDiamondAmount);
+		level->DropItemDelayed(pos, ItemDropType::BigDiamond, ItemDropType::BigDiamondAmount, i * 0.1f);
 	for (int i = 0; i < numDiamonds; i++)
-		level->DropItem(pos, ItemDropType::Diamond, ItemDropType::DiamondAmount);
+		level->DropItemDelayed(pos, ItemDropType::Diamond, ItemDropType::DiamondAmount, i * 0.1f);
 	for (int i = 0; i < numMoneyBags; i++)
-		level->DropItem(pos, ItemDropType::MoneyBag, ItemDropType::MoneyBagAmount);
+		level->DropItemDelayed(pos, ItemDropType::MoneyBag, ItemDropType::MoneyBagAmount, i * 0.1f);
 	for (int i = 0; i < numCoins; i++)
-		level->DropItem(pos, ItemDropType::Coin, ItemDropType::CoinAmount);
+		level->DropItemDelayed(pos, ItemDropType::Coin, ItemDropType::CoinAmount, i * 0.1f);
 }
 
 void ChestObj::GiveStatDrop(ProceduralLevelScreen *level, PlayerObj *player,

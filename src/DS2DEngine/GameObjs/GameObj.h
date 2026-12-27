@@ -85,6 +85,13 @@ public:
 	void TextureColor(const Color &value) { _textureColor = value; }
 	float Opacity() const { return _parent == nullptr ? _opacity : _opacity * _parent->Opacity(); }
 	void Opacity(float value) { _opacity = value; }
+	/* SpriteObj.cs / ObjContainer.cs OutlineWidth: a dark line around the
+	 * picture, this many world units wide (2 = one texel at scale 2). The
+	 * parts of a container take the container's. */
+	int OutlineWidth() const { return _parent == nullptr ? _outlineWidth : _parent->OutlineWidth(); }
+	void OutlineWidth(int value) { _outlineWidth = value; }
+	Color OutlineColour() const { return _outlineColour; }
+	void OutlineColour(Color value) { _outlineColour = value; }
 	float Layer() const { return _layer; }
 	void Layer(float value) { _layer = value; }
 	bool AddToBounds() const { return _addToBounds; }
@@ -156,6 +163,8 @@ protected:
 	GameObj *_parent;
 	bool _visible;
 	bool _forceDraw;
+	int _outlineWidth = 0;
+	Color _outlineColour = Color(0, 0, 0);
 	bool _addToBounds;
 	bool _useCachedValues;
 	std::string _spriteName;

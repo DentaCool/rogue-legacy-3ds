@@ -16,6 +16,8 @@ namespace RogueCastle
 class EnemyObj_Portrait : public EnemyObj
 {
 public:
+	void CollisionResponse(DS2DEngine::CollisionBox *thisBox, DS2DEngine::CollisionBox *otherBox,
+	                       int collisionResponseType) override;
 	EnemyObj_Portrait(PlayerObj *target, EnemyDifficulty difficulty);
 	~EnemyObj_Portrait() override;
 	void HitEnemy(int damage, Vector2 collisionPt, bool isPlayer) override;
@@ -23,27 +25,11 @@ public:
 
 protected:
 	void InitializeEV() override;
-	void RunBasicLogic() override;
-	void RunAdvancedLogic() override { RunBasicLogic(); }
-	void RunExpertLogic() override { RunBasicLogic(); }
-	void RunMinibossLogic() override { RunBasicLogic(); }
 	void UpdateEnemy(GameTime *gameTime) override;
 
 private:
-	enum Action
-	{
-		ACTION_NONE,
-		ACTION_SHAKE,
-		ACTION_CHASE
-	};
-
-	void StartAction(Action action);
-	void UpdateAction();
-	void FireSpread();
 	void InitializeOne(EnemyDifficulty difficulty);
 
-	Action m_action = ACTION_NONE;
-	int m_endPhase = 0;
 	bool m_shake = false;     // Shake: the warning wobble
 	bool m_chasing = false;   // Chasing: awake, spinning after the hero
 	bool m_giant = false;
@@ -51,11 +37,20 @@ private:
 	std::string m_picture;   /* the painting in the frame */
 	DS2DEngine::SpriteObj *m_face = nullptr;   /* the painting, then the true face */
 	void ChasePlayer();
-
-	bool ActionComplete() override
-	{
-		return m_actionPhase >= m_endPhase && m_actionTimer <= 0;
-	}
+	/* the original's logic */
+	bool InitializeLogic() override;
+	void ThrowProjectiles(LogicSet &ls, bool useBossProjectile);
+	void ThrowExpertProjectiles(LogicSet &ls, bool useBossProjectile);
+	void ThrowAdvancedProjectiles(LogicSet &ls, bool useBossProjectile);
+	void RunBasicLogic() override;
+	void RunAdvancedLogic() override;
+	void RunExpertLogic() override;
+	void RunMinibossLogic() override;
+	LogicBlock m_generalBasicLB;
+	LogicBlock m_generalAdvancedLB;
+	LogicBlock m_generalExpertLB;
+	LogicBlock m_generalMiniBossLB;
+	LogicBlock m_generalCooldownLB;
 };
 
 } // namespace RogueCastle

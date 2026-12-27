@@ -20,6 +20,7 @@ namespace RogueCastle
 class ChestObj : public DS2DEngine::PhysicsObj
 {
 public:
+	~ChestObj() override { delete m_arrowIcon; }
 	ChestObj();
 
 	/* ChestObj.cs line 44 (OpenChest): the loot rolls. */
@@ -45,6 +46,7 @@ public:
 	/* Set once by InitializeChests; false for chests restored from a save. */
 	bool IsOpen() const { return CurrentFrame() == 2; }
 	virtual bool IsFairyChest() const { return false; }
+	virtual bool CanBeOpened() const { return true; }
 	/* FairyChestObj: ChestConditionType (0 = a plain chest) */
 	virtual int ConditionType() const { return 0; }
 
