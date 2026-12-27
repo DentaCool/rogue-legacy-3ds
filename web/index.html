@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rogue Legacy for New 3DS: file converter</title>
+<meta name="description" content="Makes the files of the unofficial New 3DS port from your own copy of Rogue Legacy, inside your browser.">
+<style>
+:root { color-scheme: dark; --bg: #14101a; --card: #201a29; --line: #3d3249; --text: #ece6ef; --soft: #b3a8bb; --gold: #f0c850; --bad: #ff8a78; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 Georgia, 'Times New Roman', serif; }
+main { max-width: 680px; margin: 0 auto; padding: 32px 20px 56px; }
+header { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; color: var(--gold); }
+p { margin: 0 0 14px; }
+.soft { color: var(--soft); font-size: 15px; }
+ol { padding-left: 24px; margin: 24px 0; }
+li { margin-bottom: 10px; }
+code { font: 14px ui-monospace, Consolas, monospace; background: #0d0a12; padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+#drop { border: 2px dashed var(--line); border-radius: 10px; background: var(--card); padding: 32px 20px; text-align: center; }
+#drop.over { border-color: var(--gold); }
+button, .button { font: inherit; font-weight: bold; color: #201505; background: var(--gold); border: 0; border-radius: 8px; padding: 12px 22px; cursor: pointer; display: inline-block; text-decoration: none; }
+button:hover, .button:hover { background: #ffdc70; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#lang { background: none; color: var(--soft); border: 1px solid var(--line); padding: 6px 12px; font-weight: normal; white-space: nowrap; }
+progress { width: 100%; height: 14px; accent-color: var(--gold); }
+#error { color: var(--bad); }
+details { border-top: 1px solid var(--line); padding: 12px 0; }
+summary { cursor: pointer; }
+footer { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; }
+a { color: var(--gold); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<header><h1 data-t="title"></h1><button id="lang" type="button"></button></header>
+<p data-t="intro"></p>
+<p class="soft" data-t="private"></p>
+<ol><li data-t="step1"></li><li data-t="step2"></li><li data-t="step3"></li></ol>
+
+<section id="drop" aria-live="polite">
+	<div id="choose">
+		<p><button id="pick" type="button" data-t="pick"></button></p>
+		<p class="soft" data-t="orDrop" style="margin:0"></p>
+		<p id="error" role="alert" hidden style="margin:14px 0 0"></p>
+	</div>
+	<div id="working" hidden><p><span data-t="working"></span> <span id="percent"></span></p><progress id="bar" max="1" value="0"></progress></div>
+	<div id="ready" hidden>
+		<p id="readyText"></p>
+		<p><a id="save" class="button" download="rogue-legacy-3ds.zip" data-t="save"></a></p>
+		<p class="soft" data-t="keep" style="margin:0"></p>
+	</div>
+	<input id="folder" type="file" webkitdirectory multiple hidden>
+</section>
+
+<h2 data-t="where" style="font-size:20px;margin:32px 0 8px"></h2>
+<details><summary>Steam (Windows, Linux)</summary><p data-t="steam" style="margin-top:10px"></p></details>
+<details><summary>macOS</summary><p data-t="mac" style="margin-top:10px"></p></details>
+<footer class="soft"><p data-t="legal"></p></footer>
+</main>
+<script type="module">
+const TEXTS = {
+	en: {
+		other: 'Українською', title: 'Rogue Legacy for New 3DS',
+		intro: 'This page makes the files the unofficial New 3DS port needs, from your own copy of the PC game.',
+		private: 'Everything happens on this computer, inside your browser. Your game files are not uploaded anywhere.',
+		step1: 'Choose the folder where Rogue Legacy is installed.', step2: 'Save the zip and unpack it onto the root of your SD card.',
+		step3: 'Start “Rogue Legacy 3DS” from the Homebrew Launcher.',
+		pick: 'Choose the game folder', orDrop: 'or drop the folder here', working: 'Converting…', save: 'Save the zip',
+		withGame: s => `Done: ${s} MB, the port included. Unpack it onto the root of the SD card.`,
+		without: s => `Done: ${s} MB of game files. Unpack them onto the root of the SD card, next to the port from the Releases page.`,
+		keep: 'These files come from your copy of the game: please do not share them.', where: 'Where is the game folder?',
+		steam: 'In Steam, right-click Rogue Legacy, then Manage → Browse local files. The folder that opens, or the Content folder inside it, is the one to choose.',
+		mac: 'In Steam, open the local files the same way. Right-click “Rogue Legacy.app”, choose Show Package Contents, and drop the folder Contents/Resources/Content here.',
+		legal: 'Rogue Legacy is the copyright of Cellar Door Games. This is an unofficial, free project based on the Rogue Legacy 1 source code. It is not made or endorsed by Cellar Door Games.',
+		errors: {
+			folder: 'This does not look like the Rogue Legacy folder: there is no Content folder with the game’s pictures in it.',
+			missing: 'Some game files are missing. Let Steam verify the game’s files, then try again.',
+			compressed: 'This version of the game keeps its files compressed, which this page cannot read yet. Please report it, with where your copy comes from.',
+			format: 'This version of the game has a file in an unknown format. Please report it, with where your copy comes from.',
+			damaged: 'A game file looks damaged. Let Steam verify the game’s files, then try again.',
+			other: 'Something went wrong. Reload the page and try again.' } },
+	uk: {
+		other: 'In English', title: 'Rogue Legacy для New 3DS',
+		intro: 'Ця сторінка готує файли для неофіційного порту на New 3DS з вашої копії гри для ПК.',
+		private: 'Усе відбувається на вашому комп’ютері, прямо в браузері. Файли гри нікуди не надсилаються.',
+		step1: 'Виберіть папку, куди встановлено Rogue Legacy.', step2: 'Збережіть zip і розпакуйте його в корінь SD-картки.',
+		step3: 'Запустіть «Rogue Legacy 3DS» з Homebrew Launcher.',
+		pick: 'Вибрати папку гри', orDrop: 'або перетягніть папку сюди', working: 'Конвертую…', save: 'Зберегти zip',
+		withGame: s => `Готово: ${s} МБ разом із портом. Розпакуйте в корінь SD-картки.`,
+		without: s => `Готово: ${s} МБ файлів гри. Розпакуйте в корінь SD-картки, поруч із портом зі сторінки Releases.`,
+		keep: 'Ці файли зроблено з вашої копії гри, тож, будь ласка, не поширюйте їх.', where: 'Де знайти папку гри?',
+		steam: 'У Steam клацніть правою кнопкою на Rogue Legacy, далі «Керування» → «Переглянути локальні файли». Виберіть папку, яка відкриється, або папку Content у ній.',
+		mac: 'Так само відкрийте локальні файли у Steam. Клацніть правою кнопкою на «Rogue Legacy.app», виберіть «Показати вміст пакета» і перетягніть сюди папку Contents/Resources/Content.',
+		legal: 'Rogue Legacy належить Cellar Door Games. Це неофіційний безкоштовний проєкт на основі відкритого коду Rogue Legacy 1. Cellar Door Games його не створювала й не схвалювала.',
+		errors: {
+			folder: 'Не схоже на папку Rogue Legacy: у ній немає папки Content із картинками гри.',
+			missing: 'Бракує деяких файлів гри. Перевірте цілісність файлів у Steam і спробуйте ще раз.',
+			compressed: 'У цій версії гри файли стиснуті, і сторінка поки не вміє їх читати. Напишіть про це й вкажіть, звідки ваша копія.',
+			format: 'У цій версії гри є файл невідомого формату. Напишіть про це й вкажіть, звідки ваша копія.',
+			damaged: 'Схоже, один із файлів гри пошкоджено. Перевірте цілісність файлів у Steam і спробуйте ще раз.',
+			other: 'Щось пішло не так. Оновіть сторінку й спробуйте ще раз.' } },
+};
+const $ = id => document.getElementById(id);
+let lang = navigator.language.startsWith('uk') ? 'uk' : 'en', state = {}, url = null, worker = null;
+
+function show(next = state) {
+	state = next;
+	const t = TEXTS[lang];
+	document.documentElement.lang = lang;
+	for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t];
+	$('lang').textContent = t.other;
+	$('choose').hidden = state.busy || !!state.zip;
+	$('working').hidden = !state.busy;
+	$('ready').hidden = !state.zip;
+	$('error').hidden = !state.error;
+	if (state.error) $('error').textContent = t.errors[state.error] + (state.detail ? ` (${state.detail})` : '');
+	if (state.zip) $('readyText').textContent = (state.withGame ? t.withGame : t.without)(Math.round(state.zip.size / 1e6));
+}
+
+// all: [[path, File]]. Keeps what is inside the game's Content folder
+function start(all) {
+	if (state.busy) return;
+	const mark = 'GameSpritesheets/', found = all.map(([p]) => p.indexOf(mark) >= 0 ? p.slice(0, p.indexOf(mark)) : null).find(p => p !== null);
+	if (found === undefined) return show({ error: 'folder' });
+	const files = all.filter(([p]) => p.startsWith(found)).map(([p, f]) => [p.slice(found.length), f]);
+	$('bar').value = 0;
+	$('percent').textContent = '';
+	show({ busy: true });
+	worker = new Worker('worker.js', { type: 'module' });
+	const end = next => { worker.terminate(); show(next); };
+	worker.onerror = e => end({ error: 'other', detail: e.message });
+	worker.onmessage = ({ data }) => {
+		if (data.error) end({ error: data.error, detail: data.detail });
+		else if (data.zip) {
+			if (url) URL.revokeObjectURL(url);
+			$('save').href = url = URL.createObjectURL(data.zip);
+			end({ zip: data.zip, withGame: data.withGame });
+			$('save').focus();
+		}
+		else { $('bar').value = data.part; $('percent').textContent = Math.floor(data.part * 100) + '%'; }
+	};
+	worker.postMessage({ files });
+}
+
+async function dropped(entry, path = '') {
+	if (entry.isFile) return [[path + entry.name, await new Promise((ok, no) => entry.file(ok, no))]];
+	const reader = entry.createReader(), out = [];
+	for (;;) {   // a hundred entries at a time
+		const some = await new Promise((ok, no) => reader.readEntries(ok, no));
+		if (some.length === 0) return out;
+		for (const e of some) out.push(...await dropped(e, path + entry.name + '/'));
+	}
+}
+
+$('lang').onclick = () => { lang = lang === 'uk' ? 'en' : 'uk'; show(); };
+$('pick').onclick = () => $('folder').click();
+$('folder').onchange = e => { start([...e.target.files].map(f => [f.webkitRelativePath || f.name, f])); e.target.value = ''; };
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+addEventListener('drop', async e => {
+	e.preventDefault();
+	$('drop').classList.remove('over');
+	const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+	if (entries.length === 0) return;
+	try { start((await Promise.all(entries.map(x => dropped(x)))).flat()); }
+	catch (error) { show({ error: 'other', detail: error.message }); }
+});
+show();
+</script>
+</body>
+</html>
