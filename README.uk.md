@@ -32,10 +32,19 @@ Homebrew Launcher). Старіші моделі 3DS і 2DS не підтриму
    браузері: файли гри нікуди не надсилаються.
 2. Збережіть zip і розпакуйте його в корінь SD-картки. Порт уже всередині. Має
    вийти `3ds/rogue-legacy/rogue-legacy.3dsx`, а поруч папка `assets`.
-3. Запустіть **Rogue Legacy 3DS** з Homebrew Launcher.
+3. Поставте гру в головне меню: відкрийте **FBI**, виберіть *Remote Install → Scan
+   QR Code* і відскануйте код нижче. Або встановіть через FBI файл
+   `3ds/rogue-legacy/rogue-legacy.cia` з SD-картки. (Без цього **Rogue Legacy 3DS**
+   запускається і з Homebrew Launcher.)
+
+<p align="center">
+  <img src="web/qr.png" width="180" alt="QR-код rogue-legacy.cia для FBI">
+  &nbsp;&nbsp;
+  <img src="docs/images/banner.png" width="300" alt="Банер у головному меню">
+</p>
 
 **Щоб оновитись**, скопіюйте нову папку `3ds` з [релізів](../../releases) поверх
-старої. Прогрес лежить у `3ds/rogue-legacy/save.txt`, не видаляйте його.
+старої і так само встановіть новий `.cia`. Прогрес лежить у `3ds/rogue-legacy/save.txt`, не видаляйте його.
 
 ## Що є
 

@@ -94,8 +94,8 @@ int plat_init(void)
 	{
 		fprintf(stderr, "no game files in " APP_DIR "/assets\n");
 		consoleInit(GFX_TOP, NULL);
-		printf("\n Game files not found.\n\n Copy the assets folder to\n " APP_DIR "/assets\n\n"
-			" (sh tools/copy_assets_3ds.sh <SD card>)\n\n Press START to quit.\n");
+		printf("\n Game files not found.\n\n Make them from your copy of the game, on\n a computer:\n\n"
+			" dentacool.github.io/rogue-legacy-3ds\n\n and unpack the zip onto the SD card, to get\n " APP_DIR "/assets\n\n Press START to quit.\n");
 		while (aptMainLoop())
 		{
 			hidScanInput();

@@ -10,6 +10,7 @@ rm -rf build/site
 mkdir -p build/site/game/assets/lang
 cp web/* build/site/
 cp "$GAME" build/site/game/rogue-legacy.3dsx
+cp "${GAME%.3dsx}.cia" build/site/game/   # the QR code points at this one
 cp LICENSE.md build/site/game/
 python3 tools/convert_loc.py ref/RogueLegacy1 build/site/game/assets build/site > /dev/null 2>&1 || true
 rm -rf build/site/Text

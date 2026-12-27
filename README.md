@@ -32,10 +32,19 @@ Homebrew Launcher). The older 3DS and 2DS models are not supported.
    browser: your game files are not uploaded anywhere.
 2. Save the zip and unpack it onto the root of the SD card. The port is in it.
    You should get `3ds/rogue-legacy/rogue-legacy.3dsx` and an `assets` folder beside it.
-3. Start **Rogue Legacy 3DS** from the Homebrew Launcher.
+3. Put the game in the HOME menu: open **FBI**, choose *Remote Install → Scan QR
+   Code* and scan the code below. Or install `3ds/rogue-legacy/rogue-legacy.cia`
+   from the SD card with FBI. (Without it, **Rogue Legacy 3DS** also starts from the
+   Homebrew Launcher.)
+
+<p align="center">
+  <img src="web/qr.png" width="180" alt="QR code of rogue-legacy.cia for FBI">
+  &nbsp;&nbsp;
+  <img src="docs/images/banner.png" width="300" alt="The banner in the HOME menu">
+</p>
 
 **To update**, copy the new `3ds` folder from [Releases](../../releases) over the
-old one. Your progress is in `3ds/rogue-legacy/save.txt`: keep it.
+old one, and install the new `.cia` the same way as the first time. Your progress is in `3ds/rogue-legacy/save.txt`: keep it.
 
 <p align="center"><img src="docs/images/converter.png" width="70%" alt="The converter page"></p>
 
@@ -80,7 +89,7 @@ that unlocks the last class, and a few menu and cutscene sounds.
 With Docker and git:
 
 ```sh
-sh tools/build_3ds.sh        # build/3ds/rogue-legacy.3dsx
+sh tools/build_3ds.sh        # build/3ds/rogue-legacy.3dsx and .cia
 ```
 
 The game files can also be made without the browser, with Python 3, a C++17
@@ -103,6 +112,9 @@ The code also builds for the Miyoo Mini Plus and for computers with SDL2: see
 - **[misotrap](https://github.com/misotrap/rogue-legacy-c)**: Rogue Legacy C, the C++
   port for the Miyoo Mini Plus that this one is built on.
 - **[devkitPro](https://devkitpro.org/)**: devkitARM, libctru and citro3d.
+- **[Project_CTR](https://github.com/3DSGuy/Project_CTR)**,
+  **[bannertool](https://github.com/carstene1ns/3ds-bannertool)** and
+  **[pycgfx](https://github.com/skyfloogle/pycgfx)**: the tools behind the `.cia` and its 3D banner.
 - **[Azahar](https://azahar-emu.org/)**: the emulator used for testing.
 - **[DentaCool](https://github.com/DentaCool)**: the New 3DS version, tested on a real
   console. Its code was written together with Claude (Anthropic).

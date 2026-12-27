@@ -385,3 +385,8 @@ the map/minimap and the options; the game code below is yours.
 - 3DS: music is streamed from the SD card (Audio::Update each frame), the sound
   effects kept are capped at 8 MB, an abort says why in log.txt. The GPU budget
   is 16.7 ms for both eyes: RL_GPU_LIST=<frame> lists what fills the screen.
+- `.cia`: tools/build_cia.sh (called by build_3ds.sh) packs the .elf with
+  meta/app.rsf (rights, New 3DS mode, title id: never change it), meta/banner.bnr
+  and meta/icon.png, both drawn by tools/make_banner_3ds.py (own art, no game
+  picture). Raise RL_VERSION in CMakeLists.txt with each release tag. web/qr.png
+  points at game/rogue-legacy.cia on the site.

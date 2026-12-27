@@ -28,6 +28,9 @@ progress { width: 100%; height: 14px; accent-color: var(--gold); }
 details { border-top: 1px solid var(--line); padding: 12px 0; }
 summary { cursor: pointer; }
 footer { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; }
+#home { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+#home > div { flex: 1 1 300px; }
+#home img { border-radius: 8px; image-rendering: pixelated; }
 a { color: var(--gold); }
 [hidden] { display: none !important; }
 </style>
@@ -54,6 +57,9 @@ a { color: var(--gold); }
 	<input id="folder" type="file" webkitdirectory multiple hidden>
 </section>
 
+<h2 data-t="homeTitle" style="font-size:20px;margin:32px 0 8px"></h2>
+<div id="home"><img src="qr.png" width="148" height="148" alt="QR: rogue-legacy.cia"><div><p data-t="home1"></p><p class="soft" data-t="home2" style="margin:0"></p></div></div>
+
 <h2 data-t="where" style="font-size:20px;margin:32px 0 8px"></h2>
 <details><summary>Steam (Windows, Linux)</summary><p data-t="steam" style="margin-top:10px"></p></details>
 <details><summary>macOS</summary><p data-t="mac" style="margin-top:10px"></p></details>
@@ -66,7 +72,9 @@ const TEXTS = {
 		intro: 'This page makes the files the unofficial New 3DS port needs, from your own copy of the PC game.',
 		private: 'Everything happens on this computer, inside your browser. Your game files are not uploaded anywhere.',
 		step1: 'Choose the folder where Rogue Legacy is installed.', step2: 'Save the zip and unpack it onto the root of your SD card.',
-		step3: 'Start “Rogue Legacy 3DS” from the Homebrew Launcher.',
+		step3: 'Install the icon for the HOME menu (below), or start “Rogue Legacy 3DS” from the Homebrew Launcher.',
+		homeTitle: 'Icon in the HOME menu', home1: 'On the console, open FBI, choose Remote Install → Scan QR Code, and scan this.',
+		home2: 'Or install rogue-legacy.cia with FBI from the 3ds/rogue-legacy folder of the SD card. Either way, the files from the zip are still needed.',
 		pick: 'Choose the game folder', orDrop: 'or drop the folder here', working: 'Converting…', save: 'Save the zip',
 		withGame: s => `Done: ${s} MB, the port included. Unpack it onto the root of the SD card.`,
 		without: s => `Done: ${s} MB of game files. Unpack them onto the root of the SD card, next to the port from the Releases page.`,
@@ -86,7 +94,9 @@ const TEXTS = {
 		intro: 'Ця сторінка готує файли для неофіційного порту на New 3DS з вашої копії гри для ПК.',
 		private: 'Усе відбувається на вашому комп’ютері, прямо в браузері. Файли гри нікуди не надсилаються.',
 		step1: 'Виберіть папку, куди встановлено Rogue Legacy.', step2: 'Збережіть zip і розпакуйте його в корінь SD-картки.',
-		step3: 'Запустіть «Rogue Legacy 3DS» з Homebrew Launcher.',
+		step3: 'Поставте іконку в головне меню (нижче) або запустіть «Rogue Legacy 3DS» з Homebrew Launcher.',
+		homeTitle: 'Іконка в головному меню', home1: 'На консолі відкрийте FBI, виберіть Remote Install → Scan QR Code і відскануйте цей код.',
+		home2: 'Або встановіть через FBI файл rogue-legacy.cia з папки 3ds/rogue-legacy на SD-картці. У будь-якому разі файли із zip теж потрібні.',
 		pick: 'Вибрати папку гри', orDrop: 'або перетягніть папку сюди', working: 'Конвертую…', save: 'Зберегти zip',
 		withGame: s => `Готово: ${s} МБ разом із портом. Розпакуйте в корінь SD-картки.`,
 		without: s => `Готово: ${s} МБ файлів гри. Розпакуйте в корінь SD-картки, поруч із портом зі сторінки Releases.`,

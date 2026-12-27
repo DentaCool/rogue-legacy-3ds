@@ -21,7 +21,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: port
-          path: build/3ds/rogue-legacy.3dsx
+          path: |
+            build/3ds/rogue-legacy.3dsx
+            build/3ds/rogue-legacy.elf
+            build/3ds/rogue-legacy.smdh
   site:
     needs: build
     runs-on: ubuntu-latest
@@ -33,15 +36,19 @@ jobs:
           path: build/3ds
       - run: |
           git clone --depth 1 https://github.com/flibitijibibo/RogueLegacy1 ref/RogueLegacy1
+          sh tools/build_cia.sh
           sh tools/build_site.sh
           mkdir -p build/release/3ds
           cp -r build/site/game build/release/3ds/rogue-legacy
           rm build/release/3ds/rogue-legacy/files.json
           cd build/release && zip -r ../rogue-legacy-3ds-update.zip 3ds
+          cp 3ds/rogue-legacy/rogue-legacy.cia ..
       - uses: actions/upload-artifact@v4
         with:
           name: release
-          path: build/rogue-legacy-3ds-update.zip
+          path: |
+            build/rogue-legacy-3ds-update.zip
+            build/rogue-legacy.cia
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/site
@@ -68,6 +75,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release
-      - run: gh release create "$GITHUB_REF_NAME" rogue-legacy-3ds-update.zip --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" rogue-legacy-3ds-update.zip rogue-legacy.cia --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,7 +1,8 @@
-# New 3DS build: sh tools/build_3ds.sh -> build/3ds/rogue-legacy.3dsx
+# New 3DS build: sh tools/build_3ds.sh -> build/3ds/rogue-legacy.3dsx and .cia
 # (the computer and Miyoo builds use the Makefile)
 cmake_minimum_required(VERSION 3.13)
 project(rogue-legacy CXX ASM)
+set(RL_VERSION 0.9.1)
 if(NOT NINTENDO_3DS)
 	message(FATAL_ERROR "Configure with the devkitPro toolchain: sh tools/build_3ds.sh")
 endif()
@@ -23,5 +24,6 @@ ctr_generate_smdh(rogue-legacy.smdh
 	NAME "Rogue Legacy 3DS"
 	DESCRIPTION "Unofficial port, needs your own copy"
 	AUTHOR "Based on Cellar Door Games source"
+	ICON "${CMAKE_SOURCE_DIR}/meta/icon.png"
 )
 ctr_create_3dsx(rogue-legacy SMDH rogue-legacy.smdh)

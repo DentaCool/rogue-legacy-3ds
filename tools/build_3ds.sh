@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds build/3ds/rogue-legacy.3dsx with the official devkitPro image (Docker).
+# Builds build/3ds/rogue-legacy.3dsx and rogue-legacy.cia with the official devkitPro image (Docker).
 # DEV=1: build/3ds-dev instead, which also plays the scripted test scenes
 # (RL_SCRIPT in env.txt, see src/RogueCastle/DevScript.cpp).
 set -eu
@@ -11,3 +11,4 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src -
 	[ -f $DIR/build.ninja ] || cmake -S . -B $DIR -G Ninja \
 		-DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/3DS.cmake -DCMAKE_BUILD_TYPE=Release $FLAGS
 	cmake --build $DIR'
+sh tools/build_cia.sh $DIR
