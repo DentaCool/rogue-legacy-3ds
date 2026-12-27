@@ -87,6 +87,7 @@ int plat_init(void)
 	freopen("log.txt", "w", stderr);
 	setvbuf(stderr, NULL, _IOLBF, 512);
 	LoadEnv();
+	atexit([] { fprintf(stderr, "closed\n"); });   /* the last line of a run that ended well */
 
 	bool isNew = false;
 	APT_CheckNew3DS(&isNew);
@@ -152,6 +153,7 @@ void plat_quit(void)
 		fprintf(stderr, "gpu: drawing %.1f ms on average, %.1f ms at most, cpu side %.1f ms\n", gpuTotal / gpuFrames, gpuMax, cpuTotal / gpuFrames);
 	gfx_gpu_exit();
 	gfxExit();
+	romfsExit();
 }
 
 uint32_t *plat_frame(void)

@@ -170,13 +170,16 @@ bool gfx_gpu_init(void)
 	return true;
 }
 
+static bool started;
+
 void gfx_gpu_exit(void)
 {
 	if (inFrame) C3D_FrameEnd(0);
 	C3D_Fini();
+	/* The game's textures are freed after this (GameFlow's destructor): they
+	 * must not wait for a GPU that will not answer any more */
+	inFrame = started = false;
 }
-
-static bool started;
 
 void gfx_gpu_begin(void)
 {
