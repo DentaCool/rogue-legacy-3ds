@@ -25,8 +25,8 @@ to start. Do not go back to Mono, .NET or FNA.)
 ## Reference source (the rules to port)
 
 The official source code: https://github.com/flibitijibibo/RogueLegacy1
-(personal use licence: never redistribute game assets; this repo must stay
-private). Clone it once into `ref/` (git-ignored):
+(non-commercial licence, see LICENSE.md: this repo is public, so never commit
+game assets, nor pictures cut from them). Clone it once into `ref/` (git-ignored):
 
     git clone https://github.com/flibitijibibo/RogueLegacy1 ref/RogueLegacy1
 
@@ -359,6 +359,29 @@ the map/minimap and the options; the game code below is yours.
    *ChallengeRoom.cs SetRoomData; +20% health/strength/magic per
    donation-box upgrade, EMPOWER_COST). Losing kicks the hero out alive
    (PlayerObj::ChallengeMode/ChallengeLost), winning drops the boss chest
-   where the hero came in. Not done: the last boss's rematch (Johannes
-   preset, LastBossChallengeRoom.cs), the Neo boss titles, hiding the
-   donation box while the rematch is not reachable.
+   where the hero came in. The last boss's rematch, the Neo titles
+   and the neon rooms are done too.
+
+## Comparing with the original, New 3DS build
+
+- 3DS: `sh tools/build_3ds.sh` -> build/3ds/rogue-legacy.3dsx;
+  `sh tools/copy_assets_3ds.sh build/sd` fills the SD folder. `DEV=1` builds
+  into build/3ds-dev and plays the script named by RL_SCRIPT in env.txt.
+- `RL_SCRIPT=<file>`: timed commands (`src/RogueCastle/DevScript.cpp`), the
+  same as those of the original's test build in ref/orig-build (git-ignored,
+  `run.sh <name> <script> [seconds]`). `shot` needs a full path.
+  In the original put `seed` and `screen 5` at the same time, or its castle
+  differs from run to run. Go to a boss through another room first.
+  RL_SCRIPT also keeps rand() unseeded: scripted runs repeat exactly.
+- PlayerObj::WearPieces / DrawFace dress every picture of the hero (castle,
+  death screen, heir choice). gfx_effect_ripple is the barbarian's shout.
+- Known gaps: credits pictures, pause card, manor counters, quick drop,
+  the Traitor unlock screen, a few menu and cutscene sounds.
+- `web/`: the browser converter (GitHub Pages), a JavaScript twin of
+  tools/make_assets.sh + copy_assets_3ds.sh. After changing one of them, change
+  the other and compare: `node tools/test_web_converter.mjs "<game>/Content"
+  build/sd/3ds/rogue-legacy/assets` must say 0 wrong. `sh tools/build_site.sh`
+  makes the whole site; .github/workflows/build.yml publishes it.
+- 3DS: music is streamed from the SD card (Audio::Update each frame), the sound
+  effects kept are capped at 8 MB, an abort says why in log.txt. The GPU budget
+  is 16.7 ms for both eyes: RL_GPU_LIST=<frame> lists what fills the screen.
