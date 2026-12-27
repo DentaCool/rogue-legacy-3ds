@@ -155,8 +155,8 @@ def moon():
 # name, mesh, place, scale, sway (degrees), bob (units)
 SCENE = [
     ("moon", moon(), (5.6, 5.2, -14), 1.0, 0, 0),
-    ("castle", castle(), (0, 1.0, -6), 0.84, 16, 0.25),
-    ("letters", letters(), (0, 0.7, 4), 0.76, 22, 0.3),
+    ("castle", castle(), (0, 1.0, -6), 0.84, 0, 0.2),
+    ("letters", letters(), (0, 0.7, 4), 0.76, 0, 0.35),
 ]
 SECONDS, KEYS = 6.0, 24
 
@@ -201,10 +201,10 @@ def gltf(path):
         meshes.append({"name": name, "primitives": [{"attributes": att, "indices": ind, "material": 0}]})
         a, p, s = pose(node, 0)
         nodes.append({"name": name, "mesh": i, "translation": p, "rotation": [0, 0, 0, 1], "scale": [s] * 3})
-        if node[4]:
+        if node[4] or node[5]:
             poses = [pose(node, t) for t in times]
-            samplers.append({"input": ta, "output": floats([(0, math.sin(q[0] / 2), 0, math.cos(q[0] / 2)) for q in poses], "VEC4"), "interpolation": "LINEAR"})
-            channels.append({"sampler": len(samplers) - 1, "target": {"node": i, "path": "rotation"}})
+            if node[4]: samplers.append({"input": ta, "output": floats([(0, math.sin(q[0] / 2), 0, math.cos(q[0] / 2)) for q in poses], "VEC4"), "interpolation": "LINEAR"})
+            if node[4]: channels.append({"sampler": len(samplers) - 1, "target": {"node": i, "path": "rotation"}})
             samplers.append({"input": ta, "output": floats([q[1] for q in poses], "VEC3"), "interpolation": "LINEAR"})
             channels.append({"sampler": len(samplers) - 1, "target": {"node": i, "path": "translation"}})
     png = BytesIO()
