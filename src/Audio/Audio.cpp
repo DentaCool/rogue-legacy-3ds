@@ -216,7 +216,11 @@ namespace Audio
 		// them are 32 MB)
 		void TrimEffects()
 		{
+#ifdef __3DS__
+			const size_t MOST = (plat_old_3ds() ? 4 : 8) << 20;
+#else
 			const size_t MOST = 8 << 20;
+#endif
 			for (;;)
 			{
 				size_t total = 0;

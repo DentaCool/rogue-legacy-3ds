@@ -43,6 +43,11 @@ int plat_tapped(void);
 int plat_touch(int *x, int *y);
 #endif
 int plat_poll(uint32_t *buttons);
+#ifdef __3DS__
+/* An old 3DS: a third of the speed and less memory (gfx_3ds.cpp keeps the
+ * textures in 16 bits there) */
+bool plat_old_3ds(void);
+#endif
 const char *plat_assets(void);   /* the folder of the game files */
 /* Call right after fopen: big reads go straight to the destination, line by
  * line reads get a large buffer. newlib (3DS) otherwise asks the SD card for

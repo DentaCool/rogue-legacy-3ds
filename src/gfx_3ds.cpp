@@ -471,6 +471,49 @@ float gfx_snap_y(float y) { return floorf(VY(y) + 0.5f) / viewScale + viewY; }
 
 /* ---- Textures ---- */
 
+/* The old 3DS has no room for 32 bits a texel. The pixel art gets 5 bits a
+ * colour and one of alpha; what fades (glows, clouds) 4 bits of each. in: as
+ * the GPU has them, 0xRRGGBBAA; out may be the same memory. */
+static GPU_TEXCOLOR Shrink(const uint32_t *in, uint16_t *out, size_t n)
+{
+	size_t partial = 0, shown = 0;
+	for (size_t i = 0; i < n; i++)
+	{
+		const uint32_t a = in[i] & 255;
+		shown += a != 0;
+		partial += a > 8 && a < 247;
+	}
+	if (partial * 50 < shown)
+	{
+		for (size_t i = 0; i < n; i++)
+		{
+			const uint32_t p = in[i], r = ((p >> 24) * 31 + 127) / 255, g = ((p >> 16 & 255) * 31 + 127) / 255, b = ((p >> 8 & 255) * 31 + 127) / 255;
+			out[i] = (p & 255) < 128 ? 0 : (uint16_t) (r << 11 | g << 6 | b << 1 | 1);
+		}
+		return GPU_RGBA5551;
+	}
+	for (size_t i = 0; i < n; i++)
+	{
+		const uint32_t p = in[i], r = ((p >> 24) + 8) / 17, g = ((p >> 16 & 255) + 8) / 17, b = ((p >> 8 & 255) + 8) / 17, a = ((p & 255) + 8) / 17;
+		out[i] = (uint16_t) (r << 12 | g << 8 | b << 4 | a);
+	}
+	return GPU_RGBA4;
+}
+
+/* The texel "at" as 0xRRGGBBAA */
+static inline uint32_t StoredTexel(const C3D_Tex *tex, size_t at)
+{
+	if (tex->fmt == GPU_RGBA8) return ((const uint32_t *) tex->data)[at];
+	const uint32_t v = ((const uint16_t *) tex->data)[at];
+	if (tex->fmt == GPU_LA8) return (v & 255) * 0x01010101u;
+	if (tex->fmt == GPU_RGBA4) return ((v >> 12) << 24 | (v >> 8 & 15) << 16 | (v >> 4 & 15) << 8 | (v & 15)) * 17;
+	const uint32_t r = v >> 11, g = v >> 6 & 31, b = v >> 1 & 31;
+	return (r << 3 | r >> 2) << 24 | (g << 3 | g >> 2) << 16 | (b << 3 | b >> 2) << 8 | (v & 1) * 255;
+}
+
+/* The hero's sheet keeps its colours: they are compared (PlayerObj's SkinOf) */
+static bool Small(const char *path) { return plat_old_3ds() && strstr(path, "playerSpritesheet") == NULL; }
+
 /* Moves the texels to GPU memory; t->px then only says "loaded" */
 void gfx_upload_texture(Texture *t)
 {
@@ -489,7 +532,7 @@ void gfx_upload_texture(Texture *t)
 #if RL_DEV_SCRIPT
 	if (white && getenv("RL_NO_FONT_ROOM") != NULL) tw = 4096;   /* a test: as if the memory was full */
 #endif
-	if (tex == NULL || tw > 1024 || th > 1024 || !C3D_TexInit(tex, tw, th, white ? GPU_LA8 : GPU_RGBA8))
+	if (tex == NULL || tw > 1024 || th > 1024 || !C3D_TexInit(tex, tw, th, white ? GPU_LA8 : plat_old_3ds() ? GPU_RGBA4 : GPU_RGBA8))
 	{
 		const bool known = t->px == failed;
 		failed = t->px;
@@ -500,7 +543,17 @@ void gfx_upload_texture(Texture *t)
 	}
 	uint32_t *out = (uint32_t *) tex->data;
 	memset(out, 0, tex->size);
-	for (int y = 0; y < rows; y++)
+	const bool small = tex->fmt == GPU_RGBA4;
+	if (small)
+	{
+		/* In place in t->px, then each in its tile */
+		uint16_t *half = (uint16_t *) t->px;
+		for (size_t i = 0; i < (size_t) rows * w; i++) t->px[i] = t->px[i] << 8 | t->px[i] >> 24;
+		tex->fmt = Shrink(t->px, half, (size_t) rows * w);
+		for (int y = 0; y < rows; y++)
+			for (int x = 0; x < w; x++) ((uint16_t *) out)[TiledIndex(x, y, tw)] = half[(size_t) y * w + x];
+	}
+	for (int y = 0; y < rows && !small; y++)
 		for (int x = 0; x < w; x++)
 		{
 			uint32_t p = t->px[(size_t) y * w + x];
@@ -534,7 +587,7 @@ bool gfx_open_packed(Texture *t, const char *path)
 	C3D_Tex *tex = (C3D_Tex *) calloc(count, sizeof(C3D_Tex));
 	for (int i = 0; tex != NULL && i < count; i++)
 	{
-		if (!C3D_TexInit(&tex[i], PageSize(t->w), PageSize(t->h), GPU_RGBA8))
+		if (!C3D_TexInit(&tex[i], PageSize(t->w), PageSize(t->h), Small(path) ? GPU_RGBA4 : GPU_RGBA8))
 		{
 			fprintf(stderr, "gfx: no GPU memory for %s (linear memory free: %lu KB)\n", path, (unsigned long) (linearSpaceFree() / 1024));
 			while (i-- > 0) C3D_TexDelete(&tex[i]);
@@ -559,9 +612,18 @@ bool gfx_read_packed(Texture *t, const char *path)
 	bool ok = fread(header, 4, 3, f) == 3;
 	for (int i = 0; ok && i < Pages(t); i++)
 	{
-		ok = fread(&bytes, 4, 1, f) == 1 && bytes <= tex[i].size * 2;
+		ok = fread(&bytes, 4, 1, f) == 1 && bytes <= tex[i].size * (tex[i].fmt == GPU_RGBA8 ? 2 : 4);
 		uint32_t *in = ok ? (uint32_t *) malloc(bytes) : NULL;
-		ok = in != NULL && fread(in, 1, bytes, f) == bytes && UnpackTexels(in, bytes / 4, (uint32_t *) tex[i].data, tex[i].size / 4);
+		ok = in != NULL && fread(in, 1, bytes, f) == bytes;
+		if (ok && tex[i].fmt == GPU_RGBA4)
+		{
+			const size_t n = tex[i].size / 2;
+			uint32_t *full = (uint32_t *) malloc(n * 4);
+			ok = full != NULL && UnpackTexels(in, bytes / 4, full, n);
+			if (ok) tex[i].fmt = Shrink(full, (uint16_t *) tex[i].data, n);
+			free(full);
+		}
+		else if (ok) ok = UnpackTexels(in, bytes / 4, (uint32_t *) tex[i].data, tex[i].size / 4);
 		free(in);
 		if (ok) C3D_TexFlush(&tex[i]);
 	}
@@ -577,8 +639,7 @@ uint32_t gfx_texel(const Texture *t, int x, int y)
 	const C3D_Tex *tex = (const C3D_Tex *) t->gpu;
 	if (!t->shift) tex += y / GFX_PAGE * PageCount(t->w) + x / GFX_PAGE;
 	const uint32_t at = TiledIndex(x % GFX_PAGE, y % GFX_PAGE, tex->width);
-	if (tex->fmt == GPU_LA8) return (((const uint16_t *) tex->data)[at] & 255) * 0x01010101u;
-	uint32_t p = ((const uint32_t *) tex->data)[at];
+	const uint32_t p = StoredTexel(tex, at);
 	return p >> 8 | p << 24;
 }
 
@@ -617,7 +678,12 @@ void gfx_clear_magenta(Texture *t)
 		C3D_Tex *tex = (C3D_Tex *) t->gpu + page;
 		uint32_t *p = (uint32_t *) tex->data;
 		for (size_t i = 0; i < (size_t) tex->width * tex->height; i++)
-			if (p[i] >> 24 >= 230 && ((p[i] >> 16) & 255) <= 25 && ((p[i] >> 8) & 255) >= 230) p[i] = 0;
+		{
+			const uint32_t c = StoredTexel(tex, i);
+			if (c >> 24 < 230 || ((c >> 16) & 255) > 25 || ((c >> 8) & 255) < 230) continue;
+			if (tex->fmt == GPU_RGBA8) p[i] = 0;
+			else ((uint16_t *) p)[i] = 0;
+		}
 		C3D_TexFlush(tex);
 	}
 }

@@ -78,7 +78,7 @@ namespace RogueCastle
 				{
 					const uint32_t p = gfx_texel(tex, src.X + x, src.Y + row);
 					if (((p >> 16) & 255) >= 230 && ((p >> 8) & 255) <= 25 && (p & 255) >= 230) return true;
-					if (name == WINDOW && p == 0xFF041D56u) return true;   // (gfx_load_texture paints its sheet's magenta)
+					if (name == WINDOW && ((p >> 16) & 255) < 9 && abs((int) ((p >> 8) & 255) - 0x1D) < 6 && abs((int) (p & 255) - 0x56) < 6) return true;   // (gfx_load_texture paints its sheet's magenta)
 				}
 				return false;
 			};

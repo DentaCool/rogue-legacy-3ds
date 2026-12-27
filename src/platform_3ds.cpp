@@ -27,6 +27,25 @@ u32 __stacksize__ = 1024 * 1024;
 /* The textures and the sound buffers; the rest is the normal heap */
 u32 __ctru_linear_heap_size = 90 * 1024 * 1024;
 
+/* The New 3DS gives 124 MB, the old one 96 MB at most (SystemMode in the .cia).
+ * Decided by the memory: the old one's .cia can then be tried on a New 3DS */
+static bool isOld;
+bool plat_old_3ds(void) { return isOld; }
+extern "C" void __real___system_allocateHeaps(void);
+extern "C" void __wrap___system_allocateHeaps(void)
+{
+	Handle limits;
+	s64 most = 0;
+	ResourceLimitType name = RESLIMIT_COMMIT;
+	if (R_SUCCEEDED(svcGetResourceLimit(&limits, CUR_PROCESS_HANDLE)))
+	{
+		if (R_SUCCEEDED(svcGetResourceLimitLimitValues(&most, limits, &name, 1)) && most <= 100 * 1024 * 1024) isOld = true;
+		svcCloseHandle(limits);
+	}
+	if (isOld) __ctru_linear_heap_size = 56 * 1024 * 1024;
+	__real___system_allocateHeaps();
+}
+
 static u64 startTick;
 
 /* Development switches, as in platform_sdl.cpp */
@@ -79,7 +98,7 @@ int plat_init(void)
 {
 	std::set_terminate(OnAbort);
 	const char *s;
-	osSetSpeedupEnable(true);   /* 804 MHz and the L2 cache */
+	if (!isOld) osSetSpeedupEnable(true);   /* 804 MHz and the L2 cache */
 	startTick = svcGetSystemTick();
 	mkdir("sdmc:/3ds", 0777);
 	mkdir(APP_DIR, 0777);
@@ -91,7 +110,8 @@ int plat_init(void)
 
 	bool isNew = false;
 	APT_CheckNew3DS(&isNew);
-	fprintf(stderr, "new3ds %d, application memory %lu KB, heap %lu KB, linear free %lu KB\n", isNew,
+	if (isOld) APT_SetAppCpuTimeLimit(70);   /* a share of the system's core, for JobMain */
+	fprintf(stderr, "new3ds %d, old mode %d, application memory %lu KB, heap %lu KB, linear free %lu KB\n", isNew, isOld,
 		(unsigned long) (osGetMemRegionSize(MEMREGION_APPLICATION) / 1024),
 		(unsigned long) (envGetHeapSize() / 1024), (unsigned long) (linearSpaceFree() / 1024));
 
@@ -238,7 +258,7 @@ void plat_background(void (*fn)(void *), void *arg)
 		LightSemaphore_Init(&jobReady, 0, JOBS);
 		s32 priority = 0x30;
 		svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
-		jobThread = threadCreate(JobMain, NULL, 32 * 1024, priority + 1, 2, false);
+		jobThread = threadCreate(JobMain, NULL, 32 * 1024, priority + 1, isOld ? 1 : 2, false);
 		if (jobThread == NULL) jobThread = threadCreate(JobMain, NULL, 32 * 1024, priority + 1, -2, false);
 	}
 	if (jobThread == NULL) { fn(arg); return; }

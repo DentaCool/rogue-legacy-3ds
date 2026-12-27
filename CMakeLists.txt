@@ -19,6 +19,7 @@ if(DEV_SCRIPT)   # the scripted test scenes (DevScript.cpp)
   target_compile_definitions(rogue-legacy PRIVATE RL_DEV_SCRIPT=1)
 endif()
 target_link_libraries(rogue-legacy PRIVATE shaders citro3d ctru m)
+target_link_options(rogue-legacy PRIVATE -Wl,--wrap=__system_allocateHeaps)   # platform_3ds.cpp
 
 ctr_generate_smdh(rogue-legacy.smdh
 	NAME "Rogue Legacy 3DS"
