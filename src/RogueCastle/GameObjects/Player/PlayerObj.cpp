@@ -810,12 +810,11 @@ void PlayerObj::UpdatePlayerCollision()
 	const bool noFurniture = Stats() != nullptr && Stats()->hero.HasTrait(TraitType::NoFurniture);
 	for (const DS2DEngine::IPhysicsObj *terrain : *m_attachedTerrain)
 	{
+		if (!probe.Intersects(terrain->TerrainBounds()))
+			continue;
 		if (!terrain->CollidesTop() || !terrain->IsCollidable() || !terrain->Visible())
 			continue;
 		if (noFurniture && terrain->CollisionTypeTag() == 5) continue;   /* line 1614 */
-		Rectangle t = terrain->TerrainBounds();
-		if (!probe.Intersects(t))
-			continue;
 		/* New logic for determining whether you should fall through a
 		 * one-way (PlayerObj.cs line 1739). */
 		if (m_dropThroughGroundTimer > 0 && !terrain->CollidesBottom())

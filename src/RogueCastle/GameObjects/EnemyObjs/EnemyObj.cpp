@@ -291,11 +291,11 @@ void EnemyObj::CheckGroundCollision()
 	near.Width += 60;
 	for (const IPhysicsObj *terrain : *m_attachedTerrain)
 	{
+		const Rectangle ground = terrain->TerrainBounds();   /* first: nearly all of them are elsewhere */
+		if (!near.Intersects(ground)) continue;
 		const int tag = terrain->CollisionTypeTag();
 		if (!terrain->Visible() || !terrain->IsCollidable() || !terrain->CollidesTop() || (tag != 1 && tag != 10 && tag != 6 && tag != 4))
 			continue;
-		const Rectangle ground = terrain->TerrainBounds();
-		if (!near.Intersects(ground)) continue;
 		m_numTouchingGrounds++;
 		if (feet.Intersects(ground) && CollisionMath::CalculateMTD(feet, ground).Y < 0)
 			m_isTouchingGround = true;

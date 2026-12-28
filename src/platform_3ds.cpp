@@ -115,7 +115,7 @@ int plat_init(void)
 	bool isNew = false;
 	APT_CheckNew3DS(&isNew);
 	if (isOld) APT_SetAppCpuTimeLimit(70);   /* a share of the system's core, for JobMain */
-	fprintf(stderr, "new3ds %d, old mode %d, application memory %lu KB, heap %lu KB, linear free %lu KB\n", isNew, isOld,
+	fprintf(stderr, "version " RL_VERSION ", new3ds %d, old mode %d, application memory %lu KB, heap %lu KB, linear free %lu KB\n", isNew, isOld,
 		(unsigned long) (osGetMemRegionSize(MEMREGION_APPLICATION) / 1024),
 		(unsigned long) (envGetHeapSize() / 1024), (unsigned long) (linearSpaceFree() / 1024));
 

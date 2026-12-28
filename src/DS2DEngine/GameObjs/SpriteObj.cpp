@@ -16,6 +16,7 @@ SpriteObj::~SpriteObj()
 void SpriteObj::LoadSpriteData(const std::string &spriteName)
 {
 	_spriteName = spriteName;
+	m_sheetGeneration = 0;
 	m_imageDataList = SpriteSystem::SpriteLibrary::GetImageDataList(spriteName);
 	m_frameDataList = SpriteSystem::SpriteLibrary::GetFrameDataList(spriteName);
 	m_spritesheetName = SpriteSystem::SpriteLibrary::GetSpritesheetName(spriteName);
@@ -41,6 +42,16 @@ void SpriteObj::LoadSpriteData(const std::string &spriteName)
 		_frameDuration = fd.Duration * AnimationSpeed();
 		_frameDelayCounter = 1;
 	}
+}
+
+const Texture *SpriteObj::Sheet()
+{
+	if (m_sheetGeneration != SpriteSystem::SpriteLibrary::Generation())
+	{
+		m_sheet = SpriteSystem::SpriteLibrary::GetSprite(_spriteName);
+		m_sheetGeneration = SpriteSystem::SpriteLibrary::Generation();
+	}
+	return m_sheet;
 }
 
 void SpriteObj::ChangeSprite(const std::string &spriteName)
@@ -233,7 +244,7 @@ void SpriteObj::DrawOutline(Camera2D *camera)
 {
 	const float width = (float) OutlineWidth();
 	if (!Visible() || Opacity() != 1 || width <= 0) return;
-	const Texture *sprite = SpriteSystem::SpriteLibrary::GetSprite(_spriteName);
+	const Texture *sprite = Sheet();
 	if (sprite == nullptr) return;
 	const Vector2 at = AbsPosition();
 	const float rotation = ((Parent() != nullptr ? Parent()->Rotation() : 0) + Rotation()) * 3.14159265f / 180.0f;
@@ -247,7 +258,7 @@ void SpriteObj::Draw(Camera2D *camera)
 {
 	if (!Visible())
 		return;
-	const Texture *sprite = SpriteSystem::SpriteLibrary::GetSprite(_spriteName);
+	const Texture *sprite = Sheet();
 	if (sprite == nullptr)
 		return;
 

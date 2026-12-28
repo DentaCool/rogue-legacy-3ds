@@ -616,8 +616,15 @@ namespace RogueCastle
 		{
 		case State::Lineage:
 			/* The new heir starts in the courtyard (the castle's first room) */
-			if (m_lineage.Update(buttons, pressed, dt))
+			if (!m_dialogue.IsOpen())
 			{
+				/* LineageScreen.cs line 709: a chosen heir is asked about first */
+				if (m_lineage.Update(buttons, pressed, dt))
+					m_dialogue.Open("LineageChoiceWarning", m_lineage.SelectedHeir().isFemale, "ConfirmTest1");
+			}
+			else if (m_dialogue.Update(pressed, dt) == DialogueScreen::Result::Confirmed)
+			{
+				m_lineage.StartGame();
 				/* LoadingScreen.cs line 345: the new heir starts in the manor
 				 * (the skill screen), then walks into the courtyard */
 				StartCastle();
@@ -1246,6 +1253,7 @@ namespace RogueCastle
 			break;
 		case State::Lineage:
 			m_lineage.Draw(frame);
+			if (m_dialogue.IsOpen()) m_dialogue.Draw(frame);
 			break;
 		case State::Shop:
 			if (m_shop != nullptr) m_shop->Draw(frame);

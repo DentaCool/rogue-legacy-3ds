@@ -12,6 +12,7 @@
 #include "../../DS2DEngine/GameObjs/SpriteObj.h"
 #include "../../Text/Font.h"
 #include "../Levels/RoomData.h"
+#include "../../platform.h"
 
 #include <cstdint>
 #include <vector>
@@ -65,6 +66,7 @@ namespace RogueCastle
 
 	private:
 		std::vector<bool> m_visited;
+		std::vector<const Levels::PlacedRoom *> m_shown;   // DrawRooms
 		std::vector<MapChest> m_chests;
 		bool m_spelunker = false;
 		DS2DEngine::Camera2D m_camera;
@@ -89,6 +91,7 @@ namespace RogueCastle
 		std::vector<uint32_t> m_scratch;   // the minimap is drawn here, then clipped
 
 		DS2DEngine::SpriteObj *RoomSprite(int w, int h);
-		void DrawRooms(const Levels::Castle &castle, float ox, float oy, float k);
+		// width, height: the part of the view that shows it
+		void DrawRooms(const Levels::Castle &castle, float ox, float oy, float k, float width = SCREEN_W, float height = SCREEN_H);
 	};
 }

@@ -67,6 +67,12 @@ namespace RogueCastle
 			std::vector<DS2DEngine::GameObj *> back, front;
 			std::multimap<std::string, DS2DEngine::GameObj *> named;   // for SetDecorationOpacity
 			DS2DEngine::GameObj *court[8] = {};   // the courtyard: 2 mountains, 3 trees, 3 ferns
+			// What Draw would otherwise read in the names, at every picture
+			std::vector<unsigned char> backHoled;   // 1: the sky shows in it, 2: the last boss's window
+			std::vector<float> frontDepth;          // the courtyard's
+			std::vector<const Levels::ObjData *> ramps, walls, borders, spikes;
+			Art art;
+			bool artTheOne = false;                 // the m_theOne that art is for
 		};
 		std::map<const Levels::PlacedRoom *, Decorations> m_decorations;
 		/* The ancestor shown in each portrait room, chosen by the level

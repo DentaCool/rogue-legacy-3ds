@@ -183,10 +183,18 @@ namespace RogueCastle
 		return art;
 	}
 
+	// Nothing of the circle around (x, y) can show: with room to spare, the
+	// 3D effect and the letterbox bands included
+	static bool FarFrom(Camera2D *camera, float x, float y, float radius)
+	{
+		return fabsf(x - camera->X()) > 720 + radius || fabsf(y - camera->Y()) > 560 + radius;
+	}
+
 	void RoomRenderer::Tile(Camera2D *camera, const std::string &sprite, float x, float y, float w, float h, float scale)
 	{
 		const Texture *tex;
 		Rectangle src;
+		if (x > camera->X() + 720 || x + w < camera->X() - 720 || y > camera->Y() + 560 || y + h < camera->Y() - 560) return;
 		if (w <= 0 || h <= 0 || !ImageOf(sprite, tex, src)) return;
 		float tw = src.Width * scale, th = src.Height * scale;
 		// Tiles line up on a world grid, so neighbouring walls join seamlessly
@@ -274,8 +282,10 @@ namespace RogueCastle
 		if (length <= 0 || !ImageOf(sprite, tex, src)) return;
 		float rad = degrees * PI / 180.0f, dx = cosf(rad), dy = sinf(rad);
 		float segment = src.Width * scale;
+		const float reach = segment + src.Height * scale;
 		for (float done = 0; done < length; done += segment)
 		{
+			if (FarFrom(camera, x + dx * done, y + dy * done, reach)) continue;
 			int sw = (int) ceilf(fminf(segment, length - done) / scale);
 			if (sw <= 0) break;
 			camera->Draw(tex, Vector2(x + dx * done, y + dy * done), Rectangle(src.X, src.Y, sw, src.Height), tint, rad,
@@ -287,9 +297,11 @@ namespace RogueCastle
 	// leaving a corner's width at both ends; DrawCorners caps the ends
 	void RoomRenderer::DrawBorder(Camera2D *camera, const Levels::ObjData &border, const Art &art)
 	{
+		if (FarFrom(camera, border.x, border.y, border.width + border.height + 200)) return;
 		// BorderObj.SetHeight: the thin ones (over the holes in the floor)
 		// are darker and only have a top
-		Levels::ObjData b = border;
+		struct { float x, y, width, height, rotation; bool collidesTop, collidesBottom, collidesLeft, collidesRight; } b =
+			{ border.x, border.y, border.width, border.height, border.rotation, border.collidesTop, border.collidesBottom, border.collidesLeft, border.collidesRight };
 		if (b.height < 60) b.collidesBottom = b.collidesLeft = b.collidesRight = false;
 		const Color tint = b.height < 60 ? Color(150, 150, 150) : Color(255, 255, 255);
 		const Texture *tex;
@@ -331,6 +343,16 @@ namespace RogueCastle
 			cap(b.collidesRight ? art.cornerL : art.corner, right, bottom, 180, true);
 			cap(b.collidesLeft ? art.cornerL : art.corner, b.x + (b.collidesLeft ? 36 : cw), bottom, 180, false);
 		}
+	}
+
+	// The courtyard keeps its landscape in the front layer: how far each
+	// piece is for the 3D effect
+	static float CourtyardDepth(GameObj *o)
+	{
+		const std::string name = o->SpriteName();
+		if (name.find("Mountains") != std::string::npos) return 0.9f;
+		if (name.find("StartRoomTree") != std::string::npos) return name.find("Dark") != std::string::npos ? 0.7f : 0.4f;
+		return 0;
 	}
 
 	RoomRenderer::Decorations &RoomRenderer::DecorationsFor(const Levels::PlacedRoom &room)
@@ -449,6 +471,30 @@ namespace RogueCastle
 			if (room.name == "Start")
 				for (int i = 0; i < 8; i++) if (o.name == COURT[i]) d.court[i] = obj;
 			(o.bgLayer ? d.back : d.front).push_back(obj);
+		}
+		for (GameObj *o : d.back)
+		{
+			const std::string name = o->SpriteName();
+			const bool holed = std::find(std::begin(HOLED), std::end(HOLED), name) != std::end(HOLED);
+			d.backHoled.push_back(name == WINDOW ? 2 : holed ? 1 : 0);
+		}
+		for (GameObj *o : d.front) d.frontDepth.push_back(room.name == "Start" ? CourtyardDepth(o) : 0);
+		for (const Levels::ObjData &o : room.objs)
+		{
+			if (o.type == "BorderObj") d.borders.push_back(&o);
+			else if (o.type == "HazardObj") d.spikes.push_back(&o);
+			else if (o.type != "CollHullObj") continue;
+			else if (o.rotation != 0)
+			{
+				if (o.height > 40) d.ramps.push_back(&o);
+			}
+			else
+			{
+				const bool oneWay = o.collidesTop && !o.collidesBottom && !o.collidesLeft && !o.collidesRight;
+				if ((oneWay ? o.height / 2 : o.height) > 40 && o.name != "bridge" && o.name != "Boundary" &&   // (the galleries' target area is hidden)
+				    o.name.find("Block") == std::string::npos)   // ShowTerrain / the stands' roofs
+					d.walls.push_back(&o);
+			}
 		}
 		return d;
 	}
@@ -601,20 +647,15 @@ namespace RogueCastle
 		gfx_depth(0);
 	}
 
-	// The courtyard keeps its landscape in the front layer: how far each
-	// piece is for the 3D effect
-	static float CourtyardDepth(GameObj *o)
-	{
-		const std::string name = o->SpriteName();
-		if (name.find("Mountains") != std::string::npos) return 0.9f;
-		if (name.find("StartRoomTree") != std::string::npos) return name.find("Dark") != std::string::npos ? 0.7f : 0.4f;
-		return 0;
-	}
-
 	void RoomRenderer::Draw(Camera2D *camera, const Levels::PlacedRoom &room, const std::vector<GameObj *> *bgObjs)
 	{
-		const Art art = ArtFor(room);
 		Decorations &d = DecorationsFor(room);
+		if (d.art.background.empty() || d.artTheOne != m_theOne)
+		{
+			d.art = ArtFor(room);
+			d.artTheOne = m_theOne;
+		}
+		const Art &art = d.art;
 		// 0. the sky is drawn once by the level, before the rooms
 		const bool back = m_cachePass != 2, front = m_cachePass != 1;
 		// 1. background over the whole room (not in the courtyard: DisplayBG=False)
@@ -630,13 +671,12 @@ namespace RogueCastle
 		if (back)
 		{
 			gfx_depth(room.name == "Start" ? 1 : 0.4f);   // the courtyard only has its sky there
-			for (GameObj *o : d.back)
-				if (!m_buildingCache || !Animated(o))
+			for (size_t i = 0; i < d.back.size(); i++)
+				if (!m_buildingCache || !Animated(d.back[i]))
 				{
-					const bool window = o->SpriteName() == WINDOW;   // its sheet keeps the hole painted: the sky covers it
-					if (!window) DrawHoles(camera, o);
-					o->Draw(camera);
-					if (window) DrawHoles(camera, o);
+					if (d.backHoled[i] == 1) DrawHoles(camera, d.back[i]);
+					d.back[i]->Draw(camera);
+					if (d.backHoled[i] == 2) DrawHoles(camera, d.back[i]);   // its sheet keeps the hole painted: the sky covers it
 				}
 			if (bgObjs != nullptr)
 				for (GameObj *o : *bgObjs) if (!m_buildingCache || !Animated(o)) o->Draw(camera);
@@ -644,27 +684,20 @@ namespace RogueCastle
 		gfx_depth(0);
 		if (!front) return;
 		// 3. walls: the foreground tile inside every solid block taller than 40
-		for (const Levels::ObjData &o : room.objs)
-			if (o.type == "CollHullObj" && o.rotation != 0 && o.height > 40)   // the ramps: no steps showing under them
-				TileRotated(camera, art.foreground, o.x, o.y, o.width, o.height, o.rotation, 2);
-		for (const Levels::ObjData &o : room.objs)
+		for (const Levels::ObjData *o : d.ramps)   // no steps showing under them
+			TileRotated(camera, art.foreground, o->x, o->y, o->width, o->height, o->rotation, 2);
+		for (const Levels::ObjData *o : d.walls)
 		{
-			if (o.type != "CollHullObj" || o.rotation != 0) continue;
 			// TerrainObj.PopulateFromXMLReader halves the platforms one can
 			// jump through: 30 is under the limit, so they have no wall, only
 			// their border, and the room shows through them
-			const bool oneWay = o.collidesTop && !o.collidesBottom && !o.collidesLeft && !o.collidesRight;
-			const float height = oneWay ? o.height / 2 : o.height;
-			if (height > 40 && o.name != "bridge" && o.name != "Boundary" &&   // (the galleries' target area is hidden)
-			     o.name.find("Block") == std::string::npos)   // ShowTerrain / the stands' roofs
-				Tile(camera, art.foreground, o.x, o.y, o.width, height, 2);
+			const bool oneWay = o->collidesTop && !o->collidesBottom && !o->collidesLeft && !o->collidesRight;
+			Tile(camera, art.foreground, o->x, o->y, o->width, oneWay ? o->height / 2 : o->height, 2);
 		}
 		// 4. borders
-		for (const Levels::ObjData &o : room.objs)
-			if (o.type == "BorderObj") DrawBorder(camera, o, art);
+		for (const Levels::ObjData *o : d.borders) DrawBorder(camera, *o, art);
 		// the spikes (HazardObj.Draw: the sprite repeated along the width)
-		for (const Levels::ObjData &o : room.objs)
-			if (o.type == "HazardObj") Strip(camera, "Spikes_Sprite", o.x, o.y, o.width, o.rotation, 1);
+		for (const Levels::ObjData *o : d.spikes) Strip(camera, "Spikes_Sprite", o->x, o->y, o->width, o->rotation, 1);
 		if (d.court[0] != nullptr && !m_buildingCache)
 		{
 			// StartingRoomObj.cs lines 375 and 767
@@ -676,11 +709,11 @@ namespace RogueCastle
 			for (int i = 2; i < 8; i++) if (d.court[i] != nullptr) d.court[i]->Rotation(sway[i]);
 		}
 		// 5. the other decorations
-		for (GameObj *o : d.front)
+		for (size_t i = 0; i < d.front.size(); i++)
 		{
-			if (m_buildingCache && Animated(o)) continue;
-			if (GFX_DUAL_SCREEN && room.name == "Start") gfx_depth(CourtyardDepth(o));
-			o->Draw(camera);
+			if (m_buildingCache && Animated(d.front[i])) continue;
+			if (GFX_DUAL_SCREEN) gfx_depth(d.frontDepth[i]);
+			d.front[i]->Draw(camera);
 		}
 		gfx_depth(0);
 	}

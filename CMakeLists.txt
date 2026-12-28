@@ -2,7 +2,7 @@
 # (the computer and Miyoo builds use the Makefile)
 cmake_minimum_required(VERSION 3.13)
 project(rogue-legacy CXX ASM)
-set(RL_VERSION 0.9.3)
+set(RL_VERSION 0.9.4)
 if(NOT NINTENDO_3DS)
 	message(FATAL_ERROR "Configure with the devkitPro toolchain: sh tools/build_3ds.sh")
 endif()
@@ -13,7 +13,8 @@ add_executable(rogue-legacy ${SOURCES} src/platform_3ds.cpp)
 ctr_add_shader_library(sprite src/shaders/sprite.v.pica)
 dkp_add_embedded_binary_library(shaders sprite)
 target_compile_features(rogue-legacy PRIVATE cxx_std_17)
-target_compile_options(rogue-legacy PRIVATE -O2 -Wall -Wextra -fno-exceptions -fno-rtti)
+# Not -ffinite-math-only: a missing font once gave NaN places
+target_compile_options(rogue-legacy PRIVATE -O2 -fno-math-errno -fno-signed-zeros -fno-trapping-math -Wall -Wextra -fno-exceptions -fno-rtti)
 target_compile_definitions(rogue-legacy PRIVATE _GNU_SOURCE)
 if(DEV_SCRIPT)   # the scripted test scenes (DevScript.cpp)
   target_compile_definitions(rogue-legacy PRIVATE RL_DEV_SCRIPT=1)
@@ -28,3 +29,4 @@ ctr_generate_smdh(rogue-legacy.smdh
 	ICON "${CMAKE_SOURCE_DIR}/meta/icon.png"
 )
 ctr_create_3dsx(rogue-legacy SMDH rogue-legacy.smdh)
+target_compile_definitions(rogue-legacy PRIVATE RL_VERSION="${RL_VERSION}")

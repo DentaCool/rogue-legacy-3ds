@@ -73,6 +73,7 @@ public:
 
 	/* The terrain box is the drop's whole sprite (the pickup check runs
 	 * on the bounds). */
+	bool SaysWhenItMoves() const override { return false; }   /* its bounds follow it at once */
 	Rectangle TerrainBounds() const override
 	{
 		return Bounds();

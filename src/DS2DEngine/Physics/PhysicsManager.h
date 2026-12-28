@@ -7,6 +7,7 @@
 
 #include "IPhysicsObj.h"
 #include "../Types.h"
+#include <cstdint>
 #include <vector>
 
 namespace DS2DEngine
@@ -40,10 +41,14 @@ private:
 	std::vector<IPhysicsObj *> m_dynamicList, m_staticActive;
 	Rectangle m_staticBounds;
 	bool m_staticDirty = true;
+	/* The moving objects that are not asleep, for these active bounds */
+	std::vector<IPhysicsObj *> m_nearList;
+	Rectangle m_nearBounds;
 	std::vector<IPhysicsObj *> m_active;
 	/* Per active object, the rectangle around all its boxes (rebuilt each
 	 * step): pairs whose rectangles do not meet skip the box tests */
 	std::vector<Rectangle> m_activeRects;
+	std::vector<uint32_t> m_slices;   /* who is near what, in bits (Update) */
 	Rectangle m_activeBounds;
 	Vector2 m_gravity;
 };

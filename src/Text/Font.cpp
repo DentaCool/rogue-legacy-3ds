@@ -21,6 +21,7 @@ namespace Text
 			Texture tex = {};
 			int users = 0;
 			std::vector<Glyph> glyphs;
+			std::vector<short> quick;
 			int lineSpacing = 0;
 			float spacing = 0;
 			uint32_t defaultChar = 0;
@@ -148,6 +149,13 @@ namespace Text
 				return false;
 			}
 		}
+		if (shared.quick.empty())
+		{
+			shared.quick.assign(QUICK, -1);
+			for (size_t i = shared.glyphs.size(); i-- > 0; )
+				if (shared.glyphs[i].code < QUICK) shared.quick[shared.glyphs[i].code] = (short) i;
+		}
+		quick = shared.quick.data();
 		glyphs = &shared.glyphs;
 		lineSpacing = shared.lineSpacing;
 		spacing = shared.spacing;
@@ -166,11 +174,13 @@ namespace Text
 		sheetPath.clear();
 		sheet = nullptr;
 		glyphs = nullptr;
+		quick = nullptr;
 	}
 
 	const Glyph *Font::Find(uint32_t code) const
 	{
 		if (glyphs == nullptr) return nullptr;
+		if (code < QUICK && quick[code] >= 0) return &(*glyphs)[quick[code]];
 		auto it = std::lower_bound(glyphs->begin(), glyphs->end(), code, [](const Glyph &g, uint32_t c) { return g.code < c; });
 		if (it != glyphs->end() && it->code == code) return &*it;
 		if (code != defaultChar && defaultChar != 0) return Find(defaultChar);

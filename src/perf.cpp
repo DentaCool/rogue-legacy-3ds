@@ -75,7 +75,6 @@ namespace
 }
 
 PerfNumbers perf_numbers() { return s_numbers; }
-void perf_waited(double ms) { s_adding.cpu -= ms; }
 
 bool perf_on()
 {
@@ -87,10 +86,10 @@ bool perf_on()
 namespace
 {
 	const bool COLLECT = GFX_DUAL_SCREEN;
-	struct Place { double gpu, gpuMax; char label[24]; int frames, slow, verySlow; double sum[PERF_COUNT], total; } s_places[24];
+	struct Place { double gpu, gpuMax, waited; char label[24]; int frames, slow, verySlow; double sum[PERF_COUNT], total; } s_places[24];
 	struct Slow { double at, ms, part[PERF_COUNT]; char label[24]; } s_slowest[16];
 	int s_placeCount = 0;
-	double s_now[PERF_COUNT] = {}, s_lastEnd = 0, s_gpuNow = 0;
+	double s_now[PERF_COUNT] = {}, s_lastEnd = 0, s_gpuNow = 0, s_waitedNow = 0;
 	bool s_stereo = false;
 
 	void Collect(double now)
@@ -108,6 +107,7 @@ namespace
 			a.frames++;
 			a.total += ms;
 			a.gpu += s_gpuNow;
+			a.waited += s_waitedNow;
 			if (s_gpuNow > a.gpuMax) a.gpuMax = s_gpuNow;
 			a.slow += ms > 25;
 			a.verySlow += ms > 60;
@@ -124,7 +124,15 @@ namespace
 			}
 		}
 		for (double &t : s_now) t = 0;
+		s_waitedNow = 0;
 	}
+}
+
+// The wait falls in the middle of a slot, which goes on without it
+void perf_waited(double ms)
+{
+	s_last += ms / 1000;
+	s_waitedNow += ms;
 }
 
 void perf_gpu(double ms, bool stereo)
@@ -144,7 +152,7 @@ void perf_summary()
 		fprintf(stderr, "speed [%s] %d frames, %.1f/s, over 25 ms: %d, over 60 ms: %d |", a.label, a.frames,
 			a.frames * 1000 / a.total, a.slow, a.verySlow);
 		for (int i = 0; i < PERF_COUNT; i++) fprintf(stderr, " %s %.1f", NAMES[i], a.sum[i] / a.frames);
-		fprintf(stderr, " | gpu %.1f, at most %.1f\n", a.gpu / a.frames, a.gpuMax);
+		fprintf(stderr, " | waiting %.1f | gpu %.1f, at most %.1f\n", a.waited / a.frames, a.gpu / a.frames, a.gpuMax);
 	}
 	for (const Slow &w : s_slowest)
 	{

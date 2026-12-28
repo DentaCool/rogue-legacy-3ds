@@ -73,6 +73,7 @@ void PhysicsObjContainer::UpdateCollisionBoxes()
 	else
 		bounds = Rectangle(leftBound, topBound, rightBound - leftBound, bottomBound - topBound);
 	m_terrainBounds = bounds;
+	Moved();
 }
 
 void PhysicsObjContainer::UpdatePhysics(GameTime *gameTime)
@@ -105,6 +106,7 @@ void PhysicsObjContainer::UpdateTerrainBox()
 	if (leftBound == INT_MAX)
 		return;
 	m_terrainBounds = Rectangle(leftBound, topBound, rightBound - leftBound, bottomBound - topBound);
+	Moved();
 }
 
 bool PhysicsObjContainer::HasTerrainHitBox() const

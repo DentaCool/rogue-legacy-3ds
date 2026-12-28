@@ -1,12 +1,15 @@
 /* Port of DS2DEngine/src/Physics/PhysicsManager.cs. */
 #include "PhysicsManager.h"
 #include "../../debugflags.h"
+#include <algorithm>
 #include <cstdio>
 #include "../CollisionMath.h"
 #include "../Consts.h"
 
 namespace DS2DEngine
 {
+
+bool IPhysicsObj::Woken = false;
 
 PhysicsManager::PhysicsManager()
 	: m_gravity(0, 0)
@@ -25,6 +28,7 @@ void PhysicsManager::AddObject(IPhysicsObj *obj)
 	else
 	{
 		m_dynamicList.push_back(obj);
+		IPhysicsObj::Woken = true;
 		/* Its boxes are still where it was built: outside of the active
 		 * bounds it would never move, nor be hit */
 		obj->UpdateCollisionBoxes();
@@ -40,6 +44,7 @@ void PhysicsManager::RemoveObject(IPhysicsObj *obj)
 		if (m_dynamicList[i] == obj)
 		{
 			m_dynamicList.erase(m_dynamicList.begin() + i);
+			IPhysicsObj::Woken = true;
 			break;
 		}
 	for (size_t i = 0; i < m_poList.size(); i++)
@@ -77,8 +82,23 @@ void PhysicsManager::Update(GameTime *gameTime)
 		m_staticBounds = m_activeBounds;
 		m_staticDirty = false;
 	}
+	/* The moving objects of the other rooms sleep: only asked again when the
+	 * bounds change, or when one of them says that it moved */
+	if (IPhysicsObj::Woken || m_nearBounds.X != m_activeBounds.X || m_nearBounds.Y != m_activeBounds.Y
+	    || m_nearBounds.Width != m_activeBounds.Width || m_nearBounds.Height != m_activeBounds.Height)
+	{
+		m_nearList.clear();
+		for (IPhysicsObj *obj : m_dynamicList)
+		{
+			obj->Asleep = hasBounds && obj->SaysWhenItMoves() && !CollisionMath::Intersects(obj->TerrainBounds(), m_activeBounds);
+			if (!obj->Asleep) m_nearList.push_back(obj);
+		}
+		m_nearBounds = m_activeBounds;
+		IPhysicsObj::Woken = false;
+	}
 	m_active = m_staticActive;
-	for (IPhysicsObj *obj : m_dynamicList)
+	const size_t statics = m_active.size();
+	for (IPhysicsObj *obj : m_nearList)
 	{
 		if (hasBounds && !CollisionMath::Intersects(obj->TerrainBounds(), m_activeBounds))
 			continue;
@@ -91,8 +111,9 @@ void PhysicsManager::Update(GameTime *gameTime)
 		if (++frames % 120 == 0) fprintf(stderr, "physics: %zu objects, %zu active\n", m_poList.size(), m_active.size());
 	}
 	/* Gravity + physics step (PhysicsManager.cs line 76). */
-	for (IPhysicsObj *weightedObj : m_active)
+	for (size_t i = statics; i < m_active.size(); i++)   /* the walls have no weight */
 	{
+		IPhysicsObj *weightedObj = m_active[i];
 		if (!weightedObj->Visible())
 			continue;
 		if (weightedObj->DisableAllWeight())
@@ -117,7 +138,13 @@ void PhysicsManager::Update(GameTime *gameTime)
 	/* The rectangle around each object's boxes, a little larger: the
 	 * pair pass moves objects (the MTD pushes) after it is built */
 	m_activeRects.resize(m_active.size());
-	for (size_t i = 0; i < m_active.size(); i++)
+	for (size_t i = 0; i < statics; i++)   /* a wall's boxes are its bounds */
+	{
+		const Rectangle r = m_active[i]->TerrainBounds();
+		m_activeRects[i] = Rectangle(r.X - 16, r.Y - 16, r.Width + 32, r.Height + 32);
+	}
+	int allX0 = INT32_MAX, allY0 = INT32_MAX, allX1 = INT32_MIN, allY1 = INT32_MIN;   /* around everything that moves */
+	for (size_t i = statics; i < m_active.size(); i++)
 	{
 		int x0 = INT32_MAX, y0 = INT32_MAX, x1 = INT32_MIN, y1 = INT32_MIN;
 		for (CollisionBox *box : m_active[i]->CollisionBoxes())
@@ -130,18 +157,73 @@ void PhysicsManager::Update(GameTime *gameTime)
 			if (r.Y + r.Height > y1) y1 = r.Y + r.Height;
 		}
 		m_activeRects[i] = x0 > x1 ? Rectangle(0, 0, 0, 0) : Rectangle(x0 - 16, y0 - 16, x1 - x0 + 32, y1 - y0 + 32);
+		if (x0 > x1) continue;
+		allX0 = std::min(allX0, x0 - 16);
+		allY0 = std::min(allY0, y0 - 16);
+		allX1 = std::max(allX1, x1 + 16);
+		allY1 = std::max(allY1, y1 + 16);
 	}
 
-	/* Pair collision pass (PhysicsManager.cs line 128). */
+	/* Which of the moving objects can meet a rectangle, without asking each:
+	 * the space around them all is cut into 32 columns and 32 rows. Bit k of
+	 * m_before[c] says that the k-th one starts in column c or before, of
+	 * m_after[c] that it ends in column c or after; the same for the rows. */
+	const size_t moving = m_active.size() - statics, words = (moving + 31) / 32;
+	enum { SLICES = 32 };
+	const int sliceW = allX0 < allX1 ? (allX1 - allX0) / SLICES + 1 : 1, sliceH = allY0 < allY1 ? (allY1 - allY0) / SLICES + 1 : 1;
+	auto slice = [](int at, int from, int size) { const int c = at <= from ? 0 : (at - from) / size; return c < SLICES ? c : SLICES - 1; };
+	m_slices.assign(4 * SLICES * words, 0);
+	uint32_t *const before = m_slices.data(), *const after = before + SLICES * words, *const above = after + SLICES * words, *const below = above + SLICES * words;
+	for (size_t k = 0; k < moving; k++)
+	{
+		const Rectangle &r = m_activeRects[statics + k];
+		if (r.Width == 0) continue;
+		const size_t w = k / 32;
+		const uint32_t bit = 1u << (k % 32);
+		before[slice(r.X, allX0, sliceW) * words + w] |= bit;
+		after[slice(r.X + r.Width, allX0, sliceW) * words + w] |= bit;
+		above[slice(r.Y, allY0, sliceH) * words + w] |= bit;
+		below[slice(r.Y + r.Height, allY0, sliceH) * words + w] |= bit;
+	}
+	for (size_t at = words; at < SLICES * words; at++)
+	{
+		before[at] |= before[at - words];
+		above[at] |= above[at - words];
+		const size_t back = SLICES * words - 1 - at;
+		after[back] |= after[back + words];
+		below[back] |= below[back + words];
+	}
+
+	/* Pair collision pass (PhysicsManager.cs line 128), in the original's
+	 * order. The rectangles come first: nearly every pair stops there,
+	 * without asking the objects. Two walls have nothing to say to each
+	 * other. */
 	for (size_t i = 0; i < m_active.size(); i++)
 	{
-		if (m_activeRects[i].Width == 0)
+		const Rectangle first = m_activeRects[i];
+		const int firstRight = first.X + first.Width, firstBottom = first.Y + first.Height;
+		if (first.Width == 0 || first.X >= allX1 || firstRight <= allX0 || first.Y >= allY1 || firstBottom <= allY0)
 			continue;
 		IPhysicsObj *firstObj = m_active[i];
-		if (!firstObj->IsCollidable() || !firstObj->Visible())
-			continue;
-		for (size_t j = i + 1; j < m_active.size(); j++)
+		bool asked = false;
+		const uint32_t *const startBefore = before + slice(firstRight, allX0, sliceW) * words, *const endAfter = after + slice(first.X, allX0, sliceW) * words;
+		const uint32_t *const startAbove = above + slice(firstBottom, allY0, sliceH) * words, *const endBelow = below + slice(first.Y, allY0, sliceH) * words;
+		const size_t from = i < statics ? 0 : i + 1 - statics;
+		size_t word = from / 32;
+		uint32_t near = 0;
+		if (word < words) near = startBefore[word] & endAfter[word] & startAbove[word] & endBelow[word] & (0xFFFFFFFFu << (from % 32));
+		for (;;)
 		{
+			while (near == 0 && ++word < words) near = startBefore[word] & endAfter[word] & startAbove[word] & endBelow[word];
+			if (near == 0) break;
+			const size_t j = statics + word * 32 + (size_t) __builtin_ctz(near);
+			near &= near - 1;
+			const Rectangle &second = m_activeRects[j];
+			if (firstRight <= second.X || first.X >= second.X + second.Width || firstBottom <= second.Y || first.Y >= second.Y + second.Height)
+				continue;
+			if (!asked && (!firstObj->IsCollidable() || !firstObj->Visible()))
+				break;
+			asked = true;
 			IPhysicsObj *secondObj = m_active[j];
 
 			/* Same-type objects (walls with walls, enemies with enemies)
@@ -150,8 +232,6 @@ void PhysicsManager::Update(GameTime *gameTime)
 			    !firstObj->SameTypesCollide() && !secondObj->SameTypesCollide())
 				continue;
 			if (!secondObj->IsCollidable() || !secondObj->Visible())
-				continue;
-			if (!CollisionMath::Intersects(m_activeRects[i], m_activeRects[j]))
 				continue;
 
 			for (CollisionBox *firstBox : firstObj->CollisionBoxes())

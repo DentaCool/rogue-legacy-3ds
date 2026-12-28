@@ -15,7 +15,7 @@ const SHEETS = ['blacksmithUISpritesheet', 'castleTerrainSpritesheet', 'dungeonT
 	'enemyFinalSpritesheetBig', 'gardenTerrainSpritesheet', 'getItemScreenSpritesheet', 'language2Spritesheet', 'language3Spritesheet',
 	'languageSpritesheet', 'mapSpritesheetBig', 'miscSpritesheet', 'neoTerrainSpritesheet', 'parallaxBGSpritesheet', 'playerSpritesheetBig',
 	'portraitSpritesheet', 'startingRoomSpritesheet', 'titleScreen3Spritesheet', 'towerTerrainSpritesheet', 'traitsCastleSpritesheet'];
-const FONTS = ['Junicode', 'JunicodeLarge', 'GoldFont', 'NotoSansSC'];
+const FONTS = ['Junicode', 'JunicodeLarge', 'GoldFont', 'HerzogVonGraf24', 'NotoSansSC'];
 // halve_assets.cpp FULL: packed at full size; gfx_halve_texture's own list: plain at full size
 const PACKED = new Set(['castleTerrainSpritesheet', 'gardenTerrainSpritesheet', 'towerTerrainSpritesheet', 'dungeonTerrainSpritesheet',
 	'neoTerrainSpritesheet', 'playerSpritesheetBig', 'enemyFinalSpritesheetBig', 'enemyFinal2Spritesheet', 'miscSpritesheet', 'corpseSpritesheet']);
@@ -176,15 +176,18 @@ function sheetRecords(xml) {
 }
 const sprText = records => records.map(r => r.join('\t')).join('\n') + '\n';
 
+// What LevelParser.cpp never reads, and the values it starts from: left out, as in tools/copy_assets.sh
+const NOT_NEEDED = /^(Type=.*|SelectionMode=.*|DisplayBG=.*|Scale[XY]=1|(Name|Tag|SpriteName)=|(Rotation|LevelType|EnemyType|OrbType|InitialDelay)=0|Collides(Top|Bottom|Left|Right)=True|(Flip|BGLayer|Weighted|Collidable|Breakable|Procedural|ForceFlying|IsWaypoint|BossDoor|Fairy)=False)$/;
+
 function roomsText(levels) {
-	const attributes = a => Object.entries(a).map(([k, v]) => `${k}=${v}`).join('\t');
+	const attributes = a => Object.entries(a).map(([k, v]) => `\t${k}=${v}`).filter(t => !NOT_NEEDED.test(t.slice(1))).join('');
 	const out = [];
 	for (const [name, xml] of levels) {
 		out.push(`M\t${name}\n`);
 		let room = 0;
 		walkXml(xml, (tag, a) => {
-			if (tag === 'RoomObject') { room++; out.push(`ROOM\t${attributes(a)}\n`); }
-			else if (tag === 'GameObject' && room > 0) out.push(`G\t${a.Type ?? '?'}\t${attributes(a)}\n`);
+			if (tag === 'RoomObject') { room++; out.push(`ROOM${attributes(a)}\n`); }
+			else if (tag === 'GameObject' && room > 0) out.push(`G\t${a.Type ?? '?'}${attributes(a)}\n`);
 		}, tag => { if (tag === 'RoomObject') room--; });
 	}
 	return out.join('');

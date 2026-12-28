@@ -39,6 +39,12 @@ public:
 	virtual bool SameTypesCollide() const { return false; }
 	/* Never moves (the walls): culled once per room, not every step */
 	virtual bool IsStatic() const { return false; }
+	/* PhysicsManager: outside of the active bounds, not looked at any more
+	 * until it calls Moved(), which it must do when TerrainBounds changes */
+	virtual bool SaysWhenItMoves() const { return false; }
+	void Moved() { if (Asleep) Woken = true; }
+	bool Asleep = false;
+	static bool Woken;
 	virtual const std::vector<CollisionBox *> &CollisionBoxes() const = 0;
 	virtual void CollisionResponse(CollisionBox *thisBox, CollisionBox *otherBox, int collisionResponseType) = 0;
 

@@ -81,6 +81,11 @@ protected:
 	int m_hackFrameRate = 1;
 
 	void LoadSpriteData(const std::string &spriteName);
+
+private:
+	const Texture *Sheet();
+	const Texture *m_sheet = nullptr;
+	unsigned m_sheetGeneration = 0;   /* SpriteLibrary::Generation() when m_sheet was found */
 };
 
 } // namespace DS2DEngine

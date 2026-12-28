@@ -36,11 +36,14 @@ namespace RogueCastle
 		void Open(Save::GameState &state, Lineage::Generator &generator);
 
 		// buttons = BTN_* held now, pressed = BTN_* pressed this frame.
-		// Returns true once an heir is chosen: it is then state.hero, the
-		// offered heirs are cleared, and the caller starts the new run.
+		// Returns true when A or B is pressed on an heir: the caller asks
+		// "LineageChoiceWarning", then calls StartGame on a yes.
 		bool Update(uint32_t buttons, uint32_t pressed, double elapsedSeconds);
+		// The heir becomes state.hero and the offered ones are cleared
+		void StartGame();
 		void Draw(uint32_t *frame);
 
+		const Lineage::Heir &SelectedHeir() const { return m_state->currentBranches[m_selected]; }
 		int Selected() const { return m_selected; }
 
 	private:

@@ -203,7 +203,7 @@ namespace Levels
 				// Room-relative coordinates: rooms move around when placed
 				o.x -= room->x;
 				o.y -= room->y;
-				room->objs.push_back(o);
+				room->objs.push_back(std::move(o));
 			}
 		}
 		fclose(f);

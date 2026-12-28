@@ -48,6 +48,7 @@ public:
 	bool SameTypesCollideFlag = false;
 	const std::vector<CollisionBox *> &CollisionBoxes() const override { return m_collisionBoxes; }
 	Rectangle TerrainBounds() const override { return m_terrainBounds; }
+	bool SaysWhenItMoves() const override { return true; }
 	bool CollidesTop() const override { return CollidesTopFlag; }
 	bool CollidesBottom() const override { return CollidesBottomFlag; }
 	bool CollidesLeft() const override { return CollidesLeftFlag; }

@@ -23,6 +23,7 @@ std::unordered_map<std::string, Texture *> SpriteLibrary::m_textureDict;
 std::unordered_map<std::string, std::string> SpriteLibrary::m_sheetOfSprite;
 std::unordered_map<std::string, int> SpriteLibrary::m_indexDict;
 std::vector<std::string> SpriteLibrary::m_names;
+unsigned SpriteLibrary::m_generation = 1;
 std::vector<CharacterData> SpriteLibrary::m_emptyCharData;
 
 SpritesheetObj *SpriteLibrary::GetOrAdd(const std::string &name, const std::string &sheet)
@@ -33,6 +34,7 @@ SpritesheetObj *SpriteLibrary::GetOrAdd(const std::string &name, const std::stri
 	SpritesheetObj *obj = new SpritesheetObj(name, sheet);
 	m_spriteDict[name] = obj;
 	m_sheetOfSprite[name] = sheet;
+	m_generation++;
 	m_indexDict[name] = (int) m_names.size();
 	m_names.push_back(name);
 	return obj;
@@ -174,6 +176,7 @@ bool SpriteLibrary::LoadSheet(const char *dir, const char *sheet)
 	Texture *tex = new Texture();
 	*tex = p->tex;
 	m_textureDict[sheetName] = tex;
+	m_generation++;
 	if (!p->sprRead)
 	{
 		fprintf(stderr, "cannot load %s.spr\n", p->path.c_str());
@@ -202,6 +205,7 @@ bool SpriteLibrary::LoadSheet(const char *dir, const char *sheet)
 		{
 			m_spriteDict[name]->Clear();
 			owner->second = sheetName;
+			m_generation++;
 		}
 		return parse[name] = parseIt;
 	};
@@ -261,6 +265,7 @@ void SpriteLibrary::FreeSheet(const char *sheet)
 	gfx_free_texture(tex);
 	delete tex;
 	m_textureDict.erase(sheetName);
+	m_generation++;
 	/* Sprites of the sheet keep their parsed data; only the pixel memory
 	 * matters (tens of MB per sheet). */
 }

@@ -27,6 +27,15 @@
 
 uint64_t gfx_pixels = 0;
 
+/* The library's are calls, and slow ones */
+static inline float Min(float a, float b) { return a < b ? a : b; }
+static inline float Max(float a, float b) { return a > b ? a : b; }
+static inline float Floor(float x)
+{
+	const float whole = (float) (int) x;
+	return whole > x ? whole - 1 : whole;
+}
+
 struct Vertex { float x, y, u, v; uint8_t r, g, b, a; };
 
 static const int MAX_VERTICES = 60000, SCENE_W = 512, SCENE_H = 256, TOP_W = 400, BOTTOM_W = 320, HEIGHT = 240;
@@ -366,6 +375,7 @@ static Vertex *Reserve(int n, const C3D_Tex *tex, Mode mode)
 static inline void SetColour(Vertex &v, uint32_t c)
 {
 	uint32_t a = c >> 24;
+	if (c == 0xFFFFFFFFu) { v.r = v.g = v.b = v.a = 255; return; }
 	v.r = ((c >> 16) & 255) * a / 255;
 	v.g = ((c >> 8) & 255) * a / 255;
 	v.b = (c & 255) * a / 255;
@@ -400,6 +410,8 @@ static void Quad(const C3D_Tex *tex, Mode mode, const float *x, const float *y, 
 	 * to walk it. The 3D effect moves up to MAX_SHIFT pixels into sight. */
 	const float left = screen == GFX_BOTTOM_SCREEN ? 0 : -MAX_SHIFT;
 	const float right = screen == GFX_BOTTOM_SCREEN ? BOTTOM_W : TOP_W + (inSky ? 2 : 1) * MAX_SHIFT;
+	Vertex tinted = {};
+	SetColour(tinted, colour);
 	bool outside = false;
 	for (int i = 0; i < 4; i++) outside |= x[i] < left || x[i] > right || y[i] < 0 || y[i] > HEIGHT;
 	if (outside)
@@ -414,11 +426,11 @@ static void Quad(const C3D_Tex *tex, Mode mode, const float *x, const float *y, 
 		for (int k = 1; k < n - 1; k++)
 			for (int j : { 0, k, k + 1 })
 			{
+				*c = tinted;
 				c->x = p[j][0];
 				c->y = p[j][1];
 				c->u = p[j][2];
-				c->v = p[j][3];
-				SetColour(*c++, colour);
+				(c++)->v = p[j][3];
 			}
 		return;
 	}
@@ -429,12 +441,18 @@ static void Quad(const C3D_Tex *tex, Mode mode, const float *x, const float *y, 
 	for (int i = 0; i < 6; i++)
 	{
 		int k = ORDER[i];
+		v[i] = tinted;
 		v[i].x = x[k];
 		v[i].y = y[k];
 		v[i].u = us[k];
 		v[i].v = vs[k];
-		SetColour(v[i], colour);
 	}
+}
+
+static inline bool OffScreen(float x0, float y0, float x1, float y1)
+{
+	const float side = inSky ? 2 * MAX_SHIFT : depth != 0 ? MAX_SHIFT : 0;   /* moved into sight for one eye */
+	return x1 <= -side || y1 <= 0 || y0 >= HEIGHT || x0 >= (screen == GFX_BOTTOM_SCREEN ? BOTTOM_W : TOP_W) + side;
 }
 
 static bool OffScreen(const float *x, const float *y, int n)
@@ -442,11 +460,10 @@ static bool OffScreen(const float *x, const float *y, int n)
 	float x0 = x[0], x1 = x[0], y0 = y[0], y1 = y[0];
 	for (int i = 1; i < n; i++)
 	{
-		x0 = fminf(x0, x[i]); x1 = fmaxf(x1, x[i]);
-		y0 = fminf(y0, y[i]); y1 = fmaxf(y1, y[i]);
+		x0 = Min(x0, x[i]); x1 = Max(x1, x[i]);
+		y0 = Min(y0, y[i]); y1 = Max(y1, y[i]);
 	}
-	const float side = inSky ? 2 * MAX_SHIFT : depth != 0 ? MAX_SHIFT : 0;   /* moved into sight for one eye */
-	return x1 <= -side || y1 <= 0 || y0 >= HEIGHT || x0 >= (screen == GFX_BOTTOM_SCREEN ? BOTTOM_W : TOP_W) + side;
+	return OffScreen(x0, y0, x1, y1);
 }
 
 /* ---- Views ---- */
@@ -467,7 +484,7 @@ void gfx_view(int which, float scale, float x, float y)
 static inline float VX(float x) { return (x - viewX) * viewScale; }
 static inline float VY(float y) { return (y - viewY) * viewScale; }
 float gfx_pixel(void) { return 1 / viewScale; }
-float gfx_snap_y(float y) { return floorf(VY(y) + 0.5f) / viewScale + viewY; }
+float gfx_snap_y(float y) { return Floor(VY(y) + 0.5f) / viewScale + viewY; }
 
 /* ---- Textures ---- */
 
@@ -476,26 +493,48 @@ float gfx_snap_y(float y) { return floorf(VY(y) + 0.5f) / viewScale + viewY; }
  * the GPU has them, 0xRRGGBBAA; out may be the same memory. */
 static GPU_TEXCOLOR Shrink(const uint32_t *in, uint16_t *out, size_t n)
 {
+	/* The rounding of every byte is known: this runs on millions of texels
+	 * while the castle loads */
+	static uint8_t five[256], four[256];
+	if (five[255] == 0)
+		for (int v = 0; v < 256; v++)
+		{
+			five[v] = (uint8_t) ((v * 31 + 127) / 255);
+			four[v] = (uint8_t) ((v + 8) / 17);
+		}
 	size_t partial = 0, shown = 0;
 	for (size_t i = 0; i < n; i++)
 	{
 		const uint32_t a = in[i] & 255;
 		shown += a != 0;
-		partial += a > 8 && a < 247;
+		partial += a - 9 < 238;   /* 9 to 246 */
 	}
+	/* Large parts of a sheet are empty, or one colour */
+	uint32_t last = 0;
+	uint16_t made = 0;
 	if (partial * 50 < shown)
 	{
 		for (size_t i = 0; i < n; i++)
 		{
-			const uint32_t p = in[i], r = ((p >> 24) * 31 + 127) / 255, g = ((p >> 16 & 255) * 31 + 127) / 255, b = ((p >> 8 & 255) * 31 + 127) / 255;
-			out[i] = (p & 255) < 128 ? 0 : (uint16_t) (r << 11 | g << 6 | b << 1 | 1);
+			const uint32_t p = in[i];
+			if (p != last)
+			{
+				last = p;
+				made = (p & 255) < 128 ? 0 : (uint16_t) (five[p >> 24] << 11 | five[p >> 16 & 255] << 6 | five[p >> 8 & 255] << 1 | 1);
+			}
+			out[i] = made;
 		}
 		return GPU_RGBA5551;
 	}
 	for (size_t i = 0; i < n; i++)
 	{
-		const uint32_t p = in[i], r = ((p >> 24) + 8) / 17, g = ((p >> 16 & 255) + 8) / 17, b = ((p >> 8 & 255) + 8) / 17, a = ((p & 255) + 8) / 17;
-		out[i] = (uint16_t) (r << 12 | g << 8 | b << 4 | a);
+		const uint32_t p = in[i];
+		if (p != last)
+		{
+			last = p;
+			made = (uint16_t) (four[p >> 24] << 12 | four[p >> 16 & 255] << 8 | four[p >> 8 & 255] << 4 | four[p & 255]);
+		}
+		out[i] = made;
 	}
 	return GPU_RGBA4;
 }
@@ -753,27 +792,35 @@ void gfx_dim(int y0, int y1, int keep)
 static bool Snap(float *x, float *y)
 {
 	if (viewScale != 1) return false;
-	const float dx = floorf(x[0] + 0.5f) - x[0], dy = floorf(y[0] + 0.5f) - y[0];
+	const float dx = Floor(x[0] + 0.5f) - x[0], dy = Floor(y[0] + 0.5f) - y[0];
 	for (int i = 0; i < 4; i++) { x[i] += dx; y[i] += dy; }
 	return true;
 }
 
-/* inset: how far the sampling stays inside the source rectangle, in stored
+/* 1 / a texture's side, a power of two from 8 to 1024: exact, and no division */
+static inline float OneOver(int side)
+{
+	union { uint32_t bits; float f; } v;
+	v.bits = (uint32_t) (127 - (31 - __builtin_clz((unsigned) side))) << 23;
+	return v.f;
+}
+
+/* On the screen for sure (OffScreen). inset: how far the sampling stays inside the source rectangle, in stored
  * texels (linear filtering would mix in the neighbouring sprites) */
 static void Sprite(const Texture *t, int sx, int sy, int sw, int sh, const float *x, const float *y, int flip, uint32_t colour, float inset)
 {
-	if (t == NULL || t->px == NULL || (colour >> 24) == 0 || OffScreen(x, y, 4)) return;
+	if (t == NULL || t->px == NULL || (colour >> 24) == 0) return;
 	if (t->gpu == NULL) gfx_upload_texture(const_cast<Texture *>(t));
 	const C3D_Tex *tex = (const C3D_Tex *) t->gpu;
 	if (tex == NULL) return;
 	const float k = t->shift ? 0.5f : 1.0f;
 	bool isWhole = false;
-	if (viewScale == 1 && y[0] == y[1] && x[0] == floorf(x[0]))
+	if (viewScale == 1 && y[0] == y[1] && x[0] == Floor(x[0]))
 	{
-		const float n = (x[1] - x[0]) / (sw * k), whole = floorf(n + 0.5f);
-		const float ny = (y[2] - y[1]) / (sh * k), wholeY = floorf(ny + 0.5f);
+		const float n = (x[1] - x[0]) / (sw * k), whole = Floor(n + 0.5f);
+		const float ny = (y[2] - y[1]) / (sh * k), wholeY = Floor(ny + 0.5f);
 		/* Also when only its width is stretched, like the health bar */
-		if ((whole >= 1 && fabsf(n - whole) < 0.001f) || (n > 1 && wholeY >= 1 && fabsf(ny - wholeY) < 0.001f && y[0] == floorf(y[0])))
+		if ((whole >= 1 && fabsf(n - whole) < 0.001f) || (n > 1 && wholeY >= 1 && fabsf(ny - wholeY) < 0.001f && y[0] == Floor(y[0])))
 		{
 			inset = 0;
 			isWhole = true;
@@ -793,16 +840,14 @@ static void Sprite(const Texture *t, int sx, int sy, int sw, int sh, const float
 			const float left = px * GFX_PAGE, top = py * GFX_PAGE;
 			const bool l = left > u0, r = px < px1, o = top > v0, b = py < py1;   /* cut on that side */
 			const float cu0 = l ? left : u0, cu1 = r ? left + GFX_PAGE : u1, cv0 = o ? top : v0, cv1 = b ? top + GFX_PAGE : v1;
+			const float perU = OneOver(page->width), perV = OneOver(page->height);
+			float tu0 = (cu0 - left + (l ? 0 : ix)) * perU, tu1 = (cu1 - left - (r ? 0 : ix)) * perU;
+			const float tv0 = 1 - (cv0 - top + (o ? 0 : iy)) * perV, tv1 = 1 - (cv1 - top - (b ? 0 : iy)) * perV;
+			if (flip) { const float s = tu0; tu0 = tu1; tu1 = s; }
+			if (!l && !r && !o && !b) { Quad(page, TEXTURED, x, y, tu0, tv0, tu1, tv1, colour); continue; }
 			float a0 = (cu0 - u0) / (u1 - u0), a1 = (cu1 - u0) / (u1 - u0);
 			const float b0 = (cv0 - v0) / (v1 - v0), b1 = (cv1 - v0) / (v1 - v0);
-			float tu0 = (cu0 - left + (l ? 0 : ix)) / page->width, tu1 = (cu1 - left - (r ? 0 : ix)) / page->width;
-			const float tv0 = 1 - (cv0 - top + (o ? 0 : iy)) / page->height, tv1 = 1 - (cv1 - top - (b ? 0 : iy)) / page->height;
-			if (flip)
-			{
-				float s = tu0; tu0 = tu1; tu1 = s;
-				s = 1 - a1; a1 = 1 - a0; a0 = s;
-			}
-			if (!l && !r && !o && !b) { Quad(page, TEXTURED, x, y, tu0, tv0, tu1, tv1, colour); continue; }
+			if (flip) { const float s = 1 - a1; a1 = 1 - a0; a0 = s; }
 			const float as[4] = { a0, a1, a1, a0 }, bs[4] = { b0, b0, b1, b1 };
 			float qx[4], qy[4];
 			for (int i = 0; i < 4; i++)
@@ -817,10 +862,12 @@ static void Sprite(const Texture *t, int sx, int sy, int sw, int sh, const float
 
 void gfx_blit_tinted(const Texture *t, int sx, int sy, int sw, int sh, float dx, float dy, float scale, int flip, uint32_t colour)
 {
+	if (scale <= 0 || sw <= 0 || sh <= 0) return;
 	const float x0 = VX(dx), y0 = VY(dy), x1 = VX(dx + sw * scale), y1 = VY(dy + sh * scale);
+	if (OffScreen(x0 - 1, y0 - 1, x1 + 1, y1 + 1)) return;   /* most of a room is; Snap moves by half a pixel */
 	float x[4] = { x0, x1, x1, x0 }, y[4] = { y0, y0, y1, y1 };
 	Snap(x, y);
-	if (scale > 0 && sw > 0 && sh > 0) Sprite(t, sx, sy, sw, sh, x, y, flip, colour, 0.5f);
+	if (!OffScreen(x[0], y[0], x[2], y[2])) Sprite(t, sx, sy, sw, sh, x, y, flip, colour, 0.5f);
 }
 
 void gfx_blit(const Texture *t, int sx, int sy, int sw, int sh, float dx, float dy, float scale, int flip)
@@ -837,10 +884,14 @@ struct CachedGlyph { short x, y, w, h; };
 static std::unordered_map<uint64_t, CachedGlyph> glyphMap;
 static int shelfX, shelfY, shelfH;
 static bool glyphsDirty;
+/* In front of glyphMap: the letters of the last pictures, without its division */
+static struct { uint64_t key; const CachedGlyph *glyph; } recentGlyphs[256];
+static inline int RecentAt(uint64_t key) { const uint32_t k = (uint32_t) (key ^ key >> 32) * 2654435761u; return k >> 24; }
 
 static void ResetGlyphs(void)
 {
 	glyphMap.clear();
+	memset(recentGlyphs, 0, sizeof(recentGlyphs));
 	shelfX = shelfY = shelfH = 0;
 	glyphsFull = false;
 }
@@ -862,8 +913,14 @@ static uint64_t GlyphKey(const Texture *t, int sx, int sy, int scale1024, int ph
 static const CachedGlyph *FindGlyph(const Texture *t, int sx, int sy, int sw, int sh, int scale1024, int phase)
 {
 	const uint64_t key = GlyphKey(t, sx, sy, scale1024, phase);
+	auto &recent = recentGlyphs[RecentAt(key)];
+	if (recent.glyph != NULL && recent.key == key) return recent.glyph;
 	auto it = glyphMap.find(key);
-	if (it != glyphMap.end()) return &it->second;
+	if (it != glyphMap.end())
+	{
+		recent.key = key;
+		return recent.glyph = &it->second;   /* they do not move in the map */
+	}
 	if (glyphsFull) return NULL;
 	if (glyphs.data == NULL)
 	{
@@ -875,24 +932,58 @@ static const CachedGlyph *FindGlyph(const Texture *t, int sx, int sy, int sw, in
 	if (shelfX + w > GLYPHS_SIZE) { shelfX = 0; shelfY += shelfH; shelfH = 0; }
 	if (shelfY + h > GLYPHS_SIZE) { glyphsFull = true; return NULL; }   /* emptied before the next frame */
 	uint32_t *out = (uint32_t *) glyphs.data;
+	/* What each column covers of the letter's texels, and how much of them */
+	struct Span { short from, to; float part[40]; };
+	static Span columns[128];
+	const C3D_Tex *font = (const C3D_Tex *) t->gpu;
+	/* The fonts are white: one value a texel, two bytes in one picture */
+	const bool white = font != NULL && font->fmt == GPU_LA8 && t->shift == 0 && Pages(t) == 1 && w <= 128 && s > 1 / 32.0f;
+	for (int px = 0; white && px < w; px++)
+	{
+		const float x0 = px / s, x1 = (px + 1) / s;
+		Span &c = columns[px];
+		c.from = c.to = (short) (int) x0;
+		for (; c.to < sw && c.to < x1; c.to++) c.part[c.to - c.from] = Min(c.to + 1, x1) - Max(c.to, x0);
+	}
+	/* The thin strokes fade when reduced: a little more weight */
+	const float gain = s * s * (s < 0.5f ? 1.35f : 1.0f);
 	for (int py = 0; py < h; py++)
+	{
+		const float y0 = Max((py - top) / s, 0), y1 = (py + 1 - top) / s;
+		if (white)
+		{
+			float sums[128] = {};
+			for (int y = (int) y0; y < sh && y < y1; y++)
+			{
+				const float part = Min(y + 1, y1) - Max(y, y0);
+				uint8_t row[GFX_PAGE];
+				for (int x = 0; x < sw; x++) row[x] = (uint8_t) ((const uint16_t *) font->data)[TiledIndex(sx + x, sy + y, font->width)];
+				for (int px = 0; px < w; px++)
+				{
+					const Span &c = columns[px];
+					for (int x = c.from; x < c.to; x++) if (row[x] != 0) sums[px] += c.part[x - c.from] * part * row[x];
+				}
+			}
+			for (int px = 0; px < w; px++)
+				out[TiledIndex(shelfX + px, shelfY + py, GLYPHS_SIZE)] = (uint32_t) Min(sums[px] * gain + 0.5f, 255) * 0x01010101u;
+			continue;
+		}
 		for (int px = 0; px < w; px++)
 		{
-			const float x0 = px / s, x1 = (px + 1) / s, y0 = fmaxf((py - top) / s, 0), y1 = (py + 1 - top) / s;
+			const float x0 = px / s, x1 = (px + 1) / s;
 			float sum[4] = { 0, 0, 0, 0 };
 			for (int y = (int) y0; y < sh && y < y1; y++)
 				for (int x = (int) x0; x < sw && x < x1; x++)
 				{
-					const float k = (fminf(x + 1, x1) - fmaxf(x, x0)) * (fminf(y + 1, y1) - fmaxf(y, y0));
+					const float k = (Min(x + 1, x1) - Max(x, x0)) * (Min(y + 1, y1) - Max(y, y0));
 					const uint32_t c = gfx_texel(t, sx + x, sy + y);
 					for (int i = 0; i < 4; i++) sum[i] += k * ((c >> (i * 8)) & 255);
 				}
-			/* The thin strokes fade when reduced: a little more weight */
-			const float gain = s * s * (s < 0.5f ? 1.35f : 1.0f);
 			uint32_t p = 0;
-			for (int i = 0; i < 4; i++) p |= (uint32_t) fminf(sum[i] * gain + 0.5f, 255) << (i * 8);
+			for (int i = 0; i < 4; i++) p |= (uint32_t) Min(sum[i] * gain + 0.5f, 255) << (i * 8);
 			out[TiledIndex(shelfX + px, shelfY + py, GLYPHS_SIZE)] = p << 8 | p >> 24;
 		}
+	}
 	glyphsDirty = true;
 	const CachedGlyph g = { (short) shelfX, (short) shelfY, (short) w, (short) h };
 	shelfX += w;
@@ -904,8 +995,14 @@ static const CachedGlyph *FindGlyph(const Texture *t, int sx, int sy, int sw, in
 static const CachedGlyph *FindOutline(const Texture *t, int sx, int sy, int sw, int sh, int scale1024, int phase)
 {
 	const uint64_t key = GlyphKey(t, sx, sy, scale1024, phase) ^ 1 << 13;
+	auto &recent = recentGlyphs[RecentAt(key)];
+	if (recent.glyph != NULL && recent.key == key) return recent.glyph;
 	auto it = glyphMap.find(key);
-	if (it != glyphMap.end()) return &it->second;
+	if (it != glyphMap.end())
+	{
+		recent.key = key;
+		return recent.glyph = &it->second;   /* they do not move in the map */
+	}
 	const CachedGlyph *found = FindGlyph(t, sx, sy, sw, sh, scale1024, phase);
 	if (found == NULL) return NULL;
 	const CachedGlyph g = *found;
@@ -922,7 +1019,8 @@ static const CachedGlyph *FindOutline(const Texture *t, int sx, int sy, int sw, 
 				{
 					const int gx = x - 1 + dx, gy = y - 1 + dy;
 					if ((dx == 0 && dy == 0) || gx < 0 || gy < 0 || gx >= g.w || gy >= g.h) continue;
-					clear *= 1 - (out[TiledIndex(g.x + gx, g.y + gy, GLYPHS_SIZE)] & 255) / 255.0f;
+					const uint32_t ink = out[TiledIndex(g.x + gx, g.y + gy, GLYPHS_SIZE)] & 255;
+					if (ink != 0) clear *= 1 - ink / 255.0f;
 				}
 			out[TiledIndex(shelfX + x, shelfY + y, GLYPHS_SIZE)] = (uint32_t) ((1 - clear) * 255 + 0.5f) * 0x01010101u;
 		}
@@ -939,9 +1037,9 @@ static bool DrawCached(const Texture *t, int sx, int sy, int sw, int sh, float d
 	if (t->gpu == NULL) gfx_upload_texture(const_cast<Texture *>(t));
 	const int scale1024 = (int) (scale * viewScale * 1024 + 0.5f);
 	if (t->px == NULL || scale1024 <= 32 || scale1024 >= 1024) return false;
-	float left = floorf(VX(dx) + 0.5f), top = floorf(VY(dy) * 4 + 0.5f) / 4;
-	const int phase = (int) ((top - floorf(top)) * 4);
-	top = floorf(top);
+	float left = Floor(VX(dx) + 0.5f), top = Floor(VY(dy) * 4 + 0.5f) / 4;
+	const int phase = (int) ((top - Floor(top)) * 4);
+	top = Floor(top);
 	if (left > TOP_W || top > HEIGHT || left + sw < 0 || top + sh < 0) return true;
 	const CachedGlyph *g = outline ? FindOutline(t, sx, sy, sw, sh, scale1024, phase) : FindGlyph(t, sx, sy, sw, sh, scale1024, phase);
 	if (g == NULL) return false;
@@ -962,7 +1060,7 @@ void gfx_glyph(const Texture *t, int sx, int sy, int sw, int sh, float dx, float
 	const float x0 = VX(dx), y0 = VY(dy), x1 = VX(dx + sw * scale), y1 = VY(dy + sh * scale);
 	float x[4] = { x0, x1, x1, x0 }, y[4] = { y0, y0, y1, y1 };
 	Snap(x, y);
-	Sprite(t, sx, sy, sw, sh, x, y, 0, colour, 0);
+	if (!OffScreen(x, y, 4)) Sprite(t, sx, sy, sw, sh, x, y, 0, colour, 0);
 }
 
 void gfx_glyph_outline(const Texture *t, int sx, int sy, int sw, int sh, float dx, float dy, float scale, uint32_t colour)
@@ -988,7 +1086,7 @@ void gfx_blit_ex(const Texture *t, int sx, int sy, int sw, int sh, float x, floa
 		ys[i] = VY(y + px * s + py * c);
 	}
 	if (rotation == 0) Snap(xs, ys);
-	Sprite(t, sx, sy, sw, sh, xs, ys, flip, colour, 0.5f);
+	if (!OffScreen(xs, ys, 4)) Sprite(t, sx, sy, sw, sh, xs, ys, flip, colour, 0.5f);
 }
 
 /* Keeps the part of a polygon where sign * (axis coordinate - limit) >= 0 */
@@ -1022,20 +1120,20 @@ void gfx_tile_quad(const Texture *t, int sx, int sy, int sw, int sh, const float
 	const C3D_Tex *tex = (const C3D_Tex *) t->gpu;
 	const float tw = sw * scale, th = sh * scale, k = t->shift ? 0.5f : 1.0f;
 	const float perTexel = scale * viewScale / k;
-	const bool whole = perTexel >= 1 && fabsf(perTexel - floorf(perTexel + 0.5f)) < 0.001f;
+	const bool whole = perTexel >= 1 && fabsf(perTexel - Floor(perTexel + 0.5f)) < 0.001f;
 	const float inset = whole ? 0.01f : 0.5f;
 	/* Only the tiles that can show */
 	float x0 = x[0], x1 = x[0], y0 = y[0], y1 = y[0];
 	for (int i = 1; i < 4; i++)
 	{
-		x0 = fminf(x0, x[i]); x1 = fmaxf(x1, x[i]);
-		y0 = fminf(y0, y[i]); y1 = fmaxf(y1, y[i]);
+		x0 = Min(x0, x[i]); x1 = Max(x1, x[i]);
+		y0 = Min(y0, y[i]); y1 = Max(y1, y[i]);
 	}
 	const float side = MAX_SHIFT / viewScale;
-	x0 = fmaxf(x0, viewX - side); x1 = fminf(x1, viewX + TOP_W / viewScale + side);
-	y0 = fmaxf(y0, viewY); y1 = fminf(y1, viewY + HEIGHT / viewScale);
-	for (int row = (int) floorf((y0 - anchorY) / th); anchorY + row * th < y1; row++)
-		for (int col = (int) floorf((x0 - anchorX) / tw); anchorX + col * tw < x1; col++)
+	x0 = Max(x0, viewX - side); x1 = Min(x1, viewX + TOP_W / viewScale + side);
+	y0 = Max(y0, viewY); y1 = Min(y1, viewY + HEIGHT / viewScale);
+	for (int row = (int) Floor((y0 - anchorY) / th); anchorY + row * th < y1; row++)
+		for (int col = (int) Floor((x0 - anchorX) / tw); anchorX + col * tw < x1; col++)
 		{
 			float left = anchorX + col * tw, top = anchorY + row * th, p[12][2];
 			for (int i = 0; i < 4; i++) { p[i][0] = x[i]; p[i][1] = y[i]; }
@@ -1052,8 +1150,8 @@ void gfx_tile_quad(const Texture *t, int sx, int sy, int sw, int sh, const float
 				for (int j : { 0, i, i + 1 })
 				{
 					float u = (sx + (p[j][0] - left) / scale) * k, w = (sy + (p[j][1] - top) / scale) * k;
-					u = fminf(fmaxf(u, sx * k + inset), (sx + sw) * k - inset);
-					w = fminf(fmaxf(w, sy * k + inset), (sy + sh) * k - inset);
+					u = Min(Max(u, sx * k + inset), (sx + sw) * k - inset);
+					w = Min(Max(w, sy * k + inset), (sy + sh) * k - inset);
 					v->x = VX(p[j][0]);
 					v->y = VY(p[j][1]);
 					v->u = u / tex->width;
@@ -1072,12 +1170,23 @@ void gfx_tile_quad(const Texture *t, int sx, int sy, int sw, int sh, const float
 static void Ring(float cx, float cy, float r0, float r1, float a0, float a1, int picture)
 {
 	const int STEPS = 48;
+	static float cosines[STEPS + 1], sines[STEPS + 1];
+	for (int i = 0; i <= STEPS && cosines[0] == 0; i++)
+	{
+		cosines[STEPS - i] = cosf((STEPS - i) * 6.2831853f / STEPS);   /* the first one last: it says that they are there */
+		sines[STEPS - i] = sinf((STEPS - i) * 6.2831853f / STEPS);
+	}
 	for (int i = 0; i < STEPS; i++)
 	{
-		const float t0 = i * 6.2831853f / STEPS, t1 = (i + 1) * 6.2831853f / STEPS;
-		const float c0 = cosf(t0), s0 = sinf(t0), c1 = cosf(t1), s1 = sinf(t1);
+		const float c0 = cosines[i], s0 = sines[i], c1 = cosines[i + 1], s1 = sines[i + 1];
 		const float corners[4][3] = { { cx + c0 * r0, cy + s0 * r0, a0 }, { cx + c0 * r1, cy + s0 * r1, a1 },
 			{ cx + c1 * r1, cy + s1 * r1, a1 }, { cx + c1 * r0, cy + s1 * r0, a0 } };
+		auto beyond = [&](int axis, float limit, float sign)
+		{
+			for (const float *c : corners) if (sign * (c[axis] - limit) >= 0) return false;
+			return true;
+		};
+		if (beyond(0, -MAX_SHIFT, 1) || beyond(0, TOP_W + MAX_SHIFT, -1) || beyond(1, 0, 1) || beyond(1, HEIGHT, -1)) continue;
 		for (int half = 0; half < 2; half++)
 		{
 			float p[8][3];
@@ -1160,12 +1269,12 @@ void gfx_effect_ripple(float px, float py, float width)
 				for (int j = 0; j < 6; j++, v++)
 				{
 					const float angle = (i + corner[j][0]) * 6.2831853f / STEPS, d = -0.2f + 0.05f * (ring + corner[j][1]);
-					const float r = fmaxf(width + d, 0), t = (d < 0 ? (0.2f + d) / 2 : 0.1f - d) * 2;   /* mag */
+					const float r = Max(width + d, 0), t = (d < 0 ? (0.2f + d) / 2 : 0.1f - d) * 2;   /* mag */
 					const float x = cosf(angle) * r * 660, y = sinf(angle) * r * 360;
 					v->x = VX(px + x);
 					v->y = VY(py + y);
-					v->u = fminf(fmaxf(VX(px + x * (1 - t)), 0.5f), TOP_W - 0.5f) / SCENE_W;
-					v->v = 1 - fminf(fmaxf(VY(py + y * (1 - t)), 0.5f), HEIGHT - 0.5f) / SCENE_H;
+					v->u = Min(Max(VX(px + x * (1 - t)), 0.5f), TOP_W - 0.5f) / SCENE_W;
+					v->v = 1 - Min(Max(VY(py + y * (1 - t)), 0.5f), HEIGHT - 0.5f) / SCENE_H;
 					SetColour(*v, 0xFFFFFFFFu);
 				}
 			}

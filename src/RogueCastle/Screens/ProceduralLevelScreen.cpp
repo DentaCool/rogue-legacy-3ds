@@ -152,7 +152,8 @@ ProceduralLevelScreen::ProceduralLevelScreen(const char *assets, uint32_t seed,
 	/* The spell projectiles (SpellDagger_Sprite & co). */
 	SpriteSystem::SpriteLibrary::LoadSheet(assets, "startingRoomSpritesheet");
 	const double fontsStart = plat_time();
-	m_numberFont.Load(assets, "HerzogVonGraf24");
+	/* Game files converted before 0.9.4 lack it: the numbers were not seen at all */
+	if (!m_numberFont.Load(assets, "HerzogVonGraf24")) m_numberFont.Load(assets, "Junicode");
 	/* The objective plate's font (Junicode, like the C#) and its box;
 	 * the DialogBox sprite lives in the misc sheet the chests load. */
 	m_objFont.Load(assets, "Junicode");

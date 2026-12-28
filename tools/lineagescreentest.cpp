@@ -44,7 +44,9 @@ int main(int argc, char **argv)
 	screen.Update(BTN_RIGHT, BTN_RIGHT, 1.0 / 30);
 	screen.Draw(frame);
 	WritePpm(out + "2.ppm");
+	for (int i = 0; i < 10; i++) screen.Update(0, 0, 1.0 / 30);
 	bool chosen = screen.Update(BTN_B, BTN_B, 1.0 / 30);
+	if (chosen) screen.StartGame();
 	printf("chosen: %d, hero: %s (class %d)\n", chosen, state.hero.name.c_str(), state.hero.classType);
 	return 0;
 }

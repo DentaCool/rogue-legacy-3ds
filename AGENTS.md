@@ -410,3 +410,13 @@ the map/minimap and the options; the game code below is yours.
 - Every end of a run must write "closed" in log.txt: nothing may wait for the GPU after gfx_gpu_exit().
   Files are still open then (the song), so no romfsExit() either. Test the closing with RL_FAKE_AUDIO=1 and
   look for "unmapped Read" in the emulator's log: "closed" comes before the last crash possible.
+- Speed on the old 3DS: PhysicsManager leaves far objects asleep. An object whose boxes move without Moved() must
+  say so (SaysWhenItMoves() false), or it is forgotten. RoomRenderer keeps lists per room (DecorationsFor): no scan of the
+  room's objects by name in a drawing function. perf.cpp's "waiting" is the wait for the screen, no longer in "interface".
+- A new font goes into both lists: tools/copy_assets.sh and web/convert.js (HerzogVonGraf24, the damage and gold numbers,
+  was missing until after 0.9.3; without it Junicode draws them).
+- The heir choice asks "LineageChoiceWarning" first, as LineageScreen.cs does: without it the presses that skip the death
+  screen chose an heir unseen, and players thought that the death had not counted.
+- PhysicsManager's pair pass finds who can meet whom with bit masks (32 columns, 32 rows) and keeps the original's order of
+  the pairs. rooms.txt is copied without the values LevelParser.cpp starts from (copy_assets.sh, convert.js: the same list):
+  a new default in RoomData.h must be the one the converter leaves out.

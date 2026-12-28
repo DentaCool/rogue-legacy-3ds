@@ -31,6 +31,8 @@ public:
 	static bool ContainsSprite(const std::string &name);
 	static bool ContainsCharacter(const std::string &name);
 	static const Texture *GetSprite(const std::string &name);
+	/* Changes when a sheet comes or goes: what GetSprite said may be kept until then */
+	static unsigned Generation() { return m_generation; }
 	static const std::string &GetSpritesheetName(const std::string &name);
 	static const std::vector<ImageData> *GetImageDataList(const std::string &name);
 	static const std::vector<FrameData> *GetFrameDataList(const std::string &name);
@@ -46,6 +48,7 @@ public:
 	static int NumSprites();
 
 private:
+	static unsigned m_generation;
 	static SpritesheetObj *GetOrAdd(const std::string &name, const std::string &sheet);
 
 	static std::unordered_map<std::string, SpritesheetObj *> m_spriteDict;

@@ -337,18 +337,23 @@ namespace RogueCastle
 			m_selected = m_state->currentBranches.size() > 1 ? 1 : 0;
 			Build();
 		}
-		if (pressed & (BTN_B | BTN_A))
+		// Not at once: the presses that skip the death screen chose an heir unseen
+		if ((pressed & (BTN_B | BTN_A)) && m_time > 0.5)
 		{
 			if (m_xShift != 0) { m_xShift = 0; Audio::PlaySound("frame_woosh_01", "frame_woosh_02"); return false; }   // back to the heirs first
-			// LineageScreen.StartGame: the chosen heir becomes the hero
-			m_state->hero = m_state->currentBranches[m_selected];
-			m_state->HasProsopagnosia = false;
-			m_state->currentBranches.clear();
-			m_state->RerolledChildren = false;
-			SpriteSystem::SpriteLibrary::FreeSheet("getItemScreenSpritesheet");
 			return true;
 		}
 		return false;
+	}
+
+	// LineageScreen.cs line 867
+	void LineageScreen::StartGame()
+	{
+		m_state->hero = m_state->currentBranches[m_selected];
+		m_state->HasProsopagnosia = false;
+		m_state->currentBranches.clear();
+		m_state->RerolledChildren = false;
+		SpriteSystem::SpriteLibrary::FreeSheet("getItemScreenSpritesheet");
 	}
 
 	// LineageObj.Draw: the frame, the spell icon, the portrait, the plaque

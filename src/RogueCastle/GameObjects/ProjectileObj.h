@@ -47,6 +47,7 @@ public:
 	}
 	/* The bone has no terrain box; its weapon box bounds stand in for the
 	 * active-bounds filter and the out-of-play check. */
+	bool SaysWhenItMoves() const override { return false; }   /* its bounds follow it at once */
 	Rectangle TerrainBounds() const override { return Bounds(); }
 	int Damage = 5;
 	float RotationSpeed = 0;   /* degrees per 1/60 s */

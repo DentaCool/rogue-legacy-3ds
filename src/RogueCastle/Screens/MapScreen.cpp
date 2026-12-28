@@ -344,7 +344,7 @@ namespace RogueCastle
 	// MapObj.Draw: the visited rooms in their area colours, their doors, the
 	// boss icon and the blinking player icon. Map pixel p -> screen o + p * k
 	// (k = 1 for the map screen, 0.5 for the minimap).
-	void MapScreen::DrawRooms(const Levels::Castle &castle, float ox, float oy, float k)
+	void MapScreen::DrawRooms(const Levels::Castle &castle, float ox, float oy, float k, float width, float height)
 	{
 		m_door->TextureColor(Color(255, 255, 255));
 		m_door->Scale(Vector2(k, k));
@@ -361,19 +361,32 @@ namespace RogueCastle
 		{
 			return Vector2((rx / SCALE_X - w / 2.0f - 1) * k, (ry / SCALE_Y - h / 2.0f - 2) * k);
 		};
+		// The rooms in the view: the map grows with every room found, and this
+		// is drawn in every picture of the game
+		m_shown.clear();
 		for (size_t i = 0; i < castle.rooms.size() && i < m_visited.size(); i++)
 		{
 			if (!m_visited[i] && !m_spelunker) continue;
 			const Levels::PlacedRoom &r = castle.rooms[i];
+			if (ox + r.x / SCALE_X * k > width + 40 || ox + r.Right() / SCALE_X * k < -40
+			    || oy + r.y / SCALE_Y * k > height + 40 || oy + r.Bottom() / SCALE_Y * k < -40) continue;
 			if (r.name == "Start" || r.name == "Compass") continue;   // the original never shows the courtyard
+			if (RoomSprite(r.width / 1320, r.height / 720) != nullptr) m_shown.push_back(&r);   // too large a room is not added
+		}
+		// MapObj.DrawRenderTargets line 405: all the rooms, then the doors, then the icons
+		for (const Levels::PlacedRoom *room : m_shown)
+		{
+			const Levels::PlacedRoom &r = *room;
 			SpriteObj *s = RoomSprite(r.width / 1320, r.height / 720);
-			if (s == nullptr) continue;   // too large a room is not added
 			float sw = s->SpriteRect().Width, sh = s->SpriteRect().Height;
 			s->Scale(Vector2((sw - 3) / sw * k, (sh - 3) / sh * k));
 			s->Position(Vector2(ox + r.x / SCALE_X * k, oy + r.y / SCALE_Y * k));
 			s->TextureColor(AreaColour(r.levelType));
 			s->Draw(&m_camera);
-
+		}
+		for (const Levels::PlacedRoom *room : m_shown)
+		{
+			const Levels::PlacedRoom &r = *room;
 			for (const Levels::Door &d : r.doors)
 			{
 				if (r.name == "CastleEntrance" && d.pos == Levels::DoorPos::Left) continue;
@@ -390,7 +403,10 @@ namespace RogueCastle
 				m_door->Position(Vector2(ox + mx * k, oy + my * k));
 				m_door->Draw(&m_camera);
 			}
-
+		}
+		for (const Levels::PlacedRoom *room : m_shown)
+		{
+			const Levels::PlacedRoom &r = *room;
 			if (r.name == "EntranceBoss")
 			{
 				m_boss->Position(centreIcon(r.x + r.width / 2.0f, r.y + r.height / 2.0f,
@@ -498,7 +514,7 @@ namespace RogueCastle
 		if (alzheimers)
 			m_font.DrawOutlined(gfx_frame(), "?????", 160, 130, 0.8f, WHITE, BLACK, 2, Text::Align::Centre);
 		else
-			DrawRooms(castle, 160 - playerX / SCALE_X, 150 - playerY / SCALE_Y, 1);
+			DrawRooms(castle, 160 - playerX / SCALE_X, 150 - playerY / SCALE_Y, 1, 320, 240);
 	}
 
 	// The minimap (ProceduralLevelScreen: MapObj in Rectangle(1320 - 250,

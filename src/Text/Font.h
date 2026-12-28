@@ -60,6 +60,8 @@ namespace Text
 		float spacing = 0;
 		uint32_t defaultChar = 0;
 		const std::vector<Glyph> *glyphs = nullptr;   // sorted by code, shared by the fonts of the same sheet
+		const short *quick = nullptr;                 // the place in glyphs of the codes under QUICK, or -1
+		static constexpr uint32_t QUICK = 0x500;      // Latin to Cyrillic
 		const Glyph *Find(uint32_t code) const;
 		void DrawLine(uint32_t *frame, const char *s, const char *end, float x, float y, float scale, uint32_t colour, bool outline) const;
 		float LineWidth(const char *s, const char *end) const;
