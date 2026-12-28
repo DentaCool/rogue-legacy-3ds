@@ -42,13 +42,14 @@ jobs:
           cp -r build/site/game build/release/3ds/rogue-legacy
           rm build/release/3ds/rogue-legacy/files.json
           cd build/release && zip -r ../rogue-legacy-3ds-update.zip 3ds
-          cp 3ds/rogue-legacy/rogue-legacy.cia ..
+          cp 3ds/rogue-legacy/rogue-legacy.cia 3ds/rogue-legacy/rogue-legacy-old3ds.cia ..
       - uses: actions/upload-artifact@v4
         with:
           name: release
           path: |
             build/rogue-legacy-3ds-update.zip
             build/rogue-legacy.cia
+            build/rogue-legacy-old3ds.cia
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/site
@@ -75,6 +76,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: release
-      - run: gh release create "$GITHUB_REF_NAME" rogue-legacy-3ds-update.zip rogue-legacy.cia --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" rogue-legacy-3ds-update.zip rogue-legacy.cia rogue-legacy-old3ds.cia --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

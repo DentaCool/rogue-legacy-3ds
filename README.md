@@ -25,7 +25,8 @@ C++ from the official [Rogue Legacy 1 source code](https://github.com/flibitijib
 ## Install
 
 You need a **New** 3DS or **New** 2DS that runs homebrew (Luma3DS and the
-Homebrew Launcher). The older 3DS and 2DS models are not supported.
+Homebrew Launcher). There is a separate, experimental
+file for the older 3DS and 2DS models: see [below](#old-3ds-and-2ds-experimental).
 
 ### 1. The game files (always needed)
 
@@ -64,6 +65,14 @@ new zip from the converter. For the Homebrew Launcher, copy the `3ds` folder of 
 `3ds/rogue-legacy/save.txt`: keep it.
 
 <p align="center"><img src="docs/images/converter.png" width="70%" alt="The converter page"></p>
+
+### Old 3DS and 2DS (experimental)
+
+The game files are the same, but install `rogue-legacy-old3ds.cia` instead of
+`rogue-legacy.cia`: it is in the zip, and in the [releases](../../releases). The Homebrew
+Launcher version does not run there. So far it has only been tried on a New 3DS limited to
+an old one's speed and memory: about 25 to 30 frames per second, simpler colours and longer
+loading. If you try it on a real old 3DS, please say how it went in an [issue](../../issues).
 
 ## What it does
 

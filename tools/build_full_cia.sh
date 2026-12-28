@@ -11,7 +11,7 @@ $(sed -n 's/^set(RL_VERSION \(.*\))/\1/p' CMakeLists.txt)
 V
 mkdir -p build/personal
 # OLD=1: for an old 3DS, installed next to the other one (or on a New 3DS, which then runs as an old one)
-old() { sed -e 's/: 64MB/: 96MB/' -e 's/: 124MB/: Legacy/' -e 's/: 804MHz/: 268MHz/' -e 's/L2Cache  *: true/L2Cache : false/' -e 's/Core2  *: true/Core2 : false/' -e 's/0xFB4C1/0xFB4C2/' -e 's/RogueLeg\b/RogueOld/' -e 's/H-RLEG/H-RLEO/'; }
+old() { sed -f tools/old_3ds.sed; }
 if [ -n "${OLD:-}" ]; then FIX=old; else FIX=cat; fi
 rm -rf build/personal/romfs
 mkdir build/personal/romfs

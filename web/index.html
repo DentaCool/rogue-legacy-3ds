@@ -63,6 +63,7 @@ a { color: var(--gold); }
 <h3 data-t="aTitle"></h3><p data-t="a1"></p>
 <h3 data-t="bTitle"></h3>
 <div id="home"><img src="qr.png" width="148" height="148" alt="QR: rogue-legacy.cia"><div><p data-t="b1"></p><p class="soft" data-t="b2" style="margin:0"></p></div></div>
+<h3 data-t="oldTitle"></h3><p data-t="old1"></p>
 
 <h2 data-t="where" style="font-size:20px;margin:32px 0 8px"></h2>
 <details open><summary>Steam, Windows</summary><p data-t="windows" style="margin-top:10px"></p><p data-t="steam"></p></details>
@@ -81,6 +82,7 @@ const TEXTS = {
 		homeTitle: 'Icon in the HOME menu: choose one', homeIntro: 'It is the same game with the same save; only the logo on the top screen differs.',
 		aTitle: 'A. With the game’s own logo', a1: 'After unpacking the zip, open FBI on the console: SD → 3ds → rogue-legacy → rogue-legacy.cia → Install CIA. The logo comes from your copy of the game, so please do not share this file.',
 		bTitle: 'B. By QR code, with the logo drawn for this port', b1: 'On the console, open FBI, choose Remote Install → Scan QR Code, and scan this.', b2: 'The files from the zip are still needed.',
+		oldTitle: 'Old 3DS or 2DS (experimental)', old1: 'Install rogue-legacy-old3ds.cia from the same folder instead. It is slower, about 25 to 30 frames per second, and has not been tried on a real old 3DS yet.',
 		pick: 'Choose the game folder', orDrop: 'or drop the folder here', working: 'Converting…', save: 'Save the zip',
 		withGame: s => `Done: ${s} MB, the port included. Unpack it onto the root of the SD card.`,
 		without: s => `Done: ${s} MB of game files. Unpack them onto the root of the SD card, next to the port from the Releases page.`,
@@ -106,6 +108,7 @@ const TEXTS = {
 		homeTitle: 'Іконка в головному меню: виберіть один спосіб', homeIntro: 'Гра та сама, і сейв спільний, відрізняється лише лого на верхньому екрані.',
 		aTitle: 'A. З оригінальним лого гри', a1: 'Розпакувавши zip, відкрийте на консолі FBI: SD → 3ds → rogue-legacy → rogue-legacy.cia → Install CIA. Лого взято з вашої копії гри, тож, будь ласка, не поширюйте цей файл.',
 		bTitle: 'B. Через QR-код, з лого, намальованим для порту', b1: 'На консолі відкрийте FBI, виберіть Remote Install → Scan QR Code і відскануйте цей код.', b2: 'Файли із zip усе одно потрібні.',
+		oldTitle: 'Стара 3DS або 2DS (експериментально)', old1: 'Поставте натомість rogue-legacy-old3ds.cia з тієї самої папки. Гра йде повільніше, приблизно 25–30 кадрів на секунду, і на справжній старій 3DS її ще не перевіряли.',
 		pick: 'Вибрати папку гри', orDrop: 'або перетягніть папку сюди', working: 'Конвертую…', save: 'Зберегти zip',
 		withGame: s => `Готово: ${s} МБ разом із портом. Розпакуйте в корінь SD-картки.`,
 		without: s => `Готово: ${s} МБ файлів гри. Розпакуйте в корінь SD-картки, поруч із портом зі сторінки Releases.`,

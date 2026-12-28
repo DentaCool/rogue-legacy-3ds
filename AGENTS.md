@@ -403,7 +403,8 @@ the map/minimap and the options; the game code below is yours.
   Every new title picture needs a `_UK` one there; a new letter, a line in its charset.
 - tools/build_full_cia.sh: a .cia with the game files inside (romfs, plat_assets()), for
   one's own console. It goes to build/personal/ (git-ignored): never publish or share it.
-- Old 3DS (being tried): `OLD=1 OUT=build/personal/rogue-legacy-old3ds.cia sh tools/build_full_cia.sh`, the same
+- Old 3DS (experimental): tools/build_cia.sh also makes rogue-legacy-old3ds.cia (public, no game file; rights in
+  tools/old_3ds.sed), shipped in the converter's zip and the releases. With the game files: `OLD=1 OUT=build/personal/rogue-legacy-old3ds.cia sh tools/build_full_cia.sh`, the same
   program with 96 MB and 268 MHz rights and a title id of its own, so a New 3DS can play it as an old one would.
   plat_old_3ds() is decided by the memory given: textures in 16 bits (gfx_3ds.cpp Shrink), 56 MB of linear heap.
 - Every end of a run must write "closed" in log.txt: nothing may wait for the GPU after gfx_gpu_exit().
