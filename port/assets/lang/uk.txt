@@ -1442,6 +1442,7 @@ Far scenery, and the heroes stand out	Далеке тло, а герої вис�
 The 3D slider sets how strong it is	Силу ефекту задає повзунок 3D
 SELECT : Options	SELECT: налаштування
 Cheats	Чити
+Y : Hero card	Y: картка героя
 A: use    Left/Right: change    B: back	A: застосувати    Вліво/Вправо: змінити    B: назад
 God mode	Безсмертя
 Nothing hurts you. Off when the game closes.	Ніщо не шкодить. Діє до виходу з гри.

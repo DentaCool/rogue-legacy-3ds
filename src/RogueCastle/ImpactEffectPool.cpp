@@ -399,12 +399,12 @@ void ImpactEffectPool::SpellCastEffect(Vector2 position, float angle, bool megaS
 }
 
 /* ImpactEffectPool.cs line 642 (horizontal) */
-void ImpactEffectPool::SkillTreeDustEffect(Vector2 position, float length)
+void ImpactEffectPool::SkillTreeDustEffect(Vector2 position, float length, bool horizontal)
 {
 	const int count = (int) (length / 20);
 	for (int i = 0; i < count; i++)
 	{
-		Effect *e = CheckOut("ExplosionBrown_Sprite", Vector2(position.X + length / count * (i + 1), position.Y), true, 1.5f);
+		Effect *e = CheckOut("ExplosionBrown_Sprite", Vector2(position.X + (horizontal ? length / count * (i + 1) : 0), position.Y - (horizontal ? 0 : length / count * (i + 1))), true, 1.5f);
 		if (e == nullptr) return;
 		e->sprite->Scale(Vector2(0.5f, 0.5f));
 		e->sprite->Rotation((float) RandomInt(0, 270));

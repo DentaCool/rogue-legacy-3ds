@@ -49,7 +49,7 @@ public:
 	void CrowSmokeEffect(Vector2 position);
 	void SpellCastEffect(Vector2 position, float angle, bool megaSpell);
 	void WoodChipEffect(Vector2 position);
-	void SkillTreeDustEffect(Vector2 position, float length);
+	void SkillTreeDustEffect(Vector2 position, float length, bool horizontal = true);
 	void DestroyFireballBoss(Vector2 position);
 	void CarnivalGoldEffect(Vector2 startPos, Vector2 endPos, int numCoins);
 	void AssassinCastEffect(Vector2 position);

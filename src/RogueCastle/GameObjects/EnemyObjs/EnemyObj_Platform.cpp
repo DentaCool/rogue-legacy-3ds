@@ -18,6 +18,7 @@ EnemyObj_Platform::EnemyObj_Platform(PlayerObj *target, EnemyDifficulty difficul
 	NonKillable = true;
 	LockFlip = true;
 	CollisionTypeTag(1);   // CollisionType_WALL
+	CollidesBottomFlag = CollidesLeftFlag = CollidesRightFlag = false;
 	StopAnimation();
 }
 
@@ -52,37 +53,16 @@ bool EnemyObj_Platform::PlatformsOpen() const
 	    && m_target->Stats()->hero.HasTrait(TraitType::PlatformsOpen);
 }
 
-void EnemyObj_Platform::UpdateFloor(float dt)
+void EnemyObj_Platform::UpdateFloor()
 {
-	/* The C# platform is a WALL box made of its parts (plate + button),
-	 * followed frame by frame by the animation, and the hero is grounded
-	 * on it folded or extended (EnemyObj_Platform.cs: CollisionType_WALL,
-	 * no separate floor object). The floor here follows the same box, so
-	 * jumping works standing on the folded mount too, and the plate
-	 * grows and shrinks with the folding animation. */
-	(void) dt;
-	if (NumChildren() < 2)
+	/* Only the picture of the unfolded plate has a terrain box: folded or
+	 * moving, the hero falls through (PlayerObj.cs line 1620, HasTerrainHitBox) */
+	m_floor->Open = HasTerrainHitBox();
+	if (!m_floor->Open)
 		return;
-	/* plate and button are parent-relative; TerrainBounds is absolute */
-	Rectangle plate = GetChildAt(0)->Bounds();
-	Rectangle button = GetChildAt(1)->Bounds();
-	Rectangle own = TerrainBounds();   /* the R-hitbox part (the mount column folded) */
-	own.X -= (int) X();
-	own.Y -= (int) Y();
-	int left = plate.X < button.X ? plate.X : button.X;
-	if (own.Width > 0 && own.X < left) left = own.X;
-	int right = (plate.X + plate.Width > button.X + button.Width)
-	    ? plate.X + plate.Width : button.X + button.Width;
-	if (own.Width > 0 && own.X + own.Width > right) right = own.X + own.Width;
-	int top = plate.Y < button.Y ? plate.Y : button.Y;
-	if (own.Height > 0 && own.Y < top) top = own.Y;
-	int bottom = (plate.Y + plate.Height > button.Y + button.Height)
-	    ? plate.Y + plate.Height : button.Y + button.Height;
-	if (own.Height > 0 && own.Y + own.Height > bottom) bottom = own.Y + own.Height;
-	Rectangle b((int) X() + left, (int) Y() + top, right - left, bottom - top);
-	Rectangle now = m_floor->TerrainBounds();
+	const Rectangle b = TerrainBounds(), now = m_floor->TerrainBounds();
 	if (now.X != b.X || now.Y != b.Y || now.Width != b.Width || now.Height != b.Height)
-		m_floor->Populate(b.X, b.Y, b.Width, b.Height, true, true, true, true);
+		m_floor->Populate(b.X, b.Y, b.Width, b.Height * 2, true, false, false, false);   // halves the height of a one-way
 }
 
 void EnemyObj_Platform::UpdateEnemy(GameTime *gameTime)
@@ -95,7 +75,7 @@ void EnemyObj_Platform::UpdateEnemy(GameTime *gameTime)
 			m_isExtended = true;
 			PlayAnimation("EndRetract", "EndRetract");
 		}
-		UpdateFloor(dt);
+		UpdateFloor();
 		return;
 	}
 	if (m_foldTimer > 0) m_foldTimer -= dt;
@@ -122,7 +102,7 @@ void EnemyObj_Platform::UpdateEnemy(GameTime *gameTime)
 			Audio::PlaySound("Platform_Activate_03", "Platform_Activate_04");
 		}
 	}
-	UpdateFloor(dt);
+	UpdateFloor();
 }
 
 void EnemyObj_Platform::HitEnemy(int damage, Vector2 collisionPt, bool isPlayer)

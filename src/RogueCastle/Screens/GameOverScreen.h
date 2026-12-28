@@ -44,6 +44,8 @@ namespace RogueCastle
 		};
 
 		~GameOverScreen() { Close(); }
+		// Any picture of the hero, with the parts and colours of the one in the castle
+		static void DressAs(DS2DEngine::ObjContainer *hero, const char *sprite, const HeroLook &look, const Lineage::Heir &heir);
 		// lastFrame: the castle frame at the moment of death (SCREEN_W*SCREEN_H)
 		// kills: EnemiesKilledInRun (type, difficulty), the DropStats parade
 		bool Open(const char *assetsDir, const std::vector<uint32_t> &lastFrame,

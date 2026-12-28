@@ -11,14 +11,16 @@
 namespace RogueCastle
 {
 
-/* The floor under the folding platform's parts: the C# platform is a
- * WALL box (CollisionType_WALL, all four sides) followed frame by frame,
- * so the plate blocks from below and from the sides too. */
+/* The unfolded plate as a floor for the level's ground list: solid from
+ * above only (EnemyObj_Platform.cs: CollidesBottom/Left/Right = false),
+ * and not there at all while the platform is folded */
 class PlatformFloor : public TerrainObj
 {
 public:
 	PlatformFloor() : TerrainObj(1, 1) {}
 	bool IsStatic() const override { return false; }
+	bool IsCollidable() const override { return Open; }
+	bool Open = false;
 };
 
 class EnemyObj_Platform : public EnemyObj
@@ -40,7 +42,7 @@ protected:
 private:
 	PlatformFloor *m_floor = new PlatformFloor();
 	bool m_isExtended = false;
-	void UpdateFloor(float dt);
+	void UpdateFloor();
 	bool m_blinkedWarning = false;
 	float m_retractCounter = 0;
 	float m_warningTimer = 0;

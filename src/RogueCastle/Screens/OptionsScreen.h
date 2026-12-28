@@ -36,7 +36,7 @@ namespace RogueCastle
 
 	private:
 		void DrawPixels(uint32_t *frame);
-		enum Entry { MUSIC, SFX, LANGUAGE, STEREO, BACK_TO_TITLE, QUIT, COUNT };
+		enum Entry { MUSIC, SFX, LANGUAGE, QUICKDROP, STEREO, TRAITOR, BACK_TO_TITLE, QUIT, COUNT };
 		std::string m_assetsDir;
 		int m_language = 0;   // in Text::Loc::LANGUAGES
 		double m_languageWait = 0;   // seconds until the chosen language comes
@@ -51,9 +51,11 @@ namespace RogueCastle
 		void DrawStereoSample();
 		bool m_inCastle = false;
 
-		bool Shown(int entry) const { return entry == STEREO ? GFX_DUAL_SCREEN : entry != BACK_TO_TITLE || m_inCastle; }
+		bool Shown(int entry) const;
+		const char *YesNo(int entry) const;
 		void Apply();
 		void ApplyLanguage();
+	public:
 		void SaveConfig() const;
 	};
 }

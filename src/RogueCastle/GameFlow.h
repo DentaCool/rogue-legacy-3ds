@@ -15,9 +15,11 @@
 #include "Screens/LineageScreen.h"
 #include "Screens/MapScreen.h"
 #include "Screens/GetItemScreen.h"
+#include "Screens/SkillUnlockScreen.h"
 #include "Screens/CreditsScreen.h"
 #include "Screens/DiaryEntryScreen.h"
 #include "Screens/PauseScreen.h"
+#include "Screens/ProfileCardScreen.h"
 #include "Screens/CheatScreen.h"
 #include "Screens/TitleScreen.h"
 #include "Screens/GameOverScreen.h"
@@ -86,7 +88,12 @@ namespace RogueCastle
 		bool m_creditsFromTitle = false;
 		CreditsScreen m_credits;
 		bool m_getItemOpen = false;   /* a chest reward on screen */
+		SkillUnlockScreen m_unlock;   /* the Traitor, after the medallion's last piece */
+		bool m_unlockTraitor = false;
 		PauseScreen m_pause;
+		ProfileCardScreen m_card;
+		GameOverScreen::HeroLook m_creditsLook;   /* the hero who beat the castle */
+		double m_hoursPlayed = 0;   /* HoursPlayedSinceLastSave */
 		CheatScreen m_cheats;     /* X in the pause */
 		bool m_cheatsOpen = false;
 		float m_front3D = 1;   /* gfx_3d_front, gliding */
@@ -113,6 +120,7 @@ namespace RogueCastle
 		std::string m_titlesLanguage;        /* the title pictures are in this one */
 		Text::Font m_font2;                  /* the second screen's texts */
 		std::vector<uint32_t> m_lastFrame;   /* the castle frame while dying */
+		std::string HeroName() const;
 		bool m_paused = false;    /* Start in the castle */
 		ProceduralLevelScreen *m_level = nullptr;
 		State m_state = State::Lineage;

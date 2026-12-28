@@ -44,6 +44,8 @@ namespace RogueCastle
 
 	private:
 		static const int PARTICLES = 10;
+		std::string Title(const char *name);
+		std::string m_assets;
 		GetItem::Reward m_reward;
 		Text::Font m_font;
 		DS2DEngine::Camera2D m_camera;   // the 1320x720 screen at zoom 0.5

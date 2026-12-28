@@ -4,20 +4,30 @@ I	RuneFoundText_Sprite_UK	0	0	198	450	192	225	96
 I	SpellFoundText_Sprite_UK	0	454	198	450	192	225	96
 I	ItemFoundText_Sprite_UK	0	0	394	450	192	225	96
 I	StatFoundText_Sprite_UK	0	454	394	450	192	225	96
-I	LineageTitleText_Sprite_UK	0	0	590	456	88	228	44
-I	TeleporterTitleText_Sprite_UK	0	460	590	476	88	238	44
-I	DiaryEntryTitleText_Sprite_UK	0	0	682	342	88	171	44
-I	ManorTitleText_Sprite_UK	0	346	682	430	88	215	44
-I	BlacksmithUI_NewIcon_Sprite_UK	0	780	682	44	16	22	8
-I	GamePausedTitleText_Sprite_UK	0	0	774	342	88	171	44
-I	OptionsScreenTitle_Sprite_UK	0	346	774	424	80	212	40
-I	CriticalText_Sprite_UK	0	774	774	150	46	75	23
+I	SmithyUnlockedText_Sprite_UK	0	0	590	450	180	225	90
+I	EnchantressUnlockedText_Sprite_UK	0	454	590	450	180	225	90
+I	ArchitectUnlockedText_Sprite_UK	0	0	774	450	180	225	90
+I	ClassUnlockedText_Sprite_UK	0	454	774	450	180	225	90
+I	ClassUpgradedText_Sprite_UK	0	0	958	450	180	225	90
+I	LineageTitleText_Sprite_UK	0	454	958	456	88	228	44
+I	TeleporterTitleText_Sprite_UK	0	0	1142	476	88	238	44
+I	DiaryEntryTitleText_Sprite_UK	0	480	1142	342	88	171	44
+I	ManorTitleText_Sprite_UK	0	0	1234	430	88	215	44
+I	BlacksmithUI_NewIcon_Sprite_UK	0	434	1234	44	16	22	8
+I	GamePausedTitleText_Sprite_UK	0	482	1234	342	88	171	44
+I	OptionsScreenTitle_Sprite_UK	0	0	1326	424	80	212	40
+I	CriticalText_Sprite_UK	0	428	1326	150	46	75	23
 A	DeathDefyText_Sprite_UK	1	0	1	
 A	BlueprintFoundText_Sprite_UK	1	0	1	
 A	RuneFoundText_Sprite_UK	1	0	1	
 A	SpellFoundText_Sprite_UK	1	0	1	
 A	ItemFoundText_Sprite_UK	1	0	1	
 A	StatFoundText_Sprite_UK	1	0	1	
+A	SmithyUnlockedText_Sprite_UK	1	0	1	
+A	EnchantressUnlockedText_Sprite_UK	1	0	1	
+A	ArchitectUnlockedText_Sprite_UK	1	0	1	
+A	ClassUnlockedText_Sprite_UK	1	0	1	
+A	ClassUpgradedText_Sprite_UK	1	0	1	
 A	LineageTitleText_Sprite_UK	1	0	1	
 A	TeleporterTitleText_Sprite_UK	1	0	1	
 A	DiaryEntryTitleText_Sprite_UK	1	0	1	

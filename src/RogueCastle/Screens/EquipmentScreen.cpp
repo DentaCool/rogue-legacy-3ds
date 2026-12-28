@@ -292,7 +292,7 @@ namespace RogueCastle
 		}
 		if (pressed & (GFX_DUAL_SCREEN ? (uint32_t) BTN_A : (uint32_t) (BTN_B | BTN_A))) Confirm();
 		const bool leave = (pressed & (GFX_DUAL_SCREEN ? (uint32_t) (BTN_START | BTN_B) : (uint32_t) BTN_START)) != 0;
-		if (leave) Audio::PlaySound("ShopMenuCancel");
+		if (leave) Audio::PlaySound("ShopMenuClose");
 		return leave;
 	}
 

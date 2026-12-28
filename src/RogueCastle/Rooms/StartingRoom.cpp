@@ -174,6 +174,7 @@ namespace RogueCastle
 		// StartingRoomObj.OnEnter: Position = (0, 720 - 60 - (Bounds.Bottom - Y)),
 		// half a second of walking, controls locked for a whole one
 		PlayerObj *player = level->Player();
+		player->StopMoving();   // he may have left for the manor in the middle of a dash
 		player->X(0);
 		player->Y(FLOOR - (player->Bounds().Bottom() - player->Y()));
 		player->Flip(SpriteEffects::None);

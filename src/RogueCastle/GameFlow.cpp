@@ -13,8 +13,10 @@
 #include "Game.h"
 #include "EVs/GameEV.h"
 #include "Types/TraitType.h"
+#include "Types/SkillUnlockType.h"
 #include "Types/ChestConditionType.h"
 #include "GameObjects/ChestObj.h"
+#include "GameObjects/ItemDropObj.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -36,7 +38,7 @@ namespace RogueCastle
 		std::string names = m_assets + "/HeroNames.txt", female = m_assets + "/HeroineNames.txt";
 		m_generator.LoadNames(names.c_str(), female.c_str());
 		bool ok = m_lineage.LoadContent(assetsDir) && m_manor.LoadContent(assetsDir) && m_hud.LoadContent(assetsDir)
-			&& m_map.LoadContent(assetsDir) && m_pause.LoadContent(assetsDir) && m_cheats.LoadContent(assetsDir) && m_getItem.LoadContent(assetsDir) && m_bossRoom.LoadContent(assetsDir) && m_credits.LoadContent(assetsDir) && m_journal.LoadContent(assetsDir)
+			&& m_map.LoadContent(assetsDir) && m_pause.LoadContent(assetsDir) && m_card.LoadContent(assetsDir) && m_cheats.LoadContent(assetsDir) && m_getItem.LoadContent(assetsDir) && m_unlock.LoadContent(assetsDir) && m_bossRoom.LoadContent(assetsDir) && m_credits.LoadContent(assetsDir) && m_journal.LoadContent(assetsDir)
 			&& m_court.LoadContent(assetsDir) && m_dialogue.LoadContent(assetsDir) && m_smith.LoadContent(assetsDir) && m_enchant.LoadContent(assetsDir)
 			&& m_ending.LoadContent(assetsDir);
 		Save::Read(m_save, savePath);
@@ -107,8 +109,22 @@ namespace RogueCastle
 		}
 	}
 
+	// Game.NameHelper: "Sir Lee II"
+	std::string GameFlow::HeroName() const
+	{
+		return Text::Loc::Format(m_save.hero.isFemale ? "LOC_ID_LINEAGE_OBJ_14_NEW" : "LOC_ID_LINEAGE_OBJ_12_NEW", Text::Loc::Own(m_save.hero.name), m_save.hero.romanNumeral);
+	}
+
 	void GameFlow::Save(bool vitals)
 	{
+		m_save.TotalHoursPlayed += (float) m_hoursPlayed;
+		m_hoursPlayed = 0;
+		// LastBossChallengeRoom.SaveCompletionData: the options offer the Traitor from now on, in every game
+		if (m_save.ChallengeLastBossBeaten && Game::GameConfig.UnlockTraitor <= 0)
+		{
+			Game::GameConfig.UnlockTraitor = 1;
+			m_options.SaveConfig();
+		}
 		/* The hero's vitals persist between runs (PlayerStats); not once
 		 * the hero is gone (AddFamilyNode reset them for the next heir) */
 		/* Never the rematch's preset hero: the real one, as he went in */
@@ -336,6 +352,7 @@ namespace RogueCastle
 		m_save.LockCastle = false;
 		m_save.HasArchitectFee = false;
 		Save(false);
+		if (m_level != nullptr && m_level->Player() != nullptr) m_creditsLook = LookOf(m_level->Player());
 		delete m_level;
 		m_level = nullptr;
 		/* LoadingScreen(ScreenType.Ending): the enemy gallery walks
@@ -564,6 +581,7 @@ namespace RogueCastle
 #endif
 		uint32_t pressed = buttons & ~m_previous;
 		m_previous = buttons;
+		if (m_state != State::Title) m_hoursPlayed += dt / 3600;
 		if (rl_trace() && (pressed & BTN_A)) fprintf(stderr, "flow: A pressed (state %d, dialogue %d, getitem %d, paused %d)\n", (int) m_state, (int) m_dialogue.IsOpen(), (int) m_getItemOpen, (int) m_paused);
 		UpdateMusic();
 		if (m_level == nullptr) ProceduralLevelScreen::Preload(m_assets.c_str());
@@ -619,7 +637,7 @@ namespace RogueCastle
 			{
 				// The credits icon (TitleScreen: MENU_CREDITS)
 				m_title.Close();
-				m_credits.Open((int) m_save.familyTree.size(), true);
+				m_credits.Open(m_save, GameOverScreen::HeroLook(), false);
 				m_creditsFromTitle = true;
 				m_state = State::Credits;
 				break;
@@ -634,6 +652,17 @@ namespace RogueCastle
 			if (m_shop == nullptr || m_shop->Update(buttons, pressed, dt))
 			{
 				Save();
+				/* The hero already in the courtyard wears what was just chosen
+				 * (the original reads the runes at each use) */
+				if (PlayerObj *p = m_level != nullptr ? m_level->Player() : nullptr)
+				{
+					p->SetPlayerStats(&m_save);
+					if (m_shop == &m_smith)   // BlacksmithScreen.OnExit
+					{
+						p->CurrentHealth = p->MaxHealth();
+						p->CurrentMana = p->MaxMana();
+					}
+				}
 				m_state = State::Castle;
 			}
 			break;
@@ -644,7 +673,7 @@ namespace RogueCastle
 				pressed |= BTN_A;
 			if (m_ending.Update(pressed, dt))
 			{
-				m_credits.Open((int) m_save.familyTree.size());
+				m_credits.Open(m_save, m_creditsLook, true);
 				m_state = State::Credits;
 			}
 			break;
@@ -802,6 +831,16 @@ namespace RogueCastle
 			if (m_getItemOpen)
 			{
 				m_getItemOpen = m_getItem.Update(pressed, dt);
+				if (!m_getItemOpen && m_unlockTraitor)   // GetItemScreen.ExitScreenTransition
+				{
+					m_unlockTraitor = false;
+					m_unlock.Open(SkillUnlockType::Traitor);
+				}
+				break;
+			}
+			if (m_unlock.IsOpen())
+			{
+				m_unlock.Update(pressed, dt);
 				break;
 			}
 			GetItem::Reward reward;
@@ -810,11 +849,22 @@ namespace RogueCastle
 				const Vector2 cam = m_level->Camera()->Position();
 				m_getItem.Open(reward, cam.X, cam.Y, m_save.TimesCastleBeaten);
 				m_getItemOpen = true;
+				m_unlockTraitor = reward.type == GetItem::FountainPiece && reward.x == ItemDropType::FountainPiece5;
 				Save();
+				break;
+			}
+			if (m_card.IsOpen())
+			{
+				m_card.Update(pressed, dt);
 				break;
 			}
 			if (m_paused)
 			{
+				if ((pressed & BTN_Y) && !m_cheatsOpen && m_level->Player() != nullptr)
+				{
+					m_card.Open(m_level->Player(), m_save, LookOf(m_level->Player()), HeroName());
+					break;
+				}
 				if ((pressed & BTN_SELECT) && !m_cheatsOpen)
 				{
 					m_options.Open(true);
@@ -863,6 +913,10 @@ namespace RogueCastle
 				Audio::PlaySound("Map_On");
 				break;
 			}
+			/* Under the courtyard's floor there is nothing: back in */
+			if (player != nullptr && !m_level->RoomList().empty() && m_level->CurrentRoom() == m_level->RoomList()[0]
+			    && player->Y() > m_level->RoomList()[0]->Bounds().Bottom() + 200)
+				m_court.Enter(m_level);
 			if (player != nullptr && InCourtyard())
 			{
 				/* The courtyard is a safe place: unlimited mana (the
@@ -1181,7 +1235,7 @@ namespace RogueCastle
 	void GameFlow::DrawState(uint32_t *frame, double drawElapsed)
 	{
 		if (m_state != State::Castle) perf_label("menu");
-		const bool covered = m_optionsOpen || m_paused || m_mapOpen || m_getItemOpen || m_cheatsOpen || m_dialogue.IsOpen() || m_journal.IsOpen();
+		const bool covered = m_optionsOpen || m_paused || m_mapOpen || m_getItemOpen || m_unlock.IsOpen() || m_cheatsOpen || m_dialogue.IsOpen() || m_journal.IsOpen();
 		m_front3D += (float) (covered ? -drawElapsed : drawElapsed) * 5;
 		m_front3D = m_front3D < 0 ? 0 : m_front3D > 1 ? 1 : m_front3D;
 		gfx_3d_front(m_front3D);
@@ -1278,8 +1332,7 @@ namespace RogueCastle
 				v.spellCost = (int) (SpellEV::GetManaCost(m_save.hero.spell)
 					* (1 - m_save.skills.ModifierAmount(Skills::SkillType::Mana_Cost_Down)));
 			}
-			v.heroName = Text::Loc::Format(m_save.hero.isFemale ? "LOC_ID_LINEAGE_OBJ_14_NEW" : "LOC_ID_LINEAGE_OBJ_12_NEW",
-				Text::Loc::Own(m_save.hero.name), m_save.hero.romanNumeral);
+			v.heroName = HeroName();
 			if (!GFX_DUAL_SCREEN) m_hud.Draw(frame, v);
 			if (m_level->Player() != nullptr)
 				m_map.Visit(m_level->Castle(), m_level->Player()->X(), m_level->Player()->Y());
@@ -1342,11 +1395,13 @@ namespace RogueCastle
 			if (m_journal.IsOpen()) m_journal.Draw(frame);
 			if (m_dialogue.IsOpen()) m_dialogue.Draw(frame);
 			if (m_getItemOpen) m_getItem.Draw(frame);
+			m_unlock.Draw(frame);
 			if (m_mapOpen) m_map.Draw(frame, m_level->Castle(), m_save.hero.HasTrait(TraitType::Alzheimers));
 			else if (m_paused && m_cheatsOpen) m_cheats.Draw(frame, m_save);
 			else if (m_paused)
 				m_pause.Draw(frame, m_level->Camera(), m_level->Player(), m_level->CurrentRoom(), v.heroName,
 					Text::Loc::Get(LocIDs::ClassType_ToStringID(m_save.hero.classType, m_save.hero.isFemale)));
+			m_card.Draw(frame);
 			m_level->Camera()->Position(exactCamera);
 			break;
 		}

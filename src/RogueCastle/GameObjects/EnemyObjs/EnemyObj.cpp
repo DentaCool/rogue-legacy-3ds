@@ -331,6 +331,9 @@ void EnemyObj::HitSound()
 	case EnemyType::Horse: Sound({ "Enemy_Horse_Hit_01", "Enemy_Horse_Hit_02", "Enemy_Horse_Hit_03" }); break;
 	case EnemyType::Wolf: Sound({ "Wolf_Hit_01", "Wolf_Hit_02", "Wolf_Hit_03" }); break;
 	case EnemyType::Zombie: Sound({ "Zombie_Hit" }); break;
+	case EnemyType::Fairy:
+	case EnemyType::Skeleton:
+	case EnemyType::SkeletonArcher: Sound({ "SkeletonAttack1" }); break;
 	case EnemyType::LastBoss:
 		if (SpriteName().compare(0, 6, "Player") == 0)   /* the first form */
 			Sound({ "FinalBoss_St1_Dmg_01", "FinalBoss_St1_Dmg_02", "FinalBoss_St1_Dmg_03", "FinalBoss_St1_Dmg_04" });

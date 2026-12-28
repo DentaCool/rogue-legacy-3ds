@@ -176,6 +176,14 @@ namespace RogueCastle
 			}
 			else if (c == "equip") { m_save.equipment.equipped[atoi(w[2].c_str())] = (int8_t) atoi(w[3].c_str()); player->SetPlayerStats(&m_save); }
 			else if (c == "rune") m_save.equipment.equippedRune[atoi(w[2].c_str())] = (int8_t) atoi(w[3].c_str());
+			else if (c == "credits")   // credits <seconds already gone>, "credits title" the title screen's
+			{
+				const bool title = text(2) == "title";
+				m_creditsFromTitle = title;
+				m_credits.Open(m_save, player != nullptr ? LookOf(player) : GameOverScreen::HeroLook(), !title);
+				if (!title && w.size() > 2) m_credits.Skip(atof(w[2].c_str()));
+				m_state = State::Credits;
+			}
 			else if (c == "screen")
 			{
 				const std::string s = text(2);
@@ -183,7 +191,6 @@ namespace RogueCastle
 				else if (s == "manor") { m_state = State::Manor; m_manor.Open(m_save); }
 				else if (s == "lineage") { m_state = State::Lineage; m_lineage.Open(m_save, m_generator); }
 				else if (s == "smith" || s == "enchant") { m_shop = s == "smith" ? &m_smith : &m_enchant; m_shop->Open(m_save, MaxWeight()); m_state = State::Shop; }
-				else if (s == "credits") { m_credits.Open((int) m_save.familyTree.size()); m_state = State::Credits; }
 				else if (s == "ending") { m_ending.Open(m_assets.c_str(), m_save); m_state = State::Ending; }
 				else if (s == "castle") m_state = State::Castle;
 				else printf("SCRIPT unknown screen %s\n", s.c_str());
@@ -299,6 +306,21 @@ namespace RogueCastle
 				for (EnemyObj *e : m_level->CurrentRoom()->EnemyList())
 					if (e != nullptr && !e->IsKilled) e->Kill(false);
 				m_level->DestroyAllProjectiles();
+			}
+			else if (c == "beaten") { OnCastleBeaten(); return; }   // the last boss is dead
+			else if (c == "oneway")   // onto the first platform open from below
+			{
+				for (RoomObj *r : m_level->RoomList())
+				{
+					const TerrainObj *found = nullptr;
+					for (const TerrainObj *t : r->TerrainObjList())
+						if (t->CollidesTop() && !t->CollidesBottom()) { found = t; break; }
+					if (found == nullptr || r->Name() == "Start") continue;
+					printf("ONEWAY %s at %d %d size %d %d\n", r->Name().c_str(), found->TerrainBounds().X - (int) r->X(), found->TerrainBounds().Y - (int) r->Y(), found->TerrainBounds().Width, found->TerrainBounds().Height);
+					player->X(found->TerrainBounds().X + found->TerrainBounds().Width / 2.0f);
+					player->Y((float) found->TerrainBounds().Top() - 60);
+					break;
+				}
 			}
 			else if (c == "dump")
 			{

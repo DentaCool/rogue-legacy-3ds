@@ -898,11 +898,12 @@ void PlayerObj::UpdatePlayerCollision()
 
 		}
 		/* Code for dropping through ground (PlayerObj.cs line 1812):
-		 * Down + Jump on a platform open underneath */
+		 * Down + Jump on a platform open underneath, or Down alone with the quick drop */
 		m_onOneWay = onOneWay;
 		bool down = Game::GlobalInput.Pressed(PLAYER_DOWN1) || Game::GlobalInput.Pressed(PLAYER_DOWN2);
 		bool jumpJustPressed = Game::GlobalInput.JustPressed(PLAYER_JUMP1) || Game::GlobalInput.JustPressed(PLAYER_JUMP2);
-		if (down && jumpJustPressed && onOneWay && !ControlsLocked && State != STATE_TANOOKI
+		bool quickDrop = Game::GameConfig.QuickDrop && (Game::GlobalInput.JustPressed(PLAYER_DOWN1) || Game::GlobalInput.JustPressed(PLAYER_DOWN2));
+		if (((down && jumpJustPressed) || quickDrop) && onOneWay && !ControlsLocked && State != STATE_TANOOKI
 		    && State != STATE_BLOCKING && State != STATE_DASHING && m_dropThroughGroundTimer <= 0)
 		{
 			AccelerationY(0);
@@ -2003,6 +2004,21 @@ void PlayerObj::StopFlying(int state)
 	State = state;
 	DisableGravityFlag = false;
 	m_isFlying = false;
+}
+
+void PlayerObj::StopMoving()
+{
+	m_dashCounter = 0;
+	UnlockControls();
+	AccelerationYFlag = true;
+	StopFlying(State == STATE_TANOOKI ? STATE_TANOOKI : STATE_IDLE);
+	IsAirAttacking = false;
+	m_activeLS = LS_NONE;
+	m_lsStep = 0;
+	AnimationDelay(1 / 10.0f);
+	AccelerationX(0);
+	AccelerationY(0);
+	CurrentSpeed(0);
 }
 
 void PlayerObj::ToggleDragonFlight()

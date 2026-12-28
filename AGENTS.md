@@ -375,8 +375,11 @@ the map/minimap and the options; the game code below is yours.
   RL_SCRIPT also keeps rand() unseeded: scripted runs repeat exactly.
 - PlayerObj::WearPieces / DrawFace dress every picture of the hero (castle,
   death screen, heir choice). gfx_effect_ripple is the barbarian's shout.
-- Known gaps: credits pictures, pause card, manor counters, quick drop,
-  the Traitor unlock screen, a few menu and cutscene sounds.
+- Known gaps: the screens the port does not have, with their sounds: the last
+  diary's flashback (DiaryFlashbackScreen), the loading gate, the Cellar Door Games
+  splash, the key settings menu.
+- Script commands for these screens: `credits <seconds gone>` (or `credits title`),
+  `oneway` (onto a platform open from below), `getitem 7 19` (the Traitor unlock).
 - `web/`: the browser converter (GitHub Pages), a JavaScript twin of
   tools/make_assets.sh + copy_assets_3ds.sh. After changing one of them, change
   the other and compare: `node tools/test_web_converter.mjs "<game>/Content"

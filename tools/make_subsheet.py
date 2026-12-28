@@ -44,12 +44,14 @@ SHEETS = {'uiExtraSpritesheet': {
     'mapSpritesheetBig': ['HPBarLeft_Sprite', 'HPBarMid_Sprite', 'HPBarRight_Sprite', 'HPBar_Sprite',
                           'MPBarLeft_Sprite', 'MPBarMid_Sprite', 'MPBarRight_Sprite', 'MPBar_Sprite',
                           'PlayerHUDLvlText_Sprite', 'PlayerUICoin_Sprite'],
+}, 'cardSpritesheet': {   # ProfileCardScreen: the hero's picture
+    '@CardCastleBG_Sprite': ['CardCastleBG_Sprite', 'CardGardenBG_Sprite', 'CardDungeonBG_Sprite', 'CardTowerBG_Sprite'],
 }, 'courtSpritesheet': {   # the courtyard's mountains, off the title screen's sheet (+ _Full)
     'titleScreen3Spritesheet': ['StartRoomMountains_Sprite'],
 }}
 CORPSE = 'EnemyFairyGhostBoss%s'   # the garden boss stays in its room, grey (FairyBossRoom.Draw)
 FULL = {'hudSpritesheet', 'courtSpritesheet'}   # their sprites get other names
-WIDTHS = {'hudSpritesheet': 512, 'titlesSpritesheet': 1024, 'courtSpritesheet': 1024}
+WIDTHS = {'hudSpritesheet': 512, 'titlesSpritesheet': 1024, 'courtSpritesheet': 1024, 'cardSpritesheet': 1024}
 CHARACTERS = ['DialogBox_Character', 'GameOverStatPlate_Character', 'SkillUnlockPlate_Character']
 WIDTH = 2048   # halved in memory: at most 1024 for the 3DS
 

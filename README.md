@@ -86,7 +86,7 @@ new zip from the converter. For the Homebrew Launcher, copy the `3ds` folder of 
 | L | Class power |
 | ZL / ZR | Dash left / right, with the rune |
 | Select | Map |
-| Start | Pause (then X: cheats, Select: options) |
+| Start | Pause (then X: cheats, Y: hero card, Select: options) |
 | Touch screen | Zoom in and out |
 
 ## State of the port
@@ -95,9 +95,8 @@ The game can be played from the first heir to New Game+: the castle and its four
 areas, enemies, bosses and rematches, the manor, equipment and runes, classes,
 traits and special rooms.
 
-Still missing or different: the pictures in the credits, the profile card in the
-pause menu, the counters on the manor's skills, the quick drop option, the screen
-that unlocks the last class, and a few menu and cutscene sounds.
+Still missing or different: the flashback after the last diary entry, the gate
+of the loading screen, the studio's splash screen and the menu that remaps the keys.
 
 **Something broke?** Open an [issue](../../issues) and attach
 `3ds/rogue-legacy/log.txt`; it often says why. Never attach the `assets` folder.

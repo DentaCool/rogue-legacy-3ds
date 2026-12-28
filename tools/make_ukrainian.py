@@ -220,6 +220,10 @@ def titles(fonts):
         ("SpellFoundText_Sprite_UK", found("ЗАКЛЯТТЯ", [(0, "ffe6ff"), (1, "c48ccc")], [(0, "5a3c78"), (.5, "8c5a9c"), (.62, "b46ab4"), (1, "c878c4")], "26042e", "c88cc8")),
         ("ItemFoundText_Sprite_UK", found("ПРЕДМЕТ", [(0, "fff6c8"), (1, "c8a050")], [(0, "7a4a14"), (.5, "a87828"), (.62, "ccaa3c"), (1, "dcc050")], "301404", "ffc88c")),
         ("StatFoundText_Sprite_UK", found("БОНУС", [(0, "f0fff8"), (1, "8cb4a4")], [(0, "2c5a50"), (.5, "4c8c74"), (.62, "5cbc84"), (1, "70d094")], "04201c", "14dcc8")),
+        # SkillUnlockScreen: what the manor opens
+        *((f"{name}Text_Sprite_UK", two_lines(fonts, (450, 180), top, bottom, [(0, "ffe45a"), (1, "e8a01e")], [(0, "fff27a"), (.4, "ffc62e"), (.55, "c8641a"), (1, "8c3a10")], "1c0c04", "ffb428"))
+          for name, top, bottom in (("SmithyUnlocked", "КУЗНЮ", "ВІДКРИТО"), ("EnchantressUnlocked", "ЧАРІВНИЦЮ", "ВІДКРИТО"),
+              ("ArchitectUnlocked", "АРХІТЕКТОРА", "ВІДКРИТО"), ("ClassUnlocked", "КЛАС", "ВІДКРИТО"), ("ClassUpgraded", "КЛАС", "ПОКРАЩЕНО"))),
         ("LineageTitleText_Sprite_UK", plaque(fonts, (456, 88), "ОБЕРІТЬ СПАДКОЄМЦЯ")),
         ("TeleporterTitleText_Sprite_UK", plaque(fonts, (476, 88), "ОБЕРІТЬ ТЕЛЕПОРТ")),
         ("DiaryEntryTitleText_Sprite_UK", plaque(fonts, (342, 88), "ЗАПИС У ЩОДЕННИКУ")),

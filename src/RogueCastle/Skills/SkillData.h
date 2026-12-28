@@ -95,6 +95,7 @@ namespace Skills
         const char *name;        // English name (NameLocID for the translations)
         const char *nameLocID;
         const char *descLocID;
+        const char *inputLocID;  // the button of the unlocked power, "" when there is none
         const char *iconName;    // ...Locked_Sprite; "Locked" -> "" / "Max" by level
         const char *unit;        // UnitOfMeasurement
         float perLevelModifier;  // ModifierAmount = CurrentLevel * PerLevelModifier
@@ -107,38 +108,38 @@ namespace Skills
     // Skills from Health_Up to SuperSecret (SkillSystem.Initialize: 2 .. DIVIDER-1)
     inline const SkillInfo SKILLS[] =
     {
-        { SkillType::Health_Up, "Health Up", "LOC_ID_SKILL_NAME_1", "LOC_ID_SKILL_DESC_1", "Icon_Health_UpLocked_Sprite", " hp", 10.0f, 50, 40, 75, true },
-        { SkillType::Invuln_Time_Up, "Invuln Time Up", "LOC_ID_SKILL_NAME_2", "LOC_ID_SKILL_DESC_2", "Icon_InvulnTimeUpLocked_Sprite", " sec", 0.1f, 750, 1700, 5, true },
-        { SkillType::Death_Dodge, "Death Defy", "LOC_ID_SKILL_NAME_3", "LOC_ID_SKILL_DESC_3", "Icon_DeathDefyLocked_Sprite", "%", 0.015f, 750, 1500, 10, false },
-        { SkillType::Attack_Up, "Attack Up", "LOC_ID_SKILL_NAME_4", "LOC_ID_SKILL_DESC_4", "Icon_SwordLocked_Sprite", " str", 2.0f, 100, 85, 75, true },
-        { SkillType::Down_Strike_Up, "Down Strike Up", "LOC_ID_SKILL_NAME_5", "LOC_ID_SKILL_DESC_5", "Icon_Attack_UpLocked_Sprite", "%", 0.05f, 750, 1500, 5, false },
-        { SkillType::Crit_Chance_Up, "Crit Chance Up", "LOC_ID_SKILL_NAME_6", "LOC_ID_SKILL_DESC_6", "Icon_Crit_Chance_UpLocked_Sprite", "%", 0.02f, 150, 125, 25, false },
-        { SkillType::Crit_Damage_Up, "Crit Damage Up", "LOC_ID_SKILL_NAME_7", "LOC_ID_SKILL_DESC_7", "Icon_Crit_Damage_UpLocked_Sprite", "%", 0.05f, 150, 125, 25, false },
-        { SkillType::Magic_Damage_Up, "Magic Damage Up", "LOC_ID_SKILL_NAME_8", "LOC_ID_SKILL_DESC_8", "Icon_MagicDmgUpLocked_Sprite", " int", 2.0f, 100, 85, 75, false },
-        { SkillType::Mana_Up, "Mana Up", "LOC_ID_SKILL_NAME_9", "LOC_ID_SKILL_DESC_9", "Icon_ManaUpLocked_Sprite", " mp", 10.0f, 50, 40, 75, true },
-        { SkillType::Mana_Cost_Down, "Mana Cost Down", "LOC_ID_SKILL_NAME_23", "LOC_ID_SKILL_DESC_23", "Icon_ManaCostDownLocked_Sprite", "%", 0.05f, 750, 1700, 5, false },
-        { SkillType::Smithy, "Smithy", "LOC_ID_SKILL_NAME_10", "LOC_ID_SKILL_DESC_10", "Icon_SmithyLocked_Sprite", "0", 1.0f, 50, 0, 1, false },
-        { SkillType::Enchanter, "Enchantress", "LOC_ID_SKILL_NAME_11", "LOC_ID_SKILL_DESC_11", "Icon_EnchanterLocked_Sprite", "0", 1.0f, 50, 0, 1, false },
-        { SkillType::Architect, "Architect", "LOC_ID_SKILL_NAME_12", "LOC_ID_SKILL_DESC_12", "Icon_ArchitectLocked_Sprite", "0", 1.0f, 50, 0, 1, false },
-        { SkillType::Equip_Up, "Equip Up", "LOC_ID_SKILL_NAME_13", "LOC_ID_SKILL_DESC_13", "Icon_Equip_UpLocked_Sprite", " weight", 10.0f, 50, 40, 50, true },
-        { SkillType::Armor_Up, "Armor Up", "LOC_ID_SKILL_NAME_14", "LOC_ID_SKILL_DESC_14", "Icon_ShieldLocked_Sprite", " armor", 4.0f, 125, 105, 50, true },
-        { SkillType::Gold_Gain_Up, "Gold Gain Up", "LOC_ID_SKILL_NAME_15", "LOC_ID_SKILL_DESC_15", "Icon_Gold_Gain_UpLocked_Sprite", "%", 0.1f, 1000, 2150, 5, false },
-        { SkillType::Prices_Down, "Haggle", "LOC_ID_SKILL_NAME_16", "LOC_ID_SKILL_DESC_16", "Icon_HaggleLocked_Sprite", "%", 0.1f, 500, 1000, 5, false },
-        { SkillType::Potion_Up, "Potion Up", "LOC_ID_SKILL_NAME_17", "LOC_ID_SKILL_DESC_17", "Icon_PotionUpLocked_Sprite", "% hp/mp", 0.01f, 750, 1750, 5, false },
-        { SkillType::Randomize_Children, "Randomize Children", "LOC_ID_SKILL_NAME_18", "LOC_ID_SKILL_DESC_18", "Icon_RandomizeChildrenLocked_Sprite", "%", 1.0f, 5000, 5000, 1, false },
-        { SkillType::Lich_Unlock, "Unlock Lich", "LOC_ID_SKILL_NAME_19", "LOC_ID_SKILL_DESC_19", "Icon_LichUnlockLocked_Sprite", " hp", 1.0f, 850, 0, 1, true },
-        { SkillType::Banker_Unlock, "Unlock Miner", "LOC_ID_SKILL_NAME_20", "LOC_ID_SKILL_DESC_20", "Icon_SpelunkerUnlockLocked_Sprite", " hp", 1.0f, 400, 0, 1, true },
-        { SkillType::Spellsword_Unlock, "Unlock Spell Thief", "LOC_ID_SKILL_NAME_21", "LOC_ID_SKILL_DESC_21", "Icon_SpellswordUnlockLocked_Sprite", " hp", 1.0f, 850, 0, 1, true },
-        { SkillType::Ninja_Unlock, "Unlock Shinobi", "LOC_ID_SKILL_NAME_22", "LOC_ID_SKILL_DESC_22", "Icon_NinjaUnlockLocked_Sprite", " hp", 1.0f, 400, 0, 1, true },
-        { SkillType::Knight_Up, "Upgrade Knight", "LOC_ID_SKILL_NAME_24", "LOC_ID_SKILL_DESC_24", "Icon_KnightUpLocked_Sprite", " hp", 1.0f, 50, 0, 1, true },
-        { SkillType::Mage_Up, "Upgrade Mage", "LOC_ID_SKILL_NAME_25", "LOC_ID_SKILL_DESC_25", "Icon_WizardUpLocked_Sprite", " hp", 1.0f, 300, 0, 1, true },
-        { SkillType::Assassin_Up, "Upgrade Knave", "LOC_ID_SKILL_NAME_26", "LOC_ID_SKILL_DESC_26", "Icon_AssassinUpLocked_Sprite", " hp", 1.0f, 300, 0, 1, true },
-        { SkillType::Banker_Up, "Upgrade Miner", "LOC_ID_SKILL_NAME_27", "LOC_ID_SKILL_DESC_27", "Icon_SpelunkerUpLocked_Sprite", " hp", 1.0f, 1750, 0, 1, true },
-        { SkillType::Barbarian_Up, "Upgrade Barbarian", "LOC_ID_SKILL_NAME_28", "LOC_ID_SKILL_DESC_28", "Icon_BarbarianUpLocked_Sprite", " hp", 1.0f, 300, 0, 1, true },
-        { SkillType::Lich_Up, "Upgrade Lich", "LOC_ID_SKILL_NAME_29", "LOC_ID_SKILL_DESC_29", "Icon_LichUpLocked_Sprite", " hp", 1.0f, 1500, 0, 1, true },
-        { SkillType::Ninja_Up, "Upgrade Shinobi", "LOC_ID_SKILL_NAME_30", "LOC_ID_SKILL_DESC_30", "Icon_NinjaUpLocked_Sprite", " hp", 1.0f, 750, 0, 1, true },
-        { SkillType::SpellSword_Up, "Upgrade Spell Thief", "LOC_ID_SKILL_NAME_31", "LOC_ID_SKILL_DESC_31", "Icon_SpellswordUpLocked_Sprite", " hp", 1.0f, 1500, 0, 1, true },
-        { SkillType::SuperSecret, "Beastiality", "LOC_ID_SKILL_NAME_32", "LOC_ID_SKILL_DESC_32", "Icon_Display_Boss_RoomsLocked_Sprite", "hp", 10.0f, 5000, 30, 1, true },
+        { SkillType::Health_Up, "Health Up", "LOC_ID_SKILL_NAME_1", "LOC_ID_SKILL_DESC_1", "", "Icon_Health_UpLocked_Sprite", " hp", 10.0f, 50, 40, 75, true },
+        { SkillType::Invuln_Time_Up, "Invuln Time Up", "LOC_ID_SKILL_NAME_2", "LOC_ID_SKILL_DESC_2", "", "Icon_InvulnTimeUpLocked_Sprite", " sec", 0.1f, 750, 1700, 5, true },
+        { SkillType::Death_Dodge, "Death Defy", "LOC_ID_SKILL_NAME_3", "LOC_ID_SKILL_DESC_3", "", "Icon_DeathDefyLocked_Sprite", "%", 0.015f, 750, 1500, 10, true },
+        { SkillType::Attack_Up, "Attack Up", "LOC_ID_SKILL_NAME_4", "LOC_ID_SKILL_DESC_4", "", "Icon_SwordLocked_Sprite", " str", 2.0f, 100, 85, 75, true },
+        { SkillType::Down_Strike_Up, "Down Strike Up", "LOC_ID_SKILL_NAME_5", "LOC_ID_SKILL_DESC_5", "", "Icon_Attack_UpLocked_Sprite", "%", 0.05f, 750, 1500, 5, true },
+        { SkillType::Crit_Chance_Up, "Crit Chance Up", "LOC_ID_SKILL_NAME_6", "LOC_ID_SKILL_DESC_6", "", "Icon_Crit_Chance_UpLocked_Sprite", "%", 0.02f, 150, 125, 25, true },
+        { SkillType::Crit_Damage_Up, "Crit Damage Up", "LOC_ID_SKILL_NAME_7", "LOC_ID_SKILL_DESC_7", "", "Icon_Crit_Damage_UpLocked_Sprite", "%", 0.05f, 150, 125, 25, true },
+        { SkillType::Magic_Damage_Up, "Magic Damage Up", "LOC_ID_SKILL_NAME_8", "LOC_ID_SKILL_DESC_8", "", "Icon_MagicDmgUpLocked_Sprite", " int", 2.0f, 100, 85, 75, true },
+        { SkillType::Mana_Up, "Mana Up", "LOC_ID_SKILL_NAME_9", "LOC_ID_SKILL_DESC_9", "", "Icon_ManaUpLocked_Sprite", " mp", 10.0f, 50, 40, 75, true },
+        { SkillType::Mana_Cost_Down, "Mana Cost Down", "LOC_ID_SKILL_NAME_23", "LOC_ID_SKILL_DESC_23", "", "Icon_ManaCostDownLocked_Sprite", "%", 0.05f, 750, 1700, 5, true },
+        { SkillType::Smithy, "Smithy", "LOC_ID_SKILL_NAME_10", "LOC_ID_SKILL_DESC_10", "", "Icon_SmithyLocked_Sprite", "0", 1.0f, 50, 0, 1, false },
+        { SkillType::Enchanter, "Enchantress", "LOC_ID_SKILL_NAME_11", "LOC_ID_SKILL_DESC_11", "", "Icon_EnchanterLocked_Sprite", "0", 1.0f, 50, 0, 1, false },
+        { SkillType::Architect, "Architect", "LOC_ID_SKILL_NAME_12", "LOC_ID_SKILL_DESC_12", "", "Icon_ArchitectLocked_Sprite", "0", 1.0f, 50, 0, 1, false },
+        { SkillType::Equip_Up, "Equip Up", "LOC_ID_SKILL_NAME_13", "LOC_ID_SKILL_DESC_13", "", "Icon_Equip_UpLocked_Sprite", " weight", 10.0f, 50, 40, 50, true },
+        { SkillType::Armor_Up, "Armor Up", "LOC_ID_SKILL_NAME_14", "LOC_ID_SKILL_DESC_14", "", "Icon_ShieldLocked_Sprite", " armor", 4.0f, 125, 105, 50, true },
+        { SkillType::Gold_Gain_Up, "Gold Gain Up", "LOC_ID_SKILL_NAME_15", "LOC_ID_SKILL_DESC_15", "", "Icon_Gold_Gain_UpLocked_Sprite", "%", 0.1f, 1000, 2150, 5, true },
+        { SkillType::Prices_Down, "Haggle", "LOC_ID_SKILL_NAME_16", "LOC_ID_SKILL_DESC_16", "", "Icon_HaggleLocked_Sprite", "%", 0.1f, 500, 1000, 5, true },
+        { SkillType::Potion_Up, "Potion Up", "LOC_ID_SKILL_NAME_17", "LOC_ID_SKILL_DESC_17", "", "Icon_PotionUpLocked_Sprite", "% hp/mp", 0.01f, 750, 1750, 5, true },
+        { SkillType::Randomize_Children, "Randomize Children", "LOC_ID_SKILL_NAME_18", "LOC_ID_SKILL_DESC_18", "LOC_ID_SKILL_INPUT_18", "Icon_RandomizeChildrenLocked_Sprite", "%", 1.0f, 5000, 5000, 1, false },
+        { SkillType::Lich_Unlock, "Unlock Lich", "LOC_ID_SKILL_NAME_19", "LOC_ID_SKILL_DESC_19", "", "Icon_LichUnlockLocked_Sprite", " hp", 1.0f, 850, 0, 1, false },
+        { SkillType::Banker_Unlock, "Unlock Miner", "LOC_ID_SKILL_NAME_20", "LOC_ID_SKILL_DESC_20", "", "Icon_SpelunkerUnlockLocked_Sprite", " hp", 1.0f, 400, 0, 1, false },
+        { SkillType::Spellsword_Unlock, "Unlock Spell Thief", "LOC_ID_SKILL_NAME_21", "LOC_ID_SKILL_DESC_21", "", "Icon_SpellswordUnlockLocked_Sprite", " hp", 1.0f, 850, 0, 1, false },
+        { SkillType::Ninja_Unlock, "Unlock Shinobi", "LOC_ID_SKILL_NAME_22", "LOC_ID_SKILL_DESC_22", "", "Icon_NinjaUnlockLocked_Sprite", " hp", 1.0f, 400, 0, 1, false },
+        { SkillType::Knight_Up, "Upgrade Knight", "LOC_ID_SKILL_NAME_24", "LOC_ID_SKILL_DESC_24", "LOC_ID_SKILL_INPUT_24", "Icon_KnightUpLocked_Sprite", " hp", 1.0f, 50, 0, 1, false },
+        { SkillType::Mage_Up, "Upgrade Mage", "LOC_ID_SKILL_NAME_25", "LOC_ID_SKILL_DESC_25", "LOC_ID_SKILL_INPUT_25", "Icon_WizardUpLocked_Sprite", " hp", 1.0f, 300, 0, 1, false },
+        { SkillType::Assassin_Up, "Upgrade Knave", "LOC_ID_SKILL_NAME_26", "LOC_ID_SKILL_DESC_26", "LOC_ID_SKILL_INPUT_26", "Icon_AssassinUpLocked_Sprite", " hp", 1.0f, 300, 0, 1, false },
+        { SkillType::Banker_Up, "Upgrade Miner", "LOC_ID_SKILL_NAME_27", "LOC_ID_SKILL_DESC_27", "LOC_ID_SKILL_INPUT_27", "Icon_SpelunkerUpLocked_Sprite", " hp", 1.0f, 1750, 0, 1, false },
+        { SkillType::Barbarian_Up, "Upgrade Barbarian", "LOC_ID_SKILL_NAME_28", "LOC_ID_SKILL_DESC_28", "LOC_ID_SKILL_INPUT_28", "Icon_BarbarianUpLocked_Sprite", " hp", 1.0f, 300, 0, 1, false },
+        { SkillType::Lich_Up, "Upgrade Lich", "LOC_ID_SKILL_NAME_29", "LOC_ID_SKILL_DESC_29", "LOC_ID_SKILL_INPUT_29", "Icon_LichUpLocked_Sprite", " hp", 1.0f, 1500, 0, 1, false },
+        { SkillType::Ninja_Up, "Upgrade Shinobi", "LOC_ID_SKILL_NAME_30", "LOC_ID_SKILL_DESC_30", "LOC_ID_SKILL_INPUT_30", "Icon_NinjaUpLocked_Sprite", " hp", 1.0f, 750, 0, 1, false },
+        { SkillType::SpellSword_Up, "Upgrade Spell Thief", "LOC_ID_SKILL_NAME_31", "LOC_ID_SKILL_DESC_31", "LOC_ID_SKILL_INPUT_31", "Icon_SpellswordUpLocked_Sprite", " hp", 1.0f, 1500, 0, 1, false },
+        { SkillType::SuperSecret, "Beastiality", "LOC_ID_SKILL_NAME_32", "LOC_ID_SKILL_DESC_32", "LOC_ID_SKILL_INPUT_32", "Icon_Display_Boss_RoomsLocked_Sprite", "hp", 10.0f, 5000, 30, 1, false },
     };
     constexpr int SKILL_COUNT = 32;
 

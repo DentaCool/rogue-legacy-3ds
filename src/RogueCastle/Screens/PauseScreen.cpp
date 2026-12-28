@@ -148,5 +148,6 @@ namespace RogueCastle
 		// The options key (PauseScreen: m_optionsKey under the options icon)
 		m_font.DrawOutlined(frame, Text::Loc::Own("SELECT : Options"), SCREEN_W - 12, 400, TEXT, WHITE, BLACK, 1, Text::Align::Right);
 		m_font.DrawOutlined(frame, (std::string("X : ") + Text::Loc::Own("Cheats")).c_str(), 12, 400, TEXT, WHITE, BLACK, 1);
+		m_font.DrawOutlined(frame, Text::Loc::Own("Y : Hero card"), SCREEN_W / 2, 400, TEXT, WHITE, BLACK, 1, Text::Align::Centre);
 	}
 }

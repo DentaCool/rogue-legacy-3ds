@@ -96,8 +96,17 @@ namespace RogueCastle
 		return ok;
 	}
 
+	// A "found" title in the current language: some languages have theirs on the second sheet
+	std::string GetItemScreen::Title(const char *name)
+	{
+		const std::string title = Text::Loc::Sprite(name);
+		if (!SpriteSystem::SpriteLibrary::ContainsSprite(title)) SpriteSystem::SpriteLibrary::LoadSheet(m_assets.c_str(), "language2Spritesheet");
+		return SpriteSystem::SpriteLibrary::ContainsSprite(title) ? title : name;
+	}
+
 	bool GetItemScreen::LoadContent(const char *assetsDir)
 	{
+		m_assets = assetsDir;
 		bool ok = m_font.Load(assetsDir, "Junicode");
 		if (!SpriteSystem::SpriteLibrary::ContainsSprite("BlueprintFoundBG_Sprite"))
 			ok = SpriteSystem::SpriteLibrary::LoadSheet(assetsDir, "uiExtraSpritesheet") && ok;
@@ -156,14 +165,14 @@ void GetItemScreen::Open(const GetItem::Reward &reward, float camX, float camY, 
 		{
 		case GetItem::Blueprint:
 			m_items[0]->ChangeSprite("BlueprintIcon_Sprite");
-			m_found->ChangeSprite(Text::Loc::Sprite("BlueprintFoundText_Sprite").c_str());
+			m_found->ChangeSprite(Title("BlueprintFoundText_Sprite"));
 			m_texts[0] = Text::Loc::Format("LOC_ID_EQUIPMENT_BASE_FORMAT",
 				Text::Loc::Get(LocIDs::EquipmentBaseType_ToStringID(reward.y)),
 				Text::Loc::Get(LocIDs::EquipmentCategoryType_ToStringID(reward.x)));
 			break;
 		case GetItem::Rune:
 			m_items[0]->ChangeSprite("RuneIcon_Sprite");
-			m_found->ChangeSprite(Text::Loc::Sprite("RuneFoundText_Sprite").c_str());
+			m_found->ChangeSprite(Title("RuneFoundText_Sprite"));
 			m_texts[0] = Text::Loc::Format("LOC_ID_RUNE_BASE_FORMAT",
 				Text::Loc::Get(LocIDs::EquipmentAbilityType_ToStringID(reward.y)),
 				Text::Loc::Get("LOC_ID_ENCHANTRESS_SCREEN_13"));
@@ -172,23 +181,23 @@ void GetItemScreen::Open(const GetItem::Reward &reward, float camX, float camY, 
 		case GetItem::Spell:
 			/* GetItemScreen.cs line 204: the spell's icon and name */
 			m_items[0]->ChangeSprite(SpellIcon(reward.x));
-			m_found->ChangeSprite(Text::Loc::Sprite("SpellFoundText_Sprite").c_str());
+			m_found->ChangeSprite(Title("SpellFoundText_Sprite"));
 			m_texts[0] = Text::Loc::Get(LocIDs::SpellType_ToStringID(reward.x));
 			break;
 		case GetItem::SpecialItem:
 			/* GetItemScreen.cs line 199: the icon and name of the item */
 			m_items[0]->ChangeSprite(SpecialItemType::SpriteName((uint8_t) reward.x));
-			m_found->ChangeSprite(Text::Loc::Sprite("ItemFoundText_Sprite").c_str());
+			m_found->ChangeSprite(Title("ItemFoundText_Sprite"));
 			m_texts[0] = Text::Loc::Get(SpecialItemLocID(reward.x));
 			break;
 		case GetItem::FountainPiece:
 			/* GetItemScreen.cs line 209: a rematch's piece of the medallion */
 			m_items[0]->ChangeSprite("MedallionPiece" + std::to_string(reward.x - ItemDropType::FountainPiece1 + 1) + "_Sprite");
-			m_found->ChangeSprite(Text::Loc::Sprite("ItemFoundText_Sprite").c_str());
+			m_found->ChangeSprite(Title("ItemFoundText_Sprite"));
 			m_texts[0] = Text::Loc::Get(reward.x == ItemDropType::FountainPiece5 ? "LOC_ID_GET_ITEM_SCREEN_8" : "LOC_ID_GET_ITEM_SCREEN_9");
 			break;
 		default:
-			m_found->ChangeSprite(Text::Loc::Sprite("StatFoundText_Sprite").c_str());
+			m_found->ChangeSprite(Title("StatFoundText_Sprite"));
 			m_items[0]->ChangeSprite(StatSprite(reward.x));
 			m_texts[0] = StatText(reward.x, timesCastleBeaten);
 			if (reward.type == GetItem::TripStatDrop)

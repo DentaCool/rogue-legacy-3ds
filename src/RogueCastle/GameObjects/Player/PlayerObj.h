@@ -202,6 +202,8 @@ public:
 	bool IsDragon() const { return m_stats != nullptr && m_stats->hero.classType == ClassType::Dragon; }
 	void StartFlying(int state);
 	void StopFlying(int state);
+	/* Placed somewhere else by the game: no dash, flight, attack nor fall goes on there */
+	void StopMoving();
 	void ToggleDragonFlight();
 	void ActivateTanooki();
 	void DeactivateTanooki();

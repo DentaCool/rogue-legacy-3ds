@@ -4,6 +4,7 @@
 #include "../../SpriteSystem/SpriteLibrary.h"
 #include "../../Text/Loc.h"
 #include "../../platform.h"
+#include "../Game.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -18,7 +19,7 @@ namespace RogueCastle
 	{
 		const uint32_t WHITE = 0xFFFFFFFFu, BLACK = 0xFF000000u, YELLOW = 0xFFFFFF00u;
 		const char *const NAMES[] = { "LOC_ID_MUSICVOL_OPTIONS_1", "LOC_ID_SFXVOL_OPTIONS_1",
-			"LOC_ID_OPTIONS_LANGUAGE_TITLE", "3D effect", "LOC_ID_BACK_TO_MENU_OPTIONS_1", "LOC_ID_EXIT_ROGUE_LEGACY_OPTIONS_1" };
+			"LOC_ID_OPTIONS_LANGUAGE_TITLE", "LOC_ID_QUICKDROP_OPTIONS_1", "3D effect", "LOC_ID_UNLOCK_TRAITOR_OPTIONS", "LOC_ID_BACK_TO_MENU_OPTIONS_1", "LOC_ID_EXIT_ROGUE_LEGACY_OPTIONS_1" };
 		// The game has no texts for these
 		const struct { const char *name, *hint; } STEREO_MODES[GFX_3D_MODES] = {
 			{ "Off", "Flat picture" }, { "Background", "The scenery lies behind the screen" },
@@ -85,6 +86,8 @@ namespace RogueCastle
 			{
 				if (strcmp(key, "music") == 0) m_music = Clamp((float) atof(value));
 				else if (strcmp(key, "sfx") == 0) m_sfx = Clamp((float) atof(value));
+				else if (strcmp(key, "quickdrop") == 0) Game::GameConfig.QuickDrop = atoi(value) != 0;
+				else if (strcmp(key, "traitor") == 0) Game::GameConfig.UnlockTraitor = atoi(value);
 				else if (strcmp(key, "stereo") == 0 && atoi(value) >= 0 && atoi(value) < GFX_3D_MODES) m_stereo = atoi(value);
 			}
 			fclose(f);
@@ -128,7 +131,8 @@ namespace RogueCastle
 	{
 		FILE *f = fopen(m_configPath.c_str(), "w");
 		if (f == nullptr) return;
-		fprintf(f, "music %.2f\nsfx %.2f\nlanguage %s\nstereo %d\n", m_music, m_sfx, Text::Loc::LANGUAGES[m_language], m_stereo);
+		fprintf(f, "music %.2f\nsfx %.2f\nlanguage %s\nstereo %d\nquickdrop %d\ntraitor %d\n", m_music, m_sfx, Text::Loc::LANGUAGES[m_language], m_stereo,
+			(int) Game::GameConfig.QuickDrop, Game::GameConfig.UnlockTraitor);
 		fclose(f);
 	}
 
@@ -137,7 +141,17 @@ namespace RogueCastle
 		m_inCastle = inCastle;
 		static const char *row = getenv("RL_DEBUG_OPTION");   // dev/test: the first entry chosen
 		m_selected = row != nullptr ? atoi(row) % COUNT : 0;
-		Audio::PlaySound("Option_Menu_Select");
+		Audio::PlaySound("DialogueMenuOpen");
+	}
+
+	bool OptionsScreen::Shown(int entry) const
+	{
+		return entry == STEREO ? GFX_DUAL_SCREEN != 0 : entry == TRAITOR ? Game::GameConfig.UnlockTraitor > 0 : entry != BACK_TO_TITLE || m_inCastle;
+	}
+
+	const char *OptionsScreen::YesNo(int entry) const
+	{
+		return Text::Loc::Get((entry == TRAITOR ? Game::GameConfig.UnlockTraitor == 2 : Game::GameConfig.QuickDrop) ? "LOC_ID_QUICKDROP_OPTIONS_3" : "LOC_ID_QUICKDROP_OPTIONS_2");
 	}
 
 	OptionsScreen::Result OptionsScreen::Update(uint32_t pressed, double dt)
@@ -175,8 +189,16 @@ namespace RogueCastle
 			SaveConfig();
 			Audio::PlaySound("frame_swap");
 		}
+		if ((pressed & (BTN_LEFT | BTN_RIGHT | BTN_A)) && (m_selected == QUICKDROP || m_selected == TRAITOR))
+		{
+			if (m_selected == QUICKDROP) Game::GameConfig.QuickDrop = !Game::GameConfig.QuickDrop;
+			else Game::GameConfig.UnlockTraitor = Game::GameConfig.UnlockTraitor == 2 ? 1 : 2;
+			SaveConfig();
+			Audio::PlaySound("frame_swap");
+		}
 		if (pressed & BTN_A)
 		{
+			if (m_selected == BACK_TO_TITLE || m_selected == QUIT) Audio::PlaySound("Option_Menu_Select");
 			if (m_selected == BACK_TO_TITLE) { SaveConfig(); return Result::BackToTitle; }
 			if (m_selected == QUIT) { SaveConfig(); return Result::Quit; }
 		}
@@ -230,25 +252,31 @@ namespace RogueCastle
 		m_camera.Position(centre);
 		m_camera.Zoom(zoom);
 
-		int row = 0;
+		int row = 0, rows = 0;
+		for (int i = 0; i < COUNT; i++) rows += Shown(i);
+		const int pitch = rows > 6 ? 141 / rows : 23;   // the hints start under 187
+		const float text = pitch < 23 ? 0.017f * pitch : 0.4f, textY = pitch < 23 ? -1.5f : -1;
 		for (int i = 0; i < COUNT; i++)
 		{
 			if (!Shown(i)) continue;
-			const int y = 46 + 23 * row++;
+			const int y = 46 + pitch * row++;
 			const bool selected = i == m_selected;
-			if (selected) gfx_fill(24, y, 352, 22, 0xFF5A4630u);
-			m_font.DrawOutlined(frame, i == STEREO ? Text::Loc::Own(NAMES[i]) : Text::Loc::Get(NAMES[i]), 32, (float) y - 1, 0.4f, selected ? GOLD : WHITE, BLACK, 1);
+			if (selected) gfx_fill(24, y, 352, pitch - 1, 0xFF5A4630u);
+			m_font.DrawOutlined(frame, i == STEREO ? Text::Loc::Own(NAMES[i]) : Text::Loc::Get(NAMES[i]), 32, y + textY, text, selected ? GOLD : WHITE, BLACK, 1);
 			if (i == MUSIC || i == SFX)
 			{
 				const float v = i == MUSIC ? m_music : m_sfx;
-				gfx_fill(232, y + 5, 134, 13, BLACK);
-				gfx_fill(234, y + 7, 130, 9, 0xFF3A3040u);
-				if (v > 0) gfx_fill(234, y + 7, (int) (130 * v + 0.5f), 9, selected ? GOLD : GREY);
+				const int bar = y + (pitch - 13) / 2;
+				gfx_fill(232, bar, 134, 13, BLACK);
+				gfx_fill(234, bar + 2, 130, 9, 0xFF3A3040u);
+				if (v > 0) gfx_fill(234, bar + 2, (int) (130 * v + 0.5f), 9, selected ? GOLD : GREY);
 			}
 			if (i == STEREO)
-				m_font.DrawOutlined(frame, Text::Loc::Own(STEREO_MODES[m_stereo].name), 366, (float) y - 1, 0.4f, selected ? GOLD : WHITE, BLACK, 1, Text::Align::Right);
+				m_font.DrawOutlined(frame, Text::Loc::Own(STEREO_MODES[m_stereo].name), 366, y + textY, text, selected ? GOLD : WHITE, BLACK, 1, Text::Align::Right);
 			if (i == LANGUAGE)
-				m_font.DrawOutlined(frame, Text::Loc::Get(Text::Loc::LANGUAGE_NAMES[m_language]), 366, (float) y - 1, 0.4f, selected ? GOLD : WHITE, BLACK, 1, Text::Align::Right);
+				m_font.DrawOutlined(frame, Text::Loc::Get(Text::Loc::LANGUAGE_NAMES[m_language]), 366, y + textY, text, selected ? GOLD : WHITE, BLACK, 1, Text::Align::Right);
+			if (i == QUICKDROP || i == TRAITOR)
+				m_font.DrawOutlined(frame, YesNo(i), 366, y + textY, text, selected ? GOLD : WHITE, BLACK, 1, Text::Align::Right);
 		}
 		std::string pick = Text::Loc::Get("LOC_ID_OPTIONS_SCREEN_4_NEW"), leave = Text::Loc::Get("LOC_ID_OPTIONS_SCREEN_5_NEW");
 		size_t at = pick.find("[Input:0]");
@@ -306,6 +334,8 @@ namespace RogueCastle
 			if (i == LANGUAGE)
 				m_font.DrawOutlined(frame, Text::Loc::Get(Text::Loc::LANGUAGE_NAMES[m_language]), SX(ITEM_X + TEXT_OFFSET), SY(y + 4), 0.3f,
 					i == m_selected ? YELLOW : WHITE, BLACK, 1);
+			if (i == QUICKDROP || i == TRAITOR)
+				m_font.DrawOutlined(frame, YesNo(i), SX(ITEM_X + TEXT_OFFSET), SY(y + 4), 0.3f, i == m_selected ? YELLOW : WHITE, BLACK, 1);
 		}
 
 		// The key hints, bottom right of the plate

@@ -46,6 +46,8 @@ const SUBSHEETS = [
 	{ name: 'hudSpritesheet', width: 512, renamed: true, from: {
 		mapSpritesheetBig: ['HPBarLeft_Sprite', 'HPBarMid_Sprite', 'HPBarRight_Sprite', 'HPBar_Sprite', 'MPBarLeft_Sprite', 'MPBarMid_Sprite',
 			'MPBarRight_Sprite', 'MPBar_Sprite', 'PlayerHUDLvlText_Sprite', 'PlayerUICoin_Sprite'] } },
+	{ name: 'cardSpritesheet', width: 1024, from: {
+		'@CardCastleBG_Sprite': ['CardCastleBG_Sprite', 'CardGardenBG_Sprite', 'CardDungeonBG_Sprite', 'CardTowerBG_Sprite'] } },
 	{ name: 'courtSpritesheet', width: 1024, renamed: true, from: { titleScreen3Spritesheet: ['StartRoomMountains_Sprite'] } },
 ];
 const CHARACTERS = new Set(['DialogBox_Character', 'GameOverStatPlate_Character', 'SkillUnlockPlate_Character']);

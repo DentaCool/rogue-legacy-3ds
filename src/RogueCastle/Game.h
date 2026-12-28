@@ -12,6 +12,14 @@ class Game
 {
 public:
 	static InputSystem::InputManager GlobalInput;
+
+	/* Game.GameConfig: what config.txt keeps beside the volumes (OptionsScreen) */
+	struct SettingStruct
+	{
+		bool QuickDrop = false;
+		int UnlockTraitor = 0;   /* 0: not in the options, 1: no, 2: yes */
+	};
+	static SettingStruct GameConfig;
 };
 
 } // namespace RogueCastle

@@ -9,6 +9,7 @@
 #include "../../SpriteSystem/SpriteLibrary.h"
 #include "../../Text/Loc.h"
 #include "../../platform.h"
+#include "../Game.h"
 #include "../EVs/GameEV.h"
 #include "../Skills/SkillTree.h"
 #include "../Types/ClassType.h"
@@ -291,7 +292,7 @@ namespace RogueCastle
 		// The title screen frees the plate's sheet (getItemScreen) to save memory
 		SpriteSystem::SpriteLibrary::LoadSheet(m_assetsDir.c_str(), "getItemScreenSpritesheet");
 		if (state.currentBranches.empty())
-			state.currentBranches = generator.CreateBranches(state.skills.ClassUnlocks(state.ChallengeLastBossBeaten), state.FamilyTreeNames());
+			state.currentBranches = generator.CreateBranches(state.skills.ClassUnlocks(state.ChallengeLastBossBeaten || Game::GameConfig.UnlockTraitor == 2), state.FamilyTreeNames());
 		// Dev/test: RL_DEBUG_HEIR_TRAIT=<TraitType> gives it to every heir
 		if (const char *t = getenv("RL_DEBUG_HEIR_TRAIT"))
 			for (Lineage::Heir &heir : state.currentBranches) heir.trait1 = (uint8_t) atoi(t);
@@ -331,7 +332,7 @@ namespace RogueCastle
 			// LineageScreen.RerollCurrentBranch
 			m_state->RerolledChildren = true;
 			Audio::PlaySound("frame_woosh_01", "frame_woosh_02");
-			m_state->currentBranches = m_generator->CreateBranches(m_state->skills.ClassUnlocks(m_state->ChallengeLastBossBeaten),
+			m_state->currentBranches = m_generator->CreateBranches(m_state->skills.ClassUnlocks(m_state->ChallengeLastBossBeaten || Game::GameConfig.UnlockTraitor == 2),
 				m_state->FamilyTreeNames());
 			m_selected = m_state->currentBranches.size() > 1 ? 1 : 0;
 			Build();

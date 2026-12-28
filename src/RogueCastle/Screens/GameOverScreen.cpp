@@ -84,18 +84,23 @@ namespace RogueCastle
 
 	void GameOverScreen::Dress(DS2DEngine::ObjContainer *hero, const char *sprite)
 	{
+		DressAs(hero, sprite, m_look, m_heir);
+	}
+
+	void GameOverScreen::DressAs(DS2DEngine::ObjContainer *hero, const char *sprite, const HeroLook &look, const Lineage::Heir &heir)
+	{
 		hero->ChangeSprite(sprite);
-		PlayerObj::WearPieces(hero, m_heir);
+		PlayerObj::WearPieces(hero, heir);
 		for (int i = 0; i < hero->NumChildren(); i++)
 		{
-			if (i < (int) m_look.visible.size()) hero->GetChildAt(i)->Visible(m_look.visible[i]);
-			if (i < (int) m_look.colours.size()) hero->GetChildAt(i)->TextureColor(m_look.colours[i]);
+			if (i < (int) look.visible.size()) hero->GetChildAt(i)->Visible(look.visible[i]);
+			if (i < (int) look.colours.size()) hero->GetChildAt(i)->TextureColor(look.colours[i]);
 		}
 		const int EXTRA = 15;   // PlayerPart.Extra
-		if (!m_look.extraSuffix.empty() && hero->NumChildren() > EXTRA)
+		if (!look.extraSuffix.empty() && hero->NumChildren() > EXTRA)
 		{
 			std::string base = sprite;
-			base.replace(base.find("_Character"), 10, m_look.extraSuffix);
+			base.replace(base.find("_Character"), 10, look.extraSuffix);
 			if (SpriteSystem::SpriteLibrary::ContainsSprite(base)) hero->GetChildAt(EXTRA)->ChangeSprite(base);
 		}
 	}
