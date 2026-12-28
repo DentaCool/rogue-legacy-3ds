@@ -65,7 +65,8 @@ a { color: var(--gold); }
 <div id="home"><img src="qr.png" width="148" height="148" alt="QR: rogue-legacy.cia"><div><p data-t="b1"></p><p class="soft" data-t="b2" style="margin:0"></p></div></div>
 
 <h2 data-t="where" style="font-size:20px;margin:32px 0 8px"></h2>
-<details><summary>Steam (Windows, Linux)</summary><p data-t="steam" style="margin-top:10px"></p></details>
+<details open><summary>Steam, Windows</summary><p data-t="windows" style="margin-top:10px"></p><p data-t="steam"></p></details>
+<details><summary>Steam, Linux</summary><p data-t="steam" style="margin-top:10px"></p></details>
 <details><summary>macOS</summary><p data-t="mac" style="margin-top:10px"></p></details>
 <footer class="soft"><p data-t="legal"></p></footer>
 </main>
@@ -84,11 +85,13 @@ const TEXTS = {
 		withGame: s => `Done: ${s} MB, the port included. Unpack it onto the root of the SD card.`,
 		without: s => `Done: ${s} MB of game files. Unpack them onto the root of the SD card, next to the port from the Releases page.`,
 		keep: 'These files come from your copy of the game: please do not share them.', where: 'Where is the game folder?',
+		windows: 'First switch the game to its fna-win32 version: the usual Windows version lacks some of the files. In Steam, right-click Rogue Legacy, then Properties → Game Versions & Betas → fna-win32, and wait for the download to finish. You can switch back after converting.',
 		steam: 'In Steam, right-click Rogue Legacy, then Manage → Browse local files. The folder that opens, or the Content folder inside it, is the one to choose.',
 		mac: 'In Steam, open the local files the same way. Right-click “Rogue Legacy.app”, choose Show Package Contents, and drop the folder Contents/Resources/Content here.',
 		legal: 'Rogue Legacy is the copyright of Cellar Door Games. This is an unofficial, free project based on the Rogue Legacy 1 source code. It is not made or endorsed by Cellar Door Games.',
 		errors: {
 			folder: 'This does not look like the Rogue Legacy folder: there is no Content folder with the game’s pictures in it.',
+			branch: 'This version of the game lacks some files the port needs. If it is from Steam on Windows, right-click the game in Steam, then Properties → Game Versions & Betas → fna-win32, wait for the download and choose the folder again. If that does not help, please report it, with where your copy comes from.',
 			missing: 'Some game files are missing. Let Steam verify the game’s files, then try again.',
 			compressed: 'This version of the game keeps its files compressed, which this page cannot read yet. Please report it, with where your copy comes from.',
 			format: 'This version of the game has a file in an unknown format. Please report it, with where your copy comes from.',
@@ -107,11 +110,13 @@ const TEXTS = {
 		withGame: s => `Готово: ${s} МБ разом із портом. Розпакуйте в корінь SD-картки.`,
 		without: s => `Готово: ${s} МБ файлів гри. Розпакуйте в корінь SD-картки, поруч із портом зі сторінки Releases.`,
 		keep: 'Ці файли зроблено з вашої копії гри, тож, будь ласка, не поширюйте їх.', where: 'Де знайти папку гри?',
+		windows: 'Спершу перемкніть гру на версію fna-win32: у звичайній версії для Windows бракує частини файлів. У Steam клацніть правою кнопкою на Rogue Legacy, далі «Властивості» → розділ із версіями та бета-версіями гри → fna-win32, і дочекайтеся завантаження. Після конвертації можна повернути звичайну версію.',
 		steam: 'У Steam клацніть правою кнопкою на Rogue Legacy, далі «Керування» → «Переглянути локальні файли». Виберіть папку, яка відкриється, або папку Content у ній.',
 		mac: 'Так само відкрийте локальні файли у Steam. Клацніть правою кнопкою на «Rogue Legacy.app», виберіть «Показати вміст пакета» і перетягніть сюди папку Contents/Resources/Content.',
 		legal: 'Rogue Legacy належить Cellar Door Games. Це неофіційний безкоштовний проєкт на основі відкритого коду Rogue Legacy 1. Cellar Door Games його не створювала й не схвалювала.',
 		errors: {
 			folder: 'Не схоже на папку Rogue Legacy: у ній немає папки Content із картинками гри.',
+			branch: 'У цій версії гри немає частини файлів, потрібних порту. Якщо вона зі Steam для Windows, клацніть у Steam правою кнопкою на грі, далі «Властивості» → розділ із версіями та бета-версіями гри → fna-win32, дочекайтеся завантаження і виберіть папку ще раз. Якщо не допоможе, напишіть про це й вкажіть, звідки ваша копія.',
 			missing: 'Бракує деяких файлів гри. Перевірте цілісність файлів у Steam і спробуйте ще раз.',
 			compressed: 'У цій версії гри файли стиснуті, і сторінка поки не вміє їх читати. Напишіть про це й вкажіть, звідки ваша копія.',
 			format: 'У цій версії гри є файл невідомого формату. Напишіть про це й вкажіть, звідки ваша копія.',

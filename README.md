@@ -29,6 +29,10 @@ Homebrew Launcher). The older 3DS and 2DS models are not supported.
 
 ### 1. The game files (always needed)
 
+> **Steam on Windows:** first switch the game to its `fna-win32` version. In Steam, right-click
+> Rogue Legacy, then Properties → Game Versions & Betas → `fna-win32`, and wait for the download.
+> The usual Windows version lacks some of the files. You can switch back after converting.
+
 1. On a computer, open the **[converter](https://dentacool.github.io/rogue-legacy-3ds/)** and choose the folder where
    Rogue Legacy is installed. It takes a few seconds and happens inside your
    browser: your game files are not uploaded anywhere.

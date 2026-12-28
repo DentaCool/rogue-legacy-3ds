@@ -438,7 +438,8 @@ export async function convert(files, write, progress = () => {}) {
 		...FONTS.map(f => `Fonts/${f}.xnb`), ...['SFX', 'Music'].flatMap(b => [`Audio/${b}SoundBank.xsb`, `Audio/${b}WaveBank.xwb`])];
 	const missing = need.filter(p => !files.has(p)), levels = [...files.keys()].filter(p => /^Levels\/[^/]+\.xml$/.test(p)).sort();
 	if (levels.length === 0) missing.push('Levels/*.xml');
-	if (missing.length) throw new ConvertError('missing', missing.slice(0, 4).join(', ') + (missing.length > 4 ? ` (+${missing.length - 4})` : ''));
+	// Steam's usual Windows build has no language sheets; its fna-win32 branch has them. All the names: people report them
+	if (missing.length) throw new ConvertError(missing.some(p => /\/language\d?Spritesheet/.test(p)) ? 'branch' : 'missing', missing.slice(0, 15).join(', ') + (missing.length > 15 ? ` (+${missing.length - 15})` : ''));
 
 	// The compressed kind is known before any work is done
 	openXnb(await read(`GameSpritesheets/${SHEETS[0]}.xnb`), SHEETS[0]);
