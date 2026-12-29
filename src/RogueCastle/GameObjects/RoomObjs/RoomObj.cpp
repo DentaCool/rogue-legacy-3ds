@@ -172,16 +172,20 @@ void RoomObj::LoadRoom(const Levels::PlacedRoom &placed, PlayerObj *player)
 	m_challengeRoom = placed.challengeRoom;
 
 	/* Terrain from the CollHullObj (and builder-added terrain like closed
-	 * doors and door borders). Rotated hulls are rare; they are skipped
-	 * until the blitter/collision supports rotation. */
+	 * doors and door borders). The rotated ones are the ramps (Slope). */
 	for (const Levels::ObjData &obj : placed.objs)
 	{
 		if (obj.type == "CollHullObj")
 		{
 			if (obj.rotation != 0)
 			{
+				const float k = 0.70710678f;
 				if (obj.rotation == 45 && obj.collidesTop)
 					m_slopeList.push_back({ obj.x, obj.y, obj.width, obj.height });
+				/* A mirrored room's: turned the other way, its top is the upper-right
+				 * corner. The same shape as one at 45 degrees from there */
+				else if (obj.rotation == -45 && obj.collidesTop)
+					m_slopeList.push_back({ obj.x + obj.width * k, obj.y - obj.width * k, obj.height, obj.width });
 				continue;
 			}
 			TerrainObj *terrain = new TerrainObj((int) obj.width, (int) obj.height);

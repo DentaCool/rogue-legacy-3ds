@@ -2,7 +2,7 @@
 # (the computer and Miyoo builds use the Makefile)
 cmake_minimum_required(VERSION 3.13)
 project(rogue-legacy CXX ASM)
-set(RL_VERSION 0.9.5)
+set(RL_VERSION 0.9.6)
 if(NOT NINTENDO_3DS)
 	message(FATAL_ERROR "Configure with the devkitPro toolchain: sh tools/build_3ds.sh")
 endif()
