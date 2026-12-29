@@ -57,7 +57,8 @@ other. The file from the zip holds a picture of the game, so please do not share
   <img src="docs/images/banner.png" width="300" alt="The banner of the QR version in the HOME menu">
 </p>
 
-You can also skip this step and start **Rogue Legacy 3DS** from the Homebrew Launcher.
+On a New 3DS you can also skip this step and start **Rogue Legacy 3DS** from the Homebrew
+Launcher. If it says that there is not enough memory, install the `.cia` instead.
 
 **To update**, install the new version the way you chose: by the QR code, or with a
 new zip from the converter. For the Homebrew Launcher, copy the `3ds` folder of the

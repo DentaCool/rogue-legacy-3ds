@@ -27,9 +27,12 @@ u32 __stacksize__ = 1024 * 1024;
 /* The textures and the sound buffers; the rest is the normal heap */
 u32 __ctru_linear_heap_size = 90 * 1024 * 1024;
 
-/* The New 3DS gives 124 MB, the old one 96 MB at most (SystemMode in the .cia).
- * Decided by the memory: the old one's .cia can then be tried on a New 3DS */
-static bool isOld;
+/* The New 3DS gives 124 MB, the old one's .cia asks for 80 (SystemMode, tools/old_3ds.sed).
+ * Decided by the memory: the old one's .cia can then be tried on a New 3DS.
+ * A .3dsx may get 64 MB, as the title that the Homebrew Launcher took the place of:
+ * too little for the game (about 67), which then says so (plat_init) */
+static bool isOld, tooSmall;
+static s64 memoryGiven;
 bool plat_old_3ds(void) { return isOld; }
 extern "C" void __real___system_allocateHeaps(void);
 extern "C" void __wrap___system_allocateHeaps(void)
@@ -42,7 +45,9 @@ extern "C" void __wrap___system_allocateHeaps(void)
 		if (R_SUCCEEDED(svcGetResourceLimitLimitValues(&most, limits, &name, 1)) && most <= 100 * 1024 * 1024) isOld = true;
 		svcCloseHandle(limits);
 	}
-	if (isOld) __ctru_linear_heap_size = 56 * 1024 * 1024;
+	memoryGiven = most;
+	tooSmall = isOld && most < 78 * 1024 * 1024;
+	if (isOld) __ctru_linear_heap_size = (tooSmall ? 16 : 52) * 1024 * 1024;
 	__real___system_allocateHeaps();
 }
 
@@ -94,6 +99,22 @@ static void OnAbort(void)
 static const char *assetsDir = "assets";
 const char *plat_assets(void) { return assetsDir; }
 
+/* A text in place of the game, until START */
+static void Explain(const char *text)
+{
+	consoleInit(GFX_TOP, NULL);
+	fputs(text, stdout);
+	while (aptMainLoop())
+	{
+		hidScanInput();
+		if (hidKeysDown() & KEY_START) break;
+		gfxFlushBuffers();
+		gfxSwapBuffers();
+		gspWaitForVBlank();
+	}
+	gfxExit();
+}
+
 int plat_init(void)
 {
 	std::set_terminate(OnAbort);
@@ -115,30 +136,27 @@ int plat_init(void)
 	bool isNew = false;
 	APT_CheckNew3DS(&isNew);
 	if (isOld) APT_SetAppCpuTimeLimit(70);   /* a share of the system's core, for JobMain */
-	fprintf(stderr, "version " RL_VERSION ", new3ds %d, old mode %d, application memory %lu KB, heap %lu KB, linear free %lu KB\n", isNew, isOld,
-		(unsigned long) (osGetMemRegionSize(MEMREGION_APPLICATION) / 1024),
+	fprintf(stderr, "version " RL_VERSION ", new3ds %d, old mode %d, memory given %lu KB of %lu KB, heap %lu KB, linear free %lu KB\n", isNew, isOld,
+		(unsigned long) (memoryGiven / 1024), (unsigned long) (osGetMemRegionSize(MEMREGION_APPLICATION) / 1024),
 		(unsigned long) (envGetHeapSize() / 1024), (unsigned long) (linearSpaceFree() / 1024));
 
 	if (R_SUCCEEDED(romfsInit()) && access("romfs:/assets/rooms.txt", R_OK) == 0) assetsDir = "romfs:/assets";
 	fprintf(stderr, "game files: %s\n", assetsDir);
 
 	gfxInitDefault();
+	if (tooSmall)
+	{
+		fprintf(stderr, "not enough memory\n");
+		Explain("\n Not enough memory.\n\n The Homebrew Launcher gives the game too\n little of it here. Install the .cia with\n FBI instead, from " APP_DIR ":\n\n"
+			" New 3DS / New 2DS:\n   rogue-legacy.cia\n\n Old 3DS / 2DS:\n   rogue-legacy-old3ds.cia\n\n Then start it from the HOME menu.\n\n Press START to quit.\n");
+		return 0;
+	}
 	/* Without the game files the game would crash later on: say so instead */
 	if (access((std::string(assetsDir) + "/rooms.txt").c_str(), R_OK) != 0 || access((std::string(assetsDir) + "/playerSpritesheetBig.tex").c_str(), R_OK) != 0)
 	{
 		fprintf(stderr, "no game files in " APP_DIR "/assets\n");
-		consoleInit(GFX_TOP, NULL);
-		printf("\n Game files not found.\n\n Make them from your copy of the game, on\n a computer:\n\n"
+		Explain("\n Game files not found.\n\n Make them from your copy of the game, on\n a computer:\n\n"
 			" dentacool.github.io/rogue-legacy-3ds\n\n and unpack the zip onto the SD card, to get\n " APP_DIR "/assets\n\n Press START to quit.\n");
-		while (aptMainLoop())
-		{
-			hidScanInput();
-			if (hidKeysDown() & KEY_START) break;
-			gfxFlushBuffers();
-			gfxSwapBuffers();
-			gspWaitForVBlank();
-		}
-		gfxExit();
 		return 0;
 	}
 	/* Shown while the game loads; the first frame replaces it */
@@ -165,14 +183,15 @@ static void AudioClose(void);
 static void JobsClose(void);
 static double gpuTotal, gpuMax, cpuTotal;   /* for the summary in log.txt */
 static int gpuFrames;
+static u32 linearLeast = 0xFFFFFFFF;   /* the tightest moment */
 
 void plat_quit(void)
 {
 	JobsClose();   /* the last save */
 	AudioClose();
 	const struct mallinfo heap = mallinfo();
-	fprintf(stderr, "memory: at most %d KB used of the %lu KB heap, %lu KB linear free\n", (int) (heap.arena / 1024),
-		(unsigned long) (envGetHeapSize() / 1024), (unsigned long) (linearSpaceFree() / 1024));
+	fprintf(stderr, "memory: at most %d KB used of the %lu KB heap, %lu KB linear free, %lu KB at least\n", (int) (heap.arena / 1024),
+		(unsigned long) (envGetHeapSize() / 1024), (unsigned long) (linearSpaceFree() / 1024), (unsigned long) (linearLeast / 1024));
 	if (gpuFrames > 0)
 		fprintf(stderr, "gpu: drawing %.1f ms on average, %.1f ms at most, cpu side %.1f ms\n", gpuTotal / gpuFrames, gpuMax, cpuTotal / gpuFrames);
 	/* Which step the closing reached, should it hang */
@@ -199,6 +218,7 @@ void plat_present(void)
 	perf_gpu(drawing, osGet3DSliderState() > 0);
 	cpuTotal += C3D_GetProcessingTime();
 	gpuFrames++;
+	if (linearSpaceFree() < linearLeast) linearLeast = linearSpaceFree();
 	if (drawing > gpuMax) gpuMax = drawing;
 	if (!perf_on()) return;
 	cpu += C3D_GetProcessingTime();

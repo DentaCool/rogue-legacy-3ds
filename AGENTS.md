@@ -405,8 +405,9 @@ the map/minimap and the options; the game code below is yours.
   one's own console. It goes to build/personal/ (git-ignored): never publish or share it.
 - Old 3DS (experimental): tools/build_cia.sh also makes rogue-legacy-old3ds.cia (public, no game file; rights in
   tools/old_3ds.sed), shipped in the converter's zip and the releases. With the game files: `OLD=1 OUT=build/personal/rogue-legacy-old3ds.cia sh tools/build_full_cia.sh`, the same
-  program with 96 MB and 268 MHz rights and a title id of its own, so a New 3DS can play it as an old one would.
-  plat_old_3ds() is decided by the memory given: textures in 16 bits (gfx_3ds.cpp Shrink), 56 MB of linear heap.
+  program with 80 MB and 268 MHz rights (never 96: on a real old 3DS that leaves the system 12 MB, and
+  the HOME menu crashed at the start, asking for 13; no emulator shows it) and a title id of its own, so a New 3DS can play it as an old one would.
+  plat_old_3ds() is decided by the memory given: textures in 16 bits (gfx_3ds.cpp Shrink), 52 MB of linear heap. Under 78 MB (a .3dsx in a 64 MB title) the game only says so.
 - Every end of a run must write "closed" in log.txt: nothing may wait for the GPU after gfx_gpu_exit().
   Files are still open then (the song), so no romfsExit() either. Test the closing with RL_FAKE_AUDIO=1 and
   look for "unmapped Read" in the emulator's log: "closed" comes before the last crash possible.
